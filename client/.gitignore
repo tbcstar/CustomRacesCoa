@@ -1,0 +1,10 @@
+*.mpq
+*.MPQ
+*.exe
+*.dll
+*.bin
+*.zip
+*.7z
+*.log
+
+!.gitkeep
