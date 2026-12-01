@@ -134,3 +134,38 @@ live exe 内嵌了一个 40-hex 串 `792084a2572c06bfd865feaf553c001f2bdd60fd`�
   与 live 2.0.6 客户端数据”不匹配。
 - 由此找到更可能的正路：本机 `D:\DSH-source\CustomRacesCoa` 是 **CoA64 生产客户端源码**（`BuildCoA64.bat`、`CoA/`、2.0.6 分支），
   AFK 仓库的构建说明也是“BuildCoA64 → copy bin\Win\AFK64.exe”。下一步应改用该源码构建，而不是 wowdecomp Esteria 反编译树。
+
+## 改用 CoA64 生产客户端源码构建（CustomRacesCoa，2026-12-01）
+
+**替换掉 wowdecomp Esteria 反编译树路线。** 原因：
+
+1. `D:\DSH-source\CustomRacesCoa` 是 CoA64 的生产客户端源码（分支 `feat/coa64-206-our-client`，HEAD `3c2f65d6`，
+   CoA Custom 2.0.6，`BuildCoA64.bat` + `ThirdParty/` + `CoA/`），与 live 2.0.6 客户端数据同源；
+   wowdecomp 只是 3.3.5a 反编译重建，和 live CoA64 不是同一构建。
+2. AFK64.exe（CoA Custom 2.0.2，独立构建）在 live 2.0.6 数据下崩溃签名与我们完全一致，说明问题是版本/构建差异，
+   而不是我们代码改动。
+3. `aspollon/mod-custom-races` 的 `client-patches/coa64-sequence-bounds.patch` 说明生产客户端需要对 M2 序列做
+   边界保护（`CM2Model::FindKey` 的 `mid==0` 下溢、`M2Shared` 的序列块越界），这解释了两套旧构建在 2.0.6 数据上
+   启动即崩（登录界面前要绘制角色模型）。
+
+### 构建副本与工具链
+
+- 副本：`CoA-Client/src/customracescoa`（robocopy 排除 `.git/out/bin/build`，约 3.67 GB，gitignored）。
+- 环境：本机只有 **VS 18（2026）**，`BuildCoA64.bat` 用 `vswhere -version [17.0,18.0)` 找 VS2022，找不到；
+  因此手工调用 VS18 的 `vcvars64.bat` + Ninja（Ninja 1.13.2，VS 自带）。
+- 依赖处理（全部离线）：
+  - **Vulkan headers**：用仓库自带 `ThirdParty/vulkan-headers`（本机无 Vulkan SDK）。
+  - **DXVK**：`-DWOWDECOMP_BUILD_DXVK=OFF`（构建需要 meson/glslangValidator；本机没有，且我们只需要客户端本体）。
+  - **Streamline/DLSS**：`-DWOWDECOMP_STREAMLINE=OFF`（SDK 276 MB 从 GitHub Release 下载太慢；CoA 在无
+    `streamline_headers` 时自动编译 DLSS stub）。
+  - **CascLib**（RetailAssets 用）：GitHub codeload 下载 22.4 MB（SHA256 `1B59DEEB…` 与仓库锁定值一致），
+    通过 `-DWOWDECOMP_CASCLIB_SOURCE_DIR` 指向离线源码。
+- 命令：
+  ```bat
+  call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
+  set "PATH=...\CMake\Ninja;...\CMake\bin;%PATH%"
+  cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DWOWDECOMP_BUILD_DXVK=OFF -DWOWDECOMP_STREAMLINE=OFF ^
+        -DWOWDECOMP_CASCLIB_SOURCE_DIR=<casclib> -S src/customracescoa -B build-coa64
+  cmake --build build-coa64 --target Wow XvidDecoder
+  ```
+- 构建结果：构建完成后补充（exe 路径/大小/SHA256、是否含 DLL、冒烟结果）。
