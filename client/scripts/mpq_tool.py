@@ -19,6 +19,9 @@ from pathlib import Path
 DEFAULT_STORM = Path(r"D:\DSH-source\CoA-Client\build-stormlib\Release\StormLib.dll")
 
 H, U = c.c_void_p, c.c_uint32
+# StormLib opens an archive read/write when no flags are given, which fails while the game has the
+# file open; read-only operations ask for MPQ_OPEN_READ_ONLY instead.
+MPQ_OPEN_READ_ONLY = 0x00000100
 
 
 class FindData(c.Structure):
@@ -87,7 +90,7 @@ def main(argv=None):
         return create(storm, args)
 
     h = H()
-    if not storm.SFileOpenArchive(str(args.archive).encode("mbcs"), 0, 0, c.byref(h)):
+    if not storm.SFileOpenArchive(str(args.archive).encode("mbcs"), 0, MPQ_OPEN_READ_ONLY, c.byref(h)):
         print(f"cannot open {args.archive}")
         return 1
     try:

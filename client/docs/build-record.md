@@ -522,3 +522,69 @@ WoW 的 `OnUpdate` 只对**显示中**的 frame 触发，`CreateFrame("Frame")` 
   里面只有一行 `self:SetCamera(0)`，没有按种族调参的口子；它的取景是引擎按 `CreatureModelData` 的包围盒算的。
   查到 Worgen 的包围盒 z-max = 1.294（人类 1.036、Vrykul 2.745），相对其模型高度（18）明显偏小，
   如果角色选择界面也裁切，下一刀应该改 `CreatureModelData.dbc` 的 Worgen 行（需要先确认真是那个界面）。
+
+## 2026-12-01 第六批：狼人“不是狼人模型”与角色选择界面过大（定位 + 修法）
+
+### 定位结果：模型链没被我们改坏
+
+逐段核对（客户端 Data 里生效的那份）：
+
+| 环节 | 值 | 来源 |
+|---|---|---|
+| `ChrRaces` race 13 | maleDisplay **142817** / femaleDisplay **142818** / file `Worgen` | live(patch-ZZZZZ)、patch-T、包内最新、我们的补丁 **四份完全一致** |
+| 客户端 `CreatureDisplayInfo` | 142817 → model 114066，142818 → 114067 | patch-T |
+| 客户端 `CreatureModelData` | 114066 → `Character\Worgen\Male\WorgenMale.mdx`，114067 → 女性 | patch-T |
+| 模型文件 | `Character\Worgen\...m2` + skin/anim/blp 共 **1102 个**，在 `patch-CHA.MPQ` | 测试客户端与 live 都有 |
+| M2 头 | MD20 v264，顶点 Y 范围 -0.755..0.755（高 1.511）；人类 1.246 | 解析确认 |
+
+所以**我们替换 ChrRaces/CharSections 没有改掉 race 13 的模型 id**，模型文件也在。顺带纠正上一轮的错误结论：
+上次说“客户端没有 Worgen 模型”是**测错了**——当时游戏在跑，`mpq_tool` 用读写方式开归档失败，探测把每个归档都跳过了。
+已把 `scripts/mpq_tool.py` 的只读路径改成 `MPQ_OPEN_READ_ONLY(0x100)`，带锁也能读。
+
+进游戏“不是狼人”这一点**无法从我们侧证实**：这台能连到的 MySQL（10.10.10.253）里 `acore_world` 是空的、
+`acore_characters.characters` 只有 3 行（race 10/11/3，**没有 race 13**），说明它不是你实际跑的那个 world 库，
+或者那个狼人角色根本没建成功。要定位得看角色本身的 race（`.character info` 或角色列表）与一张截图。
+
+### 角色选择界面过大：加按种族的预览模型缩放
+
+`CharacterSelect.lua` 没有按种族的相机接口（全文只有 `self:SetCamera(0)`），预览是引擎场景
+（`UpdateSelectionCustomizationScene()`）。但客户端 exe 里 `SetModelScale`/`GetModelScale` 是 Model frame
+的方法（`CharacterSelect` 就是 Model frame，代码里有 `self:AdvanceTime()`），所以从这个界面缩小模型是可行的。
+
+做法（`scripts/patch_charselect_worgen_scale.py`）：把我们补丁里原本没有的 `Interface\GlueXML\CharacterSelect.lua`
+**按 patch-T 的原样**收进补丁（59,614 B，未改一个字节），只在**文件尾部追加**一段：
+
+```lua
+-- COA_CHAR_SELECT_MODEL_SCALE ---------------------------------------------------------------
+-- CoA: 角色选择界面预览模型的缩放（只影响这个界面，不改游戏内角色大小）。1.0 = 引擎默认。
+-- 狼人模型偏大，这里给 0.75；还大就 0.65，太小就 0.85。改完重打补丁即可。
+COA_CHAR_SELECT_MODEL_SCALE = {
+	[13] = 0.75,
+}
+```
+
+包装 `CharacterSelect_UpdateModel` / `CharacterSelect_OnShow`，按 `GetCharacterInfo(...)` 的 race 取倍数，
+`pcall` 调 `frame:SetModelScale(k)`（失败不影响界面）。倍数表是**唯一的微调点**。
+
+### 建号界面（上一批）保持 2.0
+
+`COA_CHAR_CREATE_RACE_ZOOM = { ["Worgen"] = 2.0, ["Vrykul"] = 1.8 }` 仍在 `CharacterCreate.lua` 顶部；
+上一批的 `f:Show()` 修好了“机制从来不跑”的 bug（exe 里 `Get/Set/ResetCameraPosition` 三个绑定都确认存在）。
+
+### 验证
+
+- `lupa` 编译补丁里两份 lua：`CharacterCreate.lua` 183,391 字符、`CharacterSelect.lua` 60,657 字符，均 COMPILE OK；
+  标记 `COA_CHAR_CREATE_RACE_ZOOM`/`["Worgen"] = 2.0`/`COA_CHAR_SELECT_MODEL_SCALE`/`[13] = 0.75`/`SetModelScale` 全在。
+- 补丁重建：**1185 条目 / 362.3 MB / sha256 `6FCBD2F9E7531983C942FB0952C1EE060A145FD6A9629F26F0E65A9123E82E9B`**
+  （比上版多一个 `CharacterSelect.lua`）。
+- 冒烟：`CoA64.exe` 启动 22s 未退出、无 `Errors\`、`Logs\LUA.txt` 无 Lua 报错（`CharacterSelect.lua` 在 Glue 启动时就会加载，
+  有语法错误会记在这里）。
+- **必须实机确认**（登录后）：
+  1. 角色选择界面里狼人预览是否入框（不放大）；仍大就把 `[13] = 0.75` 往下调（0.65 / 0.55）。
+  2. 已有狼人角色进游戏后是不是狼人模型；若不是，先看角色 race 是不是 13（`.character info` 或角色选择界面的种族名）。
+  3. 建号界面的狼人预览（相机 2.0）是否合适。
+
+### 回滚
+
+删 `Data\patch-ZZZZZZ.MPQ` 整份回滚；只想撤角色选择界面就删掉 staging 里的 `CharacterSelect.lua` 重建
+（补丁里那个文件本来就是 patch-T 的副本）。
