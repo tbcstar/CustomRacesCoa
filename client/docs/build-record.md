@@ -360,3 +360,118 @@ DBC 行是怎么加的：`scripts/add_race_dbc_rows.py`。ChrRaces 的行里存�
 只改了职业列表与按钮；原版职业的模型/图标资源一个字节没动（`Enum.Class` 的其它入口，
 如角色选择界面的职业显示，不在本次范围）。如果之后要恢复双列表，把
 `CanCreateWCR` 改回 true、`VANILLA_CLASS_IDS` 填回原表即可，或直接换回 patch-T 的 lua。
+
+## 2026-12-01 CoA64.exe 图标替换（最终版：圆形徽章）
+
+**最终图标 = 「圆形徽章」**（早期 96×96 PNG 那张，`dist/icon-work/circular96/`）。中途试过 498×498 的「时光回溯」webp，
+用户最终改回圆形徽章，那张的产物归档在 `dist/icon-work/archive-498/`，不再使用。
+
+### 源图与生成方式
+
+- 源图（只读）：`C:\Users\yuan\.dsh\attachments\v1\objects\8f\8fc0b89f30506e5be7e4d58cc52f5aa15c82627ce252240eb67bce9f88afff42`（96×96 PNG，自带 alpha，未做人工抠图）。
+- 尺寸：16/24/32/48/64/128/256，全部 **预乘 alpha 后 Lanczos 重采样**（不预乘会在透明边缘出现黑边）。
+- 锐化：≤64 为纯降采样（不锐化）；128 = UnsharpMask(radius 1.2, 55%, threshold 3)；256 = UnsharpMask(radius 1.5, 70%, threshold 3)，只作用于 RGB，不动 alpha。
+- 帧字节数：961 / 1955 / 3253 / 6794 / 11375 / 41362 / 134804（共 197,215 B），全部以 **PNG 内嵌**写进 `RT_ICON`（CoA64 本来就这么存）。
+
+### 产物路径（重打包直接复用）
+
+| 内容 | 路径 |
+|---|---|
+| 已替换的 exe | `dist\CoA64.exe`，20,030,976 B，SHA256 `E555972C3C66158EC6C2CFE8059A6D0ADF19F82C6189C95FA66963F2E97C27A1` |
+| 备份：本轮替换前（498 版） | `dist\CoA64.exe.bak-random-icon-20261201`，19,953,152 B，SHA256 `E85B42CEEA2AA8E5FC6B5D3C0B0920F7CF0A7F77F67334B2035D7B57E3DE6914` |
+| 备份：原始构建产物 | `dist\CoA64.exe.bak-20261201`，19,945,984 B，SHA256 `0FABB4DEDB8BFBDED80538827F19D7DEF6E2872DB476350AF92635B4A2CD5DC8` |
+| 最终 ICO（7 尺寸，可复用于其它 exe） | `dist\icon-work\circular96\CoA64-icon-circular96.ico` |
+| 生成帧（写入 exe 的原字节） | `dist\icon-work\circular96\frame-{016,024,032,048,064,128,256}.png` |
+| 从 exe 抽回的图标 | `dist\icon-work\circular96\extracted-{016..256}.png` |
+| 预览（256 / 32 / 32 放大 8× / 全尺寸条） | `dist\icon-work\circular96\preview-256.png`、`preview-32.png`、`preview-32-zoom8x.png`、`preview-sizes-strip.png` |
+| Shell 视角抽图（32×32） | `dist\icon-work\circular96\shell-extracted-32.png` |
+| 启动验证截图（登录界面） | `dist\icon-work\circular96\launch-printwindow.png` |
+| 锐化参数对比 | `dist\icon-work\circular96\sharpen-256-compare.png` |
+
+### 替换方法（Win32，只动资源）
+
+`RT_GROUP_ICON`(14) 的名字是字符串 `BLIZZARDICON.ICO`（不是 ID 1），`RT_ICON`(3) 用 ID 1..N；只更新这两类资源，
+`RT_MANIFEST` 与其它资源保持原样：
+
+```python
+h = BeginUpdateResourceW(exe, False)
+for i in range(1, 8):                     # 删掉旧帧
+    UpdateResourceW(h, c_void_p(3), c_void_p(i), 0x409, None, 0)
+for i, png in enumerate(frames, 1):       # 写入新帧（PNG 字节）
+    UpdateResourceW(h, c_void_p(3), c_void_p(i), 0x409, ptr(png), len(png))
+UpdateResourceW(h, c_void_p(14), name_ptr("BLIZZARDICON.ICO"), 0x409, ptr(group), len(group))
+EndUpdateResourceW(h, 0)
+```
+注意参数顺序是 `(hUpdate, lpType, lpName, wLanguage, lpData, cbData)`；把名字当 type 传会生成一个垃圾资源类型。
+`GRPICONDIRENTRY` 是 14 字节（末字段 2 字节 wID），独立 `.ico` 的 `ICONDIRENTRY` 是 16 字节（末字段 4 字节偏移），写 ICO 时别混用。
+
+### 验证
+
+- 资源树：`RT_ICON` id 1..7 与组内 7 条尺寸/字节数一一对应；`RT_MANIFEST`（381 B）与原始备份逐字节相同。
+- 从 exe 抽回的 7 个 PNG 与写入帧**逐字节相等**；128/256 帧仍有 2287/9322 个半透明像素（金色边缘抗锯齿保留）。
+- 只改 `.rsrc`：`.text/.rdata/.data/.pdata` 与**原始备份**逐段 sha256 相同，入口点、导入表（31 项）不变。Windows 为重排资源把 `.rsrc` 扩到 0x31400 并把 `.reloc` 从 RVA 0x178d000 移到 0x17a2000（SizeOfImage 0x17a6000 → 0x17bb000），这是 `UpdateResource` 的正常行为。
+- 启动：用 junction/硬链接搭隔离目录（不改 `test-client-coa64`），`-windowed` 启动，窗口类 `GxWindowClassVulkan`、标题 `CoA64`/`World of Warcraft`，渲染到登录界面（账号 wowtest、realm CoA Test），`Errors\` 为空，关闭 exit code 0。
+
+**回滚**：把 `dist\CoA64.exe.bak-random-icon-20261201`（498 版）或 `dist\CoA64.exe.bak-20261201`（原始）复制回 `dist\CoA64.exe` 即可。
+
+## 2026-12-01 第四批：种族列表收窄到已移植 20 族 + 种族名汉化 + 狼人预览取景
+
+三件事都在客户端补丁里，服务端只多一个可选的 ChrRaces 副本。
+
+### 1) 种族列表只显示已移植的 20 个（`scripts/patch_race_list_and_worgen.py`）
+
+机制：`CharacterCreate.lua` 里 `CharacterCreateEnumerateRaces(...)` 收客户端 `GetAvailableRaces()` 的
+（名字, 英文名, 可用）三元组并按序号建按钮，`CharacterCreate_LayoutRaceButtons(numRaces)` 再按
+`GetFactionForRace(i)` 摆列。改动：
+
+- 新增 `COA_PORTED_RACE_NAMES` 白名单：中文名 16 个（12/13/14/20/29/48/49/59/62/63/66/67/68/69/70/71/74/80/81/105
+  → 赞达拉巨魔/狼人/高等精灵/熊猫人/黑铁矮人/玛格汉兽人/虚空精灵/光铸德莱尼/夜之子/至高岭牛头人/机械侏儒/
+  土灵/哈拉尼尔/狐人/暗堕者/吉尔哥布林）+ 英文名兜底（中文名没生效时也不会露出别的种族）。
+- 枚举时给每个按钮打 `coaAllowed` / `coaFaction`，不在白名单的直接 `Hide()`；布局函数只摆 `coaAllowed` 的，
+  并按按钮上存的阵营分列（不再依赖 `GetFactionForRace(index)` 的 index/race 对应关系）。
+- 若当前预选种族被隐藏，自动跳到第一个可用的已移植种族。
+
+注意：**原版 1–11 也一起隐藏**（用户明确只要这 20 个）。想放回某些种族，把名字加进白名单即可。
+
+### 2) 种族名汉化（`scripts/set_race_names.py`）
+
+- 落点选 `ChrRaces.dbc` 而不是 lua 映射：名字来自 DBC，客户端建号/角色选择/提示都读它，服务端读同一张表，
+  两边容易保持一致。
+- 只改 20 个种族的 `Name`/`NameFemale`/`NameMale` 的 **enUS 槽**（字段 14/31/48），字符串追加到字符串块尾部，
+  其它行偏移不变；写盘前逐行校验：非目标行解码必须与原来相同、目标行必须读回新名字。
+- 客户端 `patch-ZZZZZZ.MPQ` 里的 `ChrRaces.dbc`：80 行，1/2/6/10 仍是 Human/Orc/Tauren/Blood Elf（未动），
+  20 个自定义种族已是中文。
+- 服务端一致性：`patches/ChrRaces-zh.dbc`（34,218 B，113 行，与包内 server DBC 同源）已生成，**部署时复制到
+  服务端 `Data/dbc/ChrRaces.dbc`** 两边名字就一致了（不覆盖也别怕：服务端只在少数日志/工具里用种族名）。
+- 字体：测试客户端 `Fonts\` 里本来就有 CJK 字体（ARHei/ARKai_C/T/ZYHei/bLEI00D 等，还有 `_before_zhfix_20261107`），
+  中文能正常渲染；若某台客户端缺字体，会显示方块而不是报错。
+
+### 3) 狼人自定义界面模型过大/被裁切
+
+结论：**是模型比取景框大，不是相机参数配错**。链路：race 13 → display 142817 → model 114066
+`Character\Worgen\Male\WorgenMale.mdx`（正式服 Worgen 模型，3.3.5a 原本没有这个可玩种族），
+`CreatureModelData` 的高度/宽度字段 18/12，原版人类 12/10 —— 约 1.5 倍；建号预览的相机是按原版身形取的，
+所以只露半个身子。包内 lua 本来就有为这种模型准备的机制：
+
+```lua
+-- Local server: camera for oversized races
+CHAR_CREATE_BIG_RACES = { ["Vrykul"] = 1.8 }
+```
+
+本次把 Worgen 加进去：`CHAR_CREATE_BIG_RACES = { ["Vrykul"] = 1.8, ["Worgen"] = 1.5 }`（1.5 = 18/12）。
+机制是 `SetCharacterRace` 后 0.6s 把相机位置 x/y 乘 k、z 乘 `1+(k-1)*0.6`，属于包自己的调参口子。
+实机若还是偏大/偏小，只改这个 1.5（1.2–1.9 之间）重打补丁即可；其它大模型种族（如 Tuskarr 18）同理加一行。
+
+### 验证
+
+- `lupa` 编译 staging 与补丁里的 `CharacterCreate.lua`：**COMPILE OK**（182,751 字符），改动前三处标记都在。
+- 补丁重建：1184 条目 / 362.2 MB / sha256 `EF48F41EDB6AECEAAFBAC574C458FC355457E43DE6596531FA5E8A81DB0F1478`；
+  解回 `CharacterCreate.lua`（182,873 B）与 `ChrRaces.dbc`（80 行）逐项核对通过。
+- 冒烟：`CoA64.exe` 启动 22s 未退出，`Logs\LUA.txt` / `Logs\GlueXML.log` 无 Lua 报错，无 `Errors\`。
+- **仍要实机确认**：建号界面只剩 20 个中文种族名、狼人预览完整入框、选中的种族与职业组合能建号。
+
+### 回滚
+
+删 `Data\patch-ZZZZZZ.MPQ`（整份补丁）。只回滚某一项：分别用 patch-T 原版 `CharacterCreate.lua` 或原版
+`ChrRaces.dbc` 覆盖 staging 后重建；`patch_race_list_and_worgen.py`、`set_race_names.py` 都能重跑（前者有
+`-- CHAR_CREATE_PORTED_RACES_ONLY` 标记，后者幂等）。
