@@ -1,0 +1,2 @@
+﻿Extensions.dll arch=x86 size=7319040 sha256=BBAC05B6ED51E036B018F5A2DF41E119EC3D8B48709A8BCABEBE2C7DA63A4851
+built from D:\DSH-source\ascension-extensions-reconstruction (main e40258b) x86 Win32, RelWithDebInfo

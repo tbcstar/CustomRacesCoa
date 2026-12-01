@@ -88,3 +88,33 @@ live exe 内嵌了一个 40-hex 串 `792084a2572c06bfd865feaf553c001f2bdd60fd`�
 | `scripts/build-coa64.ps1` | 可复现构建（复制源→生成器→配置→构建） |
 | `scripts/prepare-test-client.ps1` | 生成测试目录（Data 硬链接、Interface/x64 junction，不改 live） |
 | `scripts/apply-client-patches.ps1` | 最小/race/full 补丁子集，覆盖前备份 |
+
+## 重构版 Extensions.dll（ascension-extensions-reconstruction）
+
+- 仓库：`D:\DSH-source\ascension-extensions-reconstruction`，分支 `main`，HEAD `e40258b`；`git branch -a` 只有 `main`，**没有 coa64 分支**。
+- 架构：`CMakeLists.txt` 第 4-6 行显式 `if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4) FATAL_ERROR "Extensions.dll must be built for x86 (32-bit)"`；
+  目标是 `Ascension.exe`（stock Wow.exe 12340 + LoadLibrary 洞）。**产物 x86**，不是 CoA64 的 x64。
+- 本机构建（工作副本 `src/ascension-extensions`，VS18 `-A Win32`，RelWithDebInfo）**成功**：
+  `src/ascension-extensions-build-win32/RelWithDebInfo/Extensions.dll`，7,319,040 B，x86（PE machine 0x14C），
+  SHA256 `BBAC05B6ED51E036B018F5A2DF41E119EC3D8B48709A8BCABEBE2C7DA63A4851`；已存 `dist-x86/Extensions.dll` + `build-info.txt`。
+- 对比：live 的 `Extensions.dll` 也是 x86（PE machine 0x14C，6.98 MB），我们重建版 6.98 MB，同属 Ascension.exe 32 位扩展。
+
+### 为什么不能“改成外部加载 Extensions.dll”
+
+- x64 进程不能加载 x86 DLL（PE machine 不匹配，LoadLibrary 会失败 193）；live `CoA64.exe` 的已加载模块里也没有 `Extensions.dll`，
+  说明 CoA64 本来就不使用这个 32 位扩展 DLL。CoA64 的扩展是静态编进 exe 的（`WowExtensions` 静态库）。
+- 因此“exe 不静态编译扩展、改为外部加载 Extensions.dll”在 x64 上不可行；可行的是继续静态构建，把崩溃归因到源码版本/构建参数。
+
+### 冒烟结果
+
+| 组合 | 结果 |
+|---|---|
+| 我们的 x64 exe + live 完整 DLL 集 + 重构版 `Extensions.dll` | 仍 `0xC0000374`（与之前一致） |
+| live `CoA32.exe`（x86） + 重构版 `Extensions.dll` + x86 依赖 DLL | 启动失败：`Failed to initialize memory bridge`（32 位链路另有 MemoryBridge/MMgr 组件，不属本仓库） |
+
+### 可行方案（给决策）
+
+1. 继续 x64 静态构建路线，优先解决“我们的构建 vs live 构建”的差异（源码版本/工具链），见上文二分建议；
+2. 32 位回退路线：`CoA32.exe`/`Ascension.exe` + `Extensions.dll`，但那是另一套客户端与数据（pack 的 CoACustomRace.exe 路线），
+   与自建 CoA64 的决定冲突，且需要 MemoryBridge 等配套组件；
+3. 把 32 位扩展重建移植到 x64：不可行——钩子是 Ascension.exe 的绝对地址/32 位 ABI。
