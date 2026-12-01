@@ -118,3 +118,19 @@ live exe 内嵌了一个 40-hex 串 `792084a2572c06bfd865feaf553c001f2bdd60fd`�
 2. 32 位回退路线：`CoA32.exe`/`Ascension.exe` + `Extensions.dll`，但那是另一套客户端与数据（pack 的 CoACustomRace.exe 路线），
    与自建 CoA64 的决定冲突，且需要 MemoryBridge 等配套组件；
 3. 把 32 位扩展重建移植到 x64：不可行——钩子是 Ascension.exe 的绝对地址/32 位 ABI。
+
+## coa-living-voices 仓库核查（2026-12-01）
+
+- 定位：CoA64 语音插件仓库（LivingVoices/CompanionVoice 的 x64 版），GPL-3.0，49.6 MB / 342 文件；`main` HEAD `687bec3`
+  （2026-11-30 “Ship CoA64 944998a7: custom races no longer crash the client on quit”），目录 `addons/ exe/ plugin/`。
+- `exe/CoA64.exe`：**AFK CoA64 构建，CoA Custom 2.0.2**，x64（PE 0x8664），25,825,280 B，SHA256 `1BFD5FCDE2C0B761…`，
+  带 `Plugins\*.dll` 插件加载器；随包还有 `Lumenveil64.dll`、`Visuals.txt`、`VulkanShaders.zip`、`GraphicsData.zip`、`XvidDecoder.dll`。
+- `plugin/ClientPlugins.h`：CoA64 的 x64 插件 ABI（`CoaPlugin_OpenLua` + Lua 指针表），这是 CoA64 支持的“外部扩展”方式，
+  与 Ascension 的 32 位 `Extensions.dll` 无关。
+- `addons/CompanionVoice/RaceVoices.lua`：CoA Custom 种族 → 原版语音映射（HighElf→bloodelf、ZandalariTroll→troll、
+  Pandaren→dwarf、Earthen→dwarf、Highmountain→tauren、Vulpera→gnome 等），按 ChrRaces 客户端文件名匹配。
+- 冒烟：AFK64.exe 在 live 2.0.6 数据目录（hardlink Data）里启动后崩溃，**异常签名与我们的构建完全相同**
+  （`ntdll.dll+0x53809`，读 `0x24`，ACCESS_VIOLATION），说明这不是我们构建独有的 bug，更像“客户端版本（2.0.2 / 自建 Esteria）
+  与 live 2.0.6 客户端数据”不匹配。
+- 由此找到更可能的正路：本机 `D:\DSH-source\CustomRacesCoa` 是 **CoA64 生产客户端源码**（`BuildCoA64.bat`、`CoA/`、2.0.6 分支），
+  AFK 仓库的构建说明也是“BuildCoA64 → copy bin\Win\AFK64.exe”。下一步应改用该源码构建，而不是 wowdecomp Esteria 反编译树。
