@@ -1,46 +1,90 @@
 # 自建 CoA64 构建记录
 
-## 源码
+## 源码与构建副本
 
 | 项 | 值 |
 |---|---|
-| 源仓库 | `D:\DSH-source\wowdecomp`（分支 `Esteria`，只读引用） |
+| 源仓库 | `D:\DSH-source\wowdecomp`（分支 `Esteria`，只读引用，HEAD `dc9d0a52` 2026-11-24） |
 | 构建副本 | `D:\DSH-source\CoA-Client\src\wowdecomp`（不含 `.git`，gitignored） |
-| 代码生成（ASECM3） | `Extensions/ASECM3/tools/generate_semantics.py`、`generate_schema.py`、`generate_buffer_inputs.py`、`generate_surface_shader.py`、`generate_distortion_shader.py` |
-| 生成原因 | 源仓库里 ASECM3 的 `.generated.inc` 与 data 哈希不一致，CMake 会 FATAL；生成器写的是构建副本 |
+| ASECM3 生成器（必跑） | `Extensions/ASECM3/tools/generate_{semantics,schema,buffer_inputs,surface_shader,distortion_shader}.py`（源里 `.generated.inc` 哈希过期，CMake 会 FATAL） |
+| 第三方源码 | `Engine/Source/Lumenveil`（Lumenveil）、`Extensions/*`（含 HelloWorld/MountCustomize 等）随源码编译；DXVK/OptiScaler 等只有二进制 |
 
-## 配置
+## 构建命令
 
 ```powershell
 cmake -S src/wowdecomp -B build/x64 -G "Visual Studio 18 2026" -A x64 `
-      -DWITH_OPTIM=OFF -DWOWDECOMP_RETAIL_ASSETS=ON
+      -DWITH_OPTIM=OFF -DWOWDECOMP_RETAIL_ASSETS=OFF `
+      -DWOWDECOMP_EXTENDED_LIMITS=ON -DWOWDECOMP_DISABLE_SIGNATURE_CHECKS=ON `
+      -DWOWDECOMP_EXTENSION_HELLOWORLD=OFF -DWOWDECOMP_EXTENSION_MOUNTCUSTOMIZE=OFF
 cmake --build build/x64 --config Release --target Wow --parallel
 ```
 
-- `-DWITH_OPTIM=OFF`：仓库内 vendored `zlib-ng` 缺 `arch/x86` 源文件，x64 默认会因
-  `No SOURCES given to target: zlib-ng` 失败；关掉优化后走 generic 实现。
-- `-DWOWDECOMP_RETAIL_ASSETS=ON`：`MountCustomize` 扩展无条件参与构建，引用
-  `Retail::Db2::appearance::*` / `Retail::CascSource` 等符号；不开启会把 14 个外部符号留给链接器报错。
-- 生成器 `install_m3_vulkan_shaders.py` 需要 `--translated/--client`，当前未运行（Vulkan shader 安装可选）。
+- `WITH_OPTIM=OFF`：vendored zlib-ng 缺 `arch/x86`，x64 默认 `No SOURCES given to target: zlib-ng`。
+- `RETAIL_ASSETS`：ON 会链接 `MountCustomize` 需要的 `Retail::Db2::appearance::*`；但 ON 时启动会读 `RetailCasc.ini` 并打印
+  `Retail CASC: Cannot read RetailCasc.ini`，live 客户端没有该文件，故最终取 OFF + 关 MountCustomize。
+- `EXTENDED_LIMITS=ON`、`DISABLE_SIGNATURE_CHECKS=ON`：对齐 live 的 Esteria 客户端（自定义布局、签名校验关闭）。
+
+## 迭代记录（冒烟 = 本 exe + hardlink 的 live Data + live `XvidDecoder.dll` + 空 WTF）
+
+| # | 配置 | 结果 |
+|---|---|---|
+| 1 | RETAIL ON，其余默认 | 链接失败（MountCustomize 缺 Retail 符号）|
+| 2 | RETAIL ON，EXTENDED_LIMITS 默认 | 启动后 ~2s `0xC0000374`，停在 `Extensions: XML element <HelloWorldFrame> registered` |
+| 3 | + EXTENDED_LIMITS ON + 签名校验 OFF | 同点崩溃（记录为 ACCESS_VIOLATION at `ntdll+0x53809`，读 `0x24`）|
+| 4 | RETAIL OFF + MountCustomize OFF | 同点崩溃 |
+| 5 | + HelloWorld OFF | 多走一步（`3 FrameScript event(s) declared in the glue state`）后仍崩溃 |
+| 6 | 用 live 的 `XvidDecoder.dll` 替换自建版 | 崩溃不变 |
+
+崩溃时 `Errors\` 有 `Crash.txt`，但 DBGHELP 初始化失败（error 87），拿不到符号化栈；本机没有 cdb/WinDbg，Release 也没生成 PDB。
+
+## 与 live 客户端二进制对比
+
+完整清单见 `docs/live-binaries-table.md`（19 个 live 根目录 DLL/EXE，含版本与 SHA256 前缀）。
+
+| 文件 | live | 我们的 dist |
+|---|---|---|
+| `CoA64.exe` | 13.92 MB，无版本资源，SHA256 `A4EBF92A8DDD3D3F…` | 17.91 MB，SHA256 `5B8C089F6D7C5433…`（仍崩溃） |
+| `XvidDecoder.dll` | 456,192 B，`E20F8C3B…` | 已改用 live 版本（自建版 455,680 B `EC31101F…`）|
+| `Extensions.dll` | 7.0 MB，`A5C2DEA3…` | 无独立文件（扩展静态编进 exe）；未出现在我们进程的已加载模块 |
+| `LuxVelum64.dll` | 1.64 MB，`C9086025…` | 无；未出现在我们进程的已加载模块 |
+| `d3d9/d3d11/d3d8/d3d10core/dxgi`（DXVK） | 10.0.17763 / 10.0.0.1 | 无；只有二进制、无源码，属于只能复用二进制的覆盖层 |
+| `OptiScaler*`、`dlssnr-amd`、`discord_game_sdk`、`Divx*`、`xvidcore` | live 专有覆盖/工具 | 无；只有二进制 |
+| `Esteria*.bin` | live 无 | pack `client_root` 有（32 位运行时资产）|
+| `WowError.exe`、`CoA32.exe`、启动器、`Newtonsoft.Json` | live 工具 | 不参与客户端 |
+
+崩溃报告里的 Loaded Modules 显示：我们的 exe 没有加载 live 的 `Extensions.dll`/`LuxVelum64.dll`；加载的是系统/驱动 DLL 与 live 根目录的
+`XvidDecoder.dll`、DXVK `dxgi`（仅某些测试目录）。因此“DLL 版本对齐”不是本次崩溃的直接原因。
+
+## 关键对照实验（决定性）
+
+同一个测试目录（`test-client-bare2`：hardlink 的 live `Data`、无覆盖层 DLL、live `XvidDecoder.dll`、空 `WTF`）：
+
+| 可执行文件 | 结果 |
+|---|---|
+| live `CoA64.exe` | **正常启动到登录界面**（账号/密码输入框可见），无崩溃 |
+| 我们构建的 `CoA64.exe`（任一配置） | 启动 ~2s 后崩溃（ntdll 内 AV，读 `0x24`），从未到登录界面 |
+
+结论：**数据目录与运行时 DLL 是好的，问题在我们这次构建出的 exe 本身**。与 live 的差异只剩：
+1. 源码版本：live 客户端文件时间 2026/11/13，本地 Esteria HEAD 是 2026-11-24，相差约 10 天（期间有 arcade/retail XML 等改动）；
+2. 工具链/编译参数（VS18 与 live 构建机、优化/符号设置）。
+
+live exe 内嵌了一个 40-hex 串 `792084a2572c06bfd865feaf553c001f2bdd60fd`，不在本地克隆的对象库里，无法直接定位 live 的构建提交。
+
+## 结论与下一步（需要人类/作者输入）
+
+- 本轮“按 live DLL 对齐后重建”未解决启动崩溃；已确认崩溃不是 `XvidDecoder`、不是 crash logger、不是 retail CASC、不是 HelloWorld 扩展单独造成。
+- 下一步二选一：
+  1. 拿到 live 客户端的构建提交（作者提供，或上游仓库对应 tag），用该提交重建；
+  2. 在本地按 2026-11-12/11-14 的提交（`85736432` / `601c8bbc`）做二分构建，找到与 live 数据兼容的版本。
+- 本机没有 WinDbg/cdb，Release 无 PDB；若要直接定位崩溃，需要装 Debugging Tools for Windows 或用 RelWithDebInfo 重新构建后抓栈。
 
 ## 产物
 
-构建成功后生成：
-
-| 文件 | 大小 | SHA256 |
-|---|---|---|
-| `src/wowdecomp/bin/Win/Wow64.exe`（已复制为 `dist/CoA64.exe`） | 19,074,048 B | `53DFEC2D7FC8A124E568759CE8B3DE4F6E585234F9459245A6B1289F1A51531C` |
-| `src/wowdecomp/bin/Win/XvidDecoder.dll`（已复制为 `dist/XvidDecoder.dll`） | 455,680 B | 见 dist/build-info.txt |
-
-## 结果
-
-- 构建：`cmake --build ... --target Wow` exit 0；`Wow64.exe` 链接成功。
-- 冒烟启动（`test-client-bare`：本 exe + hard-link 的 Data + 最小 WTF，不加载 live 的 dxvk/LuxVelum/OptiScaler）：
-  - 首次启动弹系统对话框「找不到 XvidDecoder.dll」；把同一次构建出的 `XvidDecoder.dll` 放到 exe 旁即可继续。
-  - 之后进程能走完 DBC 加载（236 store）、扩展加载（Extensions.log）、Vulkan 初始化（vulkan.log：pipelines/present/queries ready），
-    随后以 `0xC0000374`（STATUS_HEAP_CORRUPTION）退出，未到登录界面。
-  - 试过补 pack 的 `Vulkan/`、`VulkanShaders/`、`Esteria*.bin` 目录与 live 的 `WTF/Config.wtf`，退出点不变；
-    `Errors\` 未产生崩溃文件（该构建的崩溃记录器没抓到）。
-- 结论：**客户端能构建、能启动到渲染器初始化**；到登录界面的失败与本机运行时组合有关（我们构建的 exe 与 live 客户端自带的
-  DLL/静态扩展/数据版本不同，且缺少与 live 一致的 Vulkan 翻译产物）。真正实机建号还缺一个可登录的服务端与匹配的客户端补丁集，
-  见 `docs/verification-checklist.md`。
+| 文件 | 说明 |
+|---|---|
+| `dist/CoA64.exe` | 当前最终构建，17,913,856 B，SHA256 `5B8C089F6D7C5433CDB5463EC0FA34B414912A8926DAEFFABA3D5E34446DC1A6`；**仍启动崩溃，不可用于实机** |
+| `dist/XvidDecoder.dll` | live 客户端复制件 `E20F8C3B…` |
+| `dist/build-info.txt` | 上述哈希与构建参数 |
+| `scripts/build-coa64.ps1` | 可复现构建（复制源→生成器→配置→构建） |
+| `scripts/prepare-test-client.ps1` | 生成测试目录（Data 硬链接、Interface/x64 junction，不改 live） |
+| `scripts/apply-client-patches.ps1` | 最小/race/full 补丁子集，覆盖前备份 |
