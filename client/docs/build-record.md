@@ -475,3 +475,50 @@ CHAR_CREATE_BIG_RACES = { ["Vrykul"] = 1.8 }
 删 `Data\patch-ZZZZZZ.MPQ`（整份补丁）。只回滚某一项：分别用 patch-T 原版 `CharacterCreate.lua` 或原版
 `ChrRaces.dbc` 覆盖 staging 后重建；`patch_race_list_and_worgen.py`、`set_race_names.py` 都能重跑（前者有
 `-- CHAR_CREATE_PORTED_RACES_ONLY` 标记，后者幂等）。
+
+## 2026-12-01 第五批：狼人建号相机（上一版没生效的 bug + 可调值）
+
+上一版把 `CHAR_CREATE_BIG_RACES["Worgen"]` 设成 1.5 但用户反馈“还是太大”。复查发现**这段代码从来没跑过**：
+
+```lua
+local f = CreateFrame("Frame")
+f:SetScript("OnUpdate", function(self, elapsed) ... end)   -- 少了 f:Show()
+```
+
+WoW 的 `OnUpdate` 只对**显示中**的 frame 触发，`CreateFrame("Frame")` 默认隐藏 → 延迟 0.6s 的相机修正永远不执行，
+所以改 1.5 没有任何效果（包内给 Vrykul 的 1.8 同样一直没生效）。这不是方向问题。
+
+### 语义（先确认，免得调反）
+
+`C_CharacterCreate.GetCameraPosition()` / `SetCameraPosition(x, y, z)` 读写的建号相机位置，
+这段代码把 x/y 乘 k、z 乘 `1+(k-1)*0.6`，即**倍数越大，相机离角色越远、角色在预览框里越小**（k=1 = 原版取景）。
+方向上 2.0 一定比 1.5 更小。`UICameraAppearanceChrRaces.dbc` 在全表（含原版种族）都是 0，不是这条链路。
+
+### 改法（`scripts/patch_worgen_camera_tunable.py`）
+
+- 倍数表挪到 lua 顶部（第 150 行附近，名字就是 `COA_CHAR_CREATE_RACE_ZOOM`），带中文注释：
+  ```lua
+  COA_CHAR_CREATE_RACE_ZOOM = {
+  	["Worgen"] = 2.0,
+  	["Vrykul"] = 1.8,
+  }
+  ```
+- 机制块修好：`f:Show()`、每次先 `ResetCameraPosition()` 再乘倍数（避免换几次种族后越乘越远）、
+  `k == 1` 时不动。
+- 删掉了原来那段 `CHAR_CREATE_BIG_RACES`。
+
+### 微调方法
+
+改 `COA_CHAR_CREATE_RACE_ZOOM["Worgen"]` 的数值（每次 ±0.2），重跑
+`py -3.12 scripts/make_race_patch.py`（先关 `CoA64.exe`），重进建号界面看效果。还大→2.2/2.4；太小→1.8/1.6。
+
+### 验证与遗留
+
+- `lupa` 编译补丁里的 `CharacterCreate.lua`：COMPILE OK（183,391 字符）；标记
+  `COA_CHAR_CREATE_RACE_ZOOM`/`["Worgen"] = 2.0`/`f:Show()`/`ResetCameraPosition()` 均在，旧块已删。
+- 补丁重建：1184 条目 / 362.2 MB / sha256 `2DBBC248E1BF51FE3E0810CAF8E2B2F798F2ED34196F9935CC116E3E1B3A77A3`；
+  冒烟 22s 无崩溃、无 `Errors\`、`Logs\LUA.txt` 无 Lua 报错。
+- **角色选择界面（登录后的角色列表）**：那是另一份 Glue（`CharacterSelect.lua`，来自 patch-T，本补丁不覆盖），
+  里面只有一行 `self:SetCamera(0)`，没有按种族调参的口子；它的取景是引擎按 `CreatureModelData` 的包围盒算的。
+  查到 Worgen 的包围盒 z-max = 1.294（人类 1.036、Vrykul 2.745），相对其模型高度（18）明显偏小，
+  如果角色选择界面也裁切，下一刀应该改 `CreatureModelData.dbc` 的 Worgen 行（需要先确认真是那个界面）。
