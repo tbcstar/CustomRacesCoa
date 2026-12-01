@@ -8,3 +8,8 @@
 *.log
 
 !.gitkeep
+
+/src/
+/build/
+/test-client/
+/test-client-bare/

@@ -61,3 +61,9 @@
 
 - 我们的补丁统一放 `patches/`，按 `patch-<字母序列>.MPQ` 命名并登记内容。
 - 还原：删除新增补丁 + 用备份覆盖被改文件；`D:\Game\CoA-live-64` 原文件不得直接修改。
+
+## 构建结果（2026-12-01）
+
+- 已用 wowdecomp Esteria 源构建 x64 客户端：`dist/CoA64.exe`（SHA256 53DFEC2D…），构建参数与坑见 `docs/build-record.md`。
+- 冒烟启动能到 DBC/扩展/Vulkan 初始化，随后 `0xC0000374` 退出，未到登录界面；实机建号验证需要可登录的服务端与匹配补丁集，
+  步骤见 `docs/verification-checklist.md`。
