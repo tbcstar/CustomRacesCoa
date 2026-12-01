@@ -326,3 +326,37 @@ DBC 行是怎么加的：`scripts/add_race_dbc_rows.py`。ChrRaces 的行里存�
 - `CharStartOutfit` 现有数据缺 62 与 81 的出生装（包内两版都缺），预览可能不带起始装备外观，
   不影响建号与游戏内背包。
 - 62 的信仰图标/模型等 per-race 资源同样在未装的 ZE* 补丁里；本次只保证图标与名单。
+
+## 2026-12-01 第三批：建号界面只保留 CoA 自定义职业
+
+需求：建号界面只渲染 CoA 自定义职业，隐藏原版职业与「Classic Classes」切换按钮；服务端同时拒绝
+通过改客户端等方式发来的原版职业建号请求。动手前先确认了机制的落点：客户端是
+`Interface\GlueXML\CharacterCreate.lua` 里的 `CharacterCreate_EnableVanillaClasses()`（把
+`VANILLA_CLASS_IDS` 里的 1,2,3,4,5,6,7,8,9,11 强行 `CanCreateClass=true`，并把 `CanCreateWCR()` 变成 true），
+切换按钮 `CharCreateSwapClassesButton` 的显隐由 `CanCreateCoA() and CanCreateWCR()` 决定，CoA 职业列表是
+`COA_CLASS_ORDER` 的 21 个（class 12–32）。
+
+### 客户端改动（`scripts/patch_only_coa_classes.py`，改 staging 里的 lua 后重建补丁）
+
+1. `local VANILLA_CLASS_IDS = {...}` → `{}`：不再把原版职业强判为可创建。
+2. `C_CharacterCreate.CanCreateWCR = function() return true end` → `return false`：切换按钮不再显示，
+   列表恒走 `CharacterCreate_ShowCoAClasses`（21 个自定义职业）。
+3. 文件级调用之后加两行兜底：`CharCreateSwapClassesButton:Hide()`，即使别处再 `SetShown` 也不会出现。
+   补丁里还加了 `-- CHAR_CREATE_ONLY_CUSTOM_CLASSES` 标记，脚本可重复运行且不会重复改。
+
+补丁 `Data\patch-ZZZZZZ.MPQ` 重建：1184 条目 / 362.2 MB，sha256
+`026A9207CD5361621FD963B0D7540F424C1029A64A7F6A5673307EC836B2F1B7`。
+从补丁里解回 `CharacterCreate.lua`（181,403 B）核对：`VANILLA_CLASS_IDS = {}`、
+`CanCreateWCR = function() return false end`、`CharCreateSwapClassesButton:Hide()`、`Unshackled` 均在。
+冒烟：`CoA64.exe` 启动 22s 未退出、`Errors\` 空；`Logs\GlueXML.log` / `Logs\LUA.txt` 无 Lua 报错
+（仍有既有的 Transmog/LevelScaling 缺继承节点警告，与本次无关）。
+
+**回滚**：删掉 `Data\patch-ZZZZZZ.MPQ`（整份补丁）即可；只想回滚职业限制，用 staging 里 patch-T 原版
+`Interface\GlueXML\CharacterCreate.lua` 重建补丁（脚本可重复执行，标记行存在即跳过）。
+注意：重建补丁前必须先关掉正在运行的 `CoA64.exe`，否则 MPQ 被占用（本轮就因此中断过一次）。
+
+### 还没做的：3D 预览与光环资源
+
+只改了职业列表与按钮；原版职业的模型/图标资源一个字节没动（`Enum.Class` 的其它入口，
+如角色选择界面的职业显示，不在本次范围）。如果之后要恢复双列表，把
+`CanCreateWCR` 改回 true、`VANILLA_CLASS_IDS` 填回原表即可，或直接换回 patch-T 的 lua。
