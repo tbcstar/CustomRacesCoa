@@ -233,3 +233,36 @@ live exe 内嵌了一个 40-hex 串 `792084a2572c06bfd865feaf553c001f2bdd60fd`�
 4. 阵营/出生点：ChrRaces factionID 显示 20→Horde(2)、29→Alliance(1)，而包内 `playercreateinfo_add` 是
    20 在 Elwynn（联盟）、29 在 Durotar（部落）——两者矛盾，需实机建号确认；若确实反了，服务端 M2 的 20/29 出生点/阵营要互换。
 5. Haranir 70/71 重登（本补丁未涉及，用已有服务端数据/后续 M4 外观验证）。
+
+## 登录被拒 / 登录界面文字变红：诊断（2026-12-01）
+
+### 1. 登录被拒 / 卡「正在连接」
+
+- **客户端硬连 3724**。证据：
+  - `WTF/Config.wtf` 仍是 live 的 `SET realmList "game.wowstar.online"` 时，`Logs/connection.log` 记录
+    `RESPONSE_CONNECTED ... 83.229.121.215:3724`（game.wowstar.online 解析到 83.229.121.215），随后
+    `LOGIN_UNKNOWN_ACCOUNT`。
+  - 把 `WTF/Config.wtf` 改成 `SET realmList "10.10.10.253"` 后，`netstat` 看到 `10.10.10.253:3724` 的
+    TIME_WAIT，`connection.log` 为 `AUTHENTICATING → CHECKINGVERSIONS → HANDSHAKING → LOGIN_UNKNOWN_ACCOUNT`。
+  - 结论：客户端连 **3724**，不是 3725；`Data\enUS\Realmlist.wtf`（`set realmlist "10.10.10.253"`）**被
+    `WTF/Config.wtf` 的 `realmList` 覆盖**，必须两处一致（或删掉 Config 里的 realmList）。
+- 服务端数据（远程 MySQL `10.10.10.253:3306`，账号 `acore/acore`，库名是 **`acore_auth`**，不是 `acore_test_auth`）：
+  - `acore_auth.account` **0 行** → `wowtest` 不存在，`LOGIN_UNKNOWN_ACCOUNT` 与之一致；`acore_characters.characters` 有 3 行。
+  - `acore_auth.realmlist`：`address=10.10.10.253`、`port=8085`、`gamebuild=12340`；但实测 8085 不通、**8086 开放**。
+  - 端口：3724 有 TCP 连接（TIME_WAIT，说明 auth 可达）；3725、8085 不通；8086 通。
+- 下一步（服务端侧）：① authserver 必须监听 **3724**（若在 3725 需改 `authserver.conf` 或做端口映射）；
+  ② 创建账号 `wowtest`（worldserver 控制台 `account create wowtest <密码>` 或写 `acore_auth.account`）；
+  ③ `acore_auth.realmlist.port` 改为实际世界服端口（当前开放的是 **8086**，若坚持 8085 需把 worldserver 改回 8085 并放行）；
+  ④ 放行 3724 + 世界服端口，确保玩家机可达。
+
+### 2. 登录界面文字变红
+
+- 与 Fonts、我们的 `patch-ZZZZZZ.MPQ`、Config.wtf 均无关：
+  - Fonts junction 正常（36 个字体文件），我们的补丁只含 DBC/Lua/模型，不含 Fonts/GlueXML 字体；
+  - live 客户端与我们的构建**都**记录 `Couldn't find inherited font: GameFontNormalHuge2 / SystemFont_Shadow_Med3`，live 正常。
+  - 用 live 的完整 DLL 集、同一 Data、**不装我们的补丁**，我们构建的 exe 仍然红字（截图 `docs/screenshots/coa64-login-redtext-2026-12-01.png`）。
+- **根因：缺 CoA64 运行期视觉资产**。把 AFK/CoA64 包（`coa-living-voices/exe`）的
+  `Lumenveil64.dll`、`Visuals.txt`（=1，Lumenveil）、`VulkanShaders/`、`forever_data/`、`DBFilesClient/*.cdbc`
+  放进测试客户端后，文字恢复正常白/金色（截图 `docs/screenshots/coa64-login-fixed-2026-12-01.png`）。
+- 已把上述资产装进 `test-client-coa64`（来自 `D:\DSH-source\coa-living-voices\exe`）；live 目录未改。
+- 次要：`SET realmName "征服艾泽拉斯"` 显示为 `????`（Config.wtf 为 GBK 写入），不影响登录；可在登录后用实际服务器名覆盖。
