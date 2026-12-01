@@ -20,3 +20,5 @@
 /build-coa64/
 /test-client-coa64/
 
+/.tmp-mpq-test/
+/build-stormlib/

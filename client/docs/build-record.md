@@ -190,3 +190,46 @@ live exe 内嵌了一个 40-hex 串 `792084a2572c06bfd865feaf553c001f2bdd60fd`�
   未触发崩溃；若后续 retail 动画（如半人马序列）崩溃，再按该补丁给 `M2Model.cpp`/`M2Shared.cpp` 加边界保护后重编。
 - 下一步：登录需要可跑的服务端（DBC/SQL/MySQL）才能继续 M3/M4 实机项（建号 14/12/20/29、外观、Haranir 重登），
   步骤见 `docs/verification-checklist.md`。
+
+## 测试客户端 P1 补丁（14/12/20/29，2026-12-01）
+
+目标客户端：`test-client-coa64`（`Data` 用硬链接、`Interface`/`x64`/`Fonts` 用 junction，`WTF` 复制；**live 原目录未改**）。
+
+现状：live 的 `Data` 已含包内 `patch-T.MPQ`（ChrRaces 79 行、CharBaseInfo、CharSections、CharStartOutfit、
+`CharacterCreate.lua` 都在，种族 12/14/20/29 已有 DBC 定义和图标），缺的是 **模型/贴图/动画**（包的 per-race MPQ 未安装）。
+
+### 补丁内容（从包内 client MPQ 抽取，按种族关键词过滤）
+
+- `character\pandaren\*`、`character\zandalaritroll\*`（M2/skin/anim/BLP）
+- `Item\ObjectComponents\Weapon\Held\bow_1h_zandalari_*`（34 个，赞达拉弓）
+- `Interface\Icons\CoA_Race_{HighElf,Pandaren,ZandalariTroll}.blp`（3 个）
+- `DBFilesClient\{ChrRaces,CharBaseInfo,CharSections,CharStartOutfit}.dbc`（自包含；内容与 live patch-T 相同）
+- `Interface\GlueXML\CharacterCreate.lua`（种族列表/描述）
+- High Elf 不含模型：复用 stock Blood Elf 资源，仅图标（列表里 1 个 highelf 文件）
+
+### 工具与产物
+
+- `scripts/mpq_tool.py`：StormLib x64（v9.40，自行构建到 `build-stormlib/`）的 list/find/extract/create。
+- `scripts/scan_race_mpqs.py`：扫描包内 100 个 MPQ 的 listfile，按关键词挑出 4 个种族的文件（结果 `.tmp-mpq-test/race-scan.json`）。
+- `scripts/extract_p1_race_files.py`：抽取到 staging（1176 个文件，约 331 MB）。
+- `scripts/make_p1_patch.py`：生成 MPQ（含 listfile）。
+- 产物：`test-client-coa64\Data\patch-ZZZZZZ.MPQ`，**1181 个条目，363.4 MB，
+  SHA256 `FAD2897C572399B2516EA09B52B8DC4018E4830BCE625DF39E045A1FEDAA29CB`**；在 patch 链里排序第 1
+  （高于 `patch-ZZZZZ.mpq`），StormLib 可读、带 listfile。
+
+### 校验结果
+
+- ChrRaces：79 行，含 12/14/20/29（flags 0xC；factionID：12→2、14→1、20→2、29→1）。
+- CharBaseInfo：4 个种族各 30 个职业。
+- `CharacterCreate.lua`：含 `HIGHELF`、`ZANDALARI`、`PANDAREN` 文本。
+- 模型抽样存在：`character\zandalaritroll\male\zandalaritrollmale.m2`（6.5 MB）等；补丁后客户端启动仍到登录界面、`Errors\` 为空。
+- 回滚：删除 `test-client-coa64\Data\patch-ZZZZZZ.MPQ`；live 目录不变。
+
+### 待实机确认（用户执行）
+
+1. 创建界面是否出现 High Elf / Zandalari Troll / Pandaren（20、29）按钮、名字与图标。
+2. 模型：High Elf（血精灵模型+Thalassian）、Zandalari（新 M2）、Pandaren 男女模型/贴图/动画是否正常。
+3. 建号进世界、穿脱装备、持 Zandalari 弓显示是否正常；重登外观保持。
+4. 阵营/出生点：ChrRaces factionID 显示 20→Horde(2)、29→Alliance(1)，而包内 `playercreateinfo_add` 是
+   20 在 Elwynn（联盟）、29 在 Durotar（部落）——两者矛盾，需实机建号确认；若确实反了，服务端 M2 的 20/29 出生点/阵营要互换。
+5. Haranir 70/71 重登（本补丁未涉及，用已有服务端数据/后续 M4 外观验证）。

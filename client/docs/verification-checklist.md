@@ -54,3 +54,10 @@
 - 客户端：`Errors\*.txt`、`Logs\`、`WTF\Config.wtf`（renderer 设置）。
 - 服务端：worldserver 控制台日志、`characters` 库三张外观表与 `characters.extraAppearance`。
 - 网络：登录/建号/枚举三个包中 `RLK1`/`BSH1`/`HXE1`/`HXE2`/`BSE1`/`RLE1`/`RLP1` 是否出现。
+
+## 已打 P1 补丁的测试客户端（2026-12-01）
+
+- 客户端：`test-client-coa64`（live 数据只读引用，`Data\patch-ZZZZZZ.MPQ` 为最小 P1 补丁，见 build-record）。
+- 创建界面应出现：High Elf、Zandalari Troll、Pandaren（20/29）。
+- 建号 14/12/20/29 → 检查模型/贴图/动画（High Elf 用血精灵模型）、起始装备与动作条、Zandalari 弓显示。
+- 重登后外观保持；阵营/出生点若与预期相反（20 应为联盟 Elwynn、29 应为部落 Durotar），记录并回报服务端映射问题。
