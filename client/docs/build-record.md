@@ -168,4 +168,25 @@ live exe 内嵌了一个 40-hex 串 `792084a2572c06bfd865feaf553c001f2bdd60fd`�
         -DWOWDECOMP_CASCLIB_SOURCE_DIR=<casclib> -S src/customracescoa -B build-coa64
   cmake --build build-coa64 --target Wow XvidDecoder
   ```
-- 构建结果：构建完成后补充（exe 路径/大小/SHA256、是否含 DLL、冒烟结果）。
+- 构建结果：**成功**。产物 `src/customracescoa/bin/Win/`：`CoA64.exe` 19,945,984 B，x64（PE 0x8664），
+  SHA256 `0FABB4DEDB8BFBDED80538827F19D7DEF6E2872DB476350AF92635B4A2CD5DC8`，另有 `CoA64.map`（22.35 MB，
+  crash trace 用）与 `CoA64.pdb`（110.86 MB，未入库）；`XvidDecoder.dll` 同树构建。
+- 产物已复制 `dist/CoA64.exe`、`dist/XvidDecoder.dll`、`dist/CoA64.map`，`dist/build-info.txt` 记录参数。
+
+### 冒烟结果（live 完整 DLL 集 + 新 exe）
+
+- 测试目录 `test-client-coa64`：live 根目录全部文件（DXVK `d3d9/dxgi`、`Extensions.dll`、`LuxVelum64.dll`、`OptiScaler*`、
+  `dinput8.dll`、`dlssnr-amd` 等）+ 本构建 `CoA64.exe`/`XvidDecoder.dll`；`Data` 用硬链接、`Interface`/`x64`/`Fonts`
+  用 junction，`WTF` 从 live 复制（只读引用，未改 live）。
+- 结果：**进入登录界面**（账号/密码输入框、登录/选项/退出按钮、CoA 载入画面），进程稳定、`Errors\` 为空；
+  GlueXML 正常加载（仅有 `CharacterCreateTransmogSelectTemplate` 等缺继承节点的非致命警告，与自定义 GlueXML 有关）。
+  截图：`docs/screenshots/coa64-login-2026-12-01.png`。
+- **`0xC0000374` 不再出现**。对比：wowdecomp Esteria 构建与 AFK64（2.0.2）在同样的 live 2.0.6 数据下都会崩，
+  而本构建（CustomRacesCoa 2.0.6 源码）正常 → 根因是**源码血统/版本差异**，不是我们的服务端改动或 DLL 集。
+- 已知差异：本次为过关禁用了 DXVK 构建（`-DWOWDECOMP_BUILD_DXVK=OFF`）与 Streamline/DLSS（`-DWOWDECOMP_STREAMLINE=OFF`，
+  DLSS 编译为 stub）；发布版若要 DLSS/Azeroth Remastered，需要补装 meson/glslangValidator 与 Streamline SDK 2.14.16
+  （SDK zip 约 276 MB，GitHub Release 上本机下载过慢，已放弃）。
+- `aspollon/mod-custom-races` 的 `client-patches/coa64-sequence-bounds.patch`（M2 序列越界保护）**未应用**，本次
+  未触发崩溃；若后续 retail 动画（如半人马序列）崩溃，再按该补丁给 `M2Model.cpp`/`M2Shared.cpp` 加边界保护后重编。
+- 下一步：登录需要可跑的服务端（DBC/SQL/MySQL）才能继续 M3/M4 实机项（建号 14/12/20/29、外观、Haranir 重登），
+  步骤见 `docs/verification-checklist.md`。
