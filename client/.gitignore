@@ -25,4 +25,4 @@
 /test-client-liveonly/
 /test-client-afk/
 /test-client-x86/
-
+__pycache__/

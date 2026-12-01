@@ -266,3 +266,63 @@ live exe 内嵌了一个 40-hex 串 `792084a2572c06bfd865feaf553c001f2bdd60fd`�
   放进测试客户端后，文字恢复正常白/金色（截图 `docs/screenshots/coa64-login-fixed-2026-12-01.png`）。
 - 已把上述资产装进 `test-client-coa64`（来自 `D:\DSH-source\coa-living-voices\exe`）；live 目录未改。
 - 次要：`SET realmName "征服艾泽拉斯"` 显示为 `????`（Config.wtf 为 GBK 写入），不影响登录；可在登录后用实际服务器名覆盖。
+
+## 2026-12-01 第二批：种族补丁更新（P2/P3/P4 图标 + 105 的 DBC 行）
+
+服务端三批数据（`apps/coa-custom-races/export_race_batch.py` 生成，见主仓库
+`docs/coa/custom-races.md`）对应到客户端的只有两件事：**种族选择图标**与**让 105 出现在名单里**。
+
+### 先核对了现状（没有动的都确认过一致）
+
+`scripts/check_race_icons.py` 按 3.3.5a 加载顺序（文件名不区分大小写、后者覆盖前者）解析测试客户端
+Data 里生效的 ChrRaces / CharBaseInfo / CharacterCreate.lua，再逐个种族查图标 BLP：
+
+- 19/20 个种族的 `CoA_Race_*` 图标**原本就齐**：12/14/20/29 来自我们的 patch（P1），
+  13/48/49/59/62/63/66/67/68/69/70/71/74/80/81 来自已装的 `patch-T.MPQ`，Lua 的
+  `CHAR_CREATE_EXTRA_RACE_ICONS` 也都有对应名字 → 这些**一个字节都没改**。
+- 只有 105 吉尔哥布林缺：生效的 ChrRaces（patch-T 的 79 行版本）没有 105 行，
+  图标 `CoA_Race_Unshackled.blp` 只在包内 `patch-ZZZZZC.MPQ` 里，本机没装。
+
+### 改动（都写进 `patch-ZZZZZZ.MPQ`，重建后 1184 条目 / 362.2MB）
+
+| 内容 | 来源 | 说明 |
+|---|---|---|
+| `Interface\Icons\CoA_Race_Unshackled.blp` | 包内 `patch-ZZZZZC.MPQ` | 105 的种族图标，12094 B |
+| `DBFilesClient\ChrRaces.dbc` | patch-T 版 + 新增 105 行 | 79 → 80 行，其余 79 行语义逐字段核对未变 |
+| `DBFilesClient\CharBaseInfo.dbc` | patch-T 版 + 105 的 30 个职业 | 1920 → 1950 行，原有行字节不变 |
+| `DBFilesClient\{CharSections,CharStartOutfit,CharHairGeosets,CharacterFacialHairStyles}.dbc` | 包内最新 `patch-ZZZZZZF.MPQ` | 与 ChrRaces 同源的 V2.0.6 角色创建数据；原有种族仍覆盖 |
+| `Interface\GlueXML\CharacterCreate.lua` | patch-T 版 + 2 行 | 只加 `Unshackled` / `Gilgoblin` → `CoA_Race_Unshackled` 两行 |
+| `character\pandaren\*`、`character\zandalaritroll\*`、武器、P1 的 3 个图标 | P1 原有 | 内容不变，只是随补丁重建 |
+
+DBC 行是怎么加的：`scripts/add_race_dbc_rows.py`。ChrRaces 的行里存的是字符串块偏移，
+两个 DBC 的字符串块不同，所以脚本先按「两文件共有的种族里该字段的值是否变化」判定哪些字段是
+字符串偏移，然后用包内最新 DBC 的字符串块做基底、把旧行的字符串重新落位，新增行保持源行原值。
+写盘前逐行校验：旧行每个字符串字段解码后必须与原来相同、新增行必须与源行逐字段相等，否则拒绝写。
+校验结果：`79→80 行，字符串块 1502→1897 B，race 105 file='Unshackled' name='Gilgoblin'，RESULT: PASS`
+（脚本 `scripts/add_race_dbc_rows.py`，核对脚本 `.tmp-mpq-test/verify_chrraces.py`）。
+
+### 验证
+
+- `scripts/check_race_icons.py --data test-client-coa64\Data --races 12,14,20,29,13,48,49,59,62,63,67,80,81,105,66,68,69,70,71,74`
+  → **20/20 race icon(s) usable**（105 由 `patch-ZZZZZZ.MPQ` 提供，其余由 patch-T 提供）。
+- 补丁内容抽查：`(listfile)` 1184 条目；`Interface\Icons\` 4 个 `CoA_Race_*.blp`；6 个 `DBFilesClient\*`。
+- 冒烟：`CoA64.exe` 启动 25s 未退出、`Errors\` 为空（改 DBC 后没有加载期崩溃）；建号界面截图留待登录后。
+- 补丁 sha256 `6BF997F13B67946E4618E8719C1EF9B32BA91593189096E5207B476AF883E39C`（379,998,688 B）。
+  回滚＝删除 `Data\patch-ZZZZZZ.MPQ`，live 目录未改。
+
+### 脚本（本轮新增/改名，全部在 `CoA-Client/scripts`）
+
+- `check_race_icons.py`：种族 → 图标是否可用（单遍扫 Data，避免反复打开 90 个 MPQ）。
+- `add_race_dbc_rows.py`：给已装的 DBC 追加单个种族的行（ChrRaces 需重排字符串块）。
+- `read_chrraces.py`、`find_client_file.py`：读 ChrRaces 行 / 查某个文件由哪个归档提供。
+- `scan_pack_listfiles.py`：按正则扫包内 100 个 MPQ 的 listfile。
+- `make_race_patch.py`（原 `make_p1_patch.py`）：从 staging 重建累积补丁。
+- `patch_charactercreate_lua.py`：给 staging 里的 CharacterCreate.lua 加 105 的两行图标映射。
+
+### 仍未做 / 风险
+
+- 105 的**模型与皮肤**：包内獠牙哥布林模型在 `patch-ZZZZZC.MPQ`（未装），本次只补了 DBC 行与图标，
+  预览可能是空模型；要完整外观需要把该 patch 的模型文件也抽进补丁。
+- `CharStartOutfit` 现有数据缺 62 与 81 的出生装（包内两版都缺），预览可能不带起始装备外观，
+  不影响建号与游戏内背包。
+- 62 的信仰图标/模型等 per-race 资源同样在未装的 ZE* 补丁里；本次只保证图标与名单。
