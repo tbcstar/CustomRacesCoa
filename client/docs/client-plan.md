@@ -1,40 +1,63 @@
 # 客户端侧方案（M3 / M4）
 
-## M3：P1 三种族（14 高等精灵 / 12 赞达拉 / 20+29 熊猫人）接入
+## 决策（2026-12-01）
 
-目标：客户端建号界面出现三个种族，能建号并正确显示模型，服务端 DBC 与客户端 DBC 同源。
+- 不用包里 32 位的 `CoACustomRace.exe` / `EsteriaAppearance.dll`。
+- 用 `D:\DSH-source\wowdecomp`（`Esteria` 分支，即 `STRHercules/wowdecomp`）自建 64 位 CoA64 客户端；
+  该分支已把 EsteriaAppearance 的能力移植进引擎。
+- M4 授权已获（可移植/使用 Esteria 外观代码与客户端实现）。
 
-步骤：
+## M3：P1 三种族（14 / 12 / 20+29）客户端接入
 
-1. **确定补丁范围**：包内 100 个 patch 文件不分配套说明，不能整包覆盖线上客户端。先只装与种族/外观
-   直接相关的 `patch-T.MPQ`（72 族基础数据）与最小 `patch-Z*` 子集，逐个客户端启动验证，记录哪个文件
-   负责哪块（建号列表、ChrRaces、CharSections、自定义模型）。
-2. **DBC 一致性**：客户端 MPQ 里的 DBC 必须与服务端 `Data/dbc` 用同一份包内文件，否则建号后模型/DBC
-   行对不上。
-3. **Glue 种族列表**：`CharacterCreate.lua`（在 `patch-Z*.MPQ` 内）对自定义种族有硬编码列表
-   （`wowdecomp` 的 `docs/retail-race-customization-plan.md` 提到 `EA_ACTIVE()` 是硬编码种族表）。
-   加种族时要么改 Lua 并重打包，要么换成原生查询。
-4. **回归**：原版 10 种族建号/进游戏不受影响；关掉 `CoACustomRaces.Enable` 时服务端拒绝额外种族。
+目标：自建 CoA64 客户端 + 最小补丁子集，建号列表出现三种族，建号/登录/换装/重登正常。
+
+1. **构建基线**：以 `wowdecomp` Esteria 分支为源构建 64 位客户端（Vulkan）。构建产物放本目录
+   `build/`（不入库）。构建前记录 `git rev-parse HEAD` 与 CMake 参数。
+2. **确定最小补丁子集**：包内 100 个 patch（10.4GB）不能整包装。先装 `patch-T.MPQ` + 与种族相关的
+   最小 `patch-Z*`，逐次启动记录对应内容（种族列表 / ChrRaces / CharSections / 自定义模型）。
+   `patches/MANIFEST.md` 有完整清单与 `dinput8.dll` 哈希。
+3. **DBC 同源**：客户端包内 DBC 与服务端 `Data/dbc` 必须来自同一份包文件。
+4. **Glue 种族列表**：`CharacterCreate.lua` 对自定义种族是硬编码列表（`EA_ACTIVE()`），
+   加种族需改 Lua 重打包，或改成原生查询（参考 wowdecomp `docs/retail-race-customization-plan.md`）。
+5. **验证清单**：建号 → 登录 → 换装 → 重登 → 关掉 `CoACustomRaces.Enable` 后不能再建额外种族。
 
 ## M4：Esteria 五族（66/68/69/70/71/74）
 
-- 服务端：`extraAppearance BIGINT` 列（包内 `0_extra_appearance.sql` 只加列，读写代码在作者的 core，
-  从 own.7 的 `src/server/coa/EsteriaRacials/` + `Player/PlayerStorage/PlayerUpdates/CharacterDatabase`
-  覆盖文件移植）；角色列表与建号包需要追加扩展字节。
-- 客户端：包内 `EsteriaAppearance.dll` 是 **32 位**，CoA64 是 64 位，不能直接加载。可行路径是
-  `D:\DSH-source\wowdecomp` 的 `Esteria` 分支：它已把 DLL 能力移植进引擎
-  （`WoW/Common/ComponentCore/EsteriaAppearance.cpp`、`RetailRace.cpp`），协议与包内服务端一致
-  （`HRC1` 建号尾包、`HXE1/HXE2` 角色列表尾包、单位/对象 padding 64 位、`Esteria*.bin` 目录）。
-  该仓库无 LICENSE，需先拿到许可才能基于它发布。
-- 参考：`STRHercules/EsteriaWoW` 的 `modules/mod-custom-server` 是服务端外观系统的另一实现，
-  协议细节可对照。
+### 数据（x64 版，来自作者 1.9.5 SQL）
 
-## 图标
+`patches/coa-custom-1.9.5-x64.sql`（参考，不自动执行）：
 
-`assets/CoA-Crest.ico` 用于替换客户端窗口图标：引擎按固定资源名 `BlizzardIcon.ico` 加载，
-用本文件覆盖 `waystone.rc` 引用的 `waystone.ico` 后重编客户端目标 `Wow` 即可。
+| 表 | 结构 |
+|---|---|
+| `character_body_shape` | `guid` + `binary(49)`（对应服务端 `BodyShapeWire.h` 的 49 字节槽位） |
+| `character_retail_look` | `guid` + `binary(132)`（`RetailLookWire.h`：版本/种族/性别/数量 + 64×u16 choice） |
+| `character_form_look` | `guid` + `binary(132)`（Two Forms 的另一形态） |
+| `characters.extraAppearance` | `BIGINT UNSIGNED`（`patches/coa-custom-0_extra_appearance.sql`） |
+
+服务端线协议头已移植到仓库 `src/server/shared/BodyShapeWire.h`、`RetailLookWire.h`（编译期 static_assert）。
+
+### 客户端
+
+- `WoW/Common/ComponentCore/EsteriaAppearance.{h,cpp}`（约 100KB，已把 32 位 DLL 能力移植进引擎）、
+  `RetailRace.cpp`、Glue `CharacterCreation.cpp` / `CharacterSelection.cpp`。
+- `Esteria*.bin` 目录（外观目录数据）从包内 `client_root` 复制到自建客户端根目录；格式与 32 位 DLL 版本一致
+  （客户端源码按 exe 目录读取）。
+- 协议：建号 `RLK1`/`BSH1` 尾包、角色列表 `RLE1`/`BSE1` 尾段、世界内 `SMSG_ESTERIA_RETAIL_LOOK`
+  （服务端对端头定义见仓库 `RetailLookWire.h` / `BodyShapeWire.h`）。
+
+### 服务端（下一步）
+
+外观持久化读写尚未移植，需要按 hunk 移植（作者覆盖层是基于更早 core 的全文件，不能整文件替换）：
+
+1. `CharacterHandler`：建号/改名/ customize/转种族读 `RLK1`/`BSH1` 尾包，角色列表写 `RLE1`/`BSE1` 尾段。
+2. `CharacterDatabase`：`character_body_shape` / `character_retail_look` / `character_form_look` 的
+   SELECT/REPLACE 语句；`characters.extraAppearance` 读写。
+3. `PlayerStorage` / `PlayerUpdates` / `WorldSession` / `Opcodes`：登录加载、单位 padding 携带外观版本、
+   `SMSG_ESTERIA_RETAIL_LOOK`。
+4. Two Forms：`110690` 切换法术 + `spell_race_two_forms` 脚本（作者 `race_racials.cpp` 内，依赖未发布的
+   `race_racials_generated.h`，需按同一格式补生成头文件）。
 
 ## 打包与还原
 
-- 我们的补丁统一放在 `patches/`，按 `patch-<字母序列>.MPQ` 命名并记录内容清单。
-- 还原：删除新增补丁 + 用备份覆盖被改文件；`D:\Game\CoA-live-64` 的原文件不得直接修改。
+- 我们的补丁统一放 `patches/`，按 `patch-<字母序列>.MPQ` 命名并登记内容。
+- 还原：删除新增补丁 + 用备份覆盖被改文件；`D:\Game\CoA-live-64` 原文件不得直接修改。
