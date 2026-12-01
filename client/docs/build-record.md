@@ -588,3 +588,88 @@ COA_CHAR_SELECT_MODEL_SCALE = {
 
 删 `Data\patch-ZZZZZZ.MPQ` 整份回滚；只想撤角色选择界面就删掉 staging 里的 `CharacterSelect.lua` 重建
 （补丁里那个文件本来就是 patch-T 的副本）。
+
+## 2026-12-02 第七批：恢复原版种族、补齐 20 族模型、图标核对、狐人崩溃
+
+### 1) 原版 1–11 恢复显示（`scripts/patch_allow_stock_races.py`）
+
+上一版白名单只列了 20 个移植种族，把原版也藏了。现在白名单 = **原版 9 个可玩种族 + 20 个移植种族**
+（Human/Orc/Dwarf/Night Elf/Undead/Tauren/Gnome/Troll/Blood Elf/Draenei + 中文名 16 个 + 英文名兜底），
+未移植的（Harpy/Ogre/Eredar/Naga/Murloc/Dracthyr/Saberon…）仍然隐藏。
+race 9（地精，3.3.5a 不可玩）保持隐藏。以后要放回某个种族，往 `COA_PORTED_RACE_NAMES` 加名字即可。
+
+### 2) 20 族模型补齐：直接引入作者的 per-race patch（体积先说）
+
+先测了一遍：客户端里 `ChrRaces` → display → `CreatureModelData` 的 `.m2` 路径，按路径在归档链里查存在性。
+结论是**只有 12/13/14/20/29/49 的模型在本机**（13 Worgen 在 `patch-CHA.MPQ`，14/49 用原版模型），
+其余 14 个种族（48/59/62/63/66/67/68/69/70/71/74/80/81/105）的 `.m2` 全在作者包里、没装。
+
+需要的作者归档与体积（按 listfile 统计，只挑与这些种族模型/贴图/动画相关的）：
+
+| 归档 | 体积 | 覆盖 |
+|---|---|---|
+| patch-ZE1 | 570 MB | 黑铁矮人 564 个文件 |
+| patch-ZE2 | 567 MB | 光铸德莱尼 978 |
+| patch-ZE3 | 391 MB | 夜之子 1122、虚空精灵 367 |
+| patch-ZEA | 448 MB | 土灵 1213 |
+| patch-ZZE | 392 MB | 48/59/63/66/68/69/80/81/13/70 的 `.m2` |
+| patch-ZZR | 187 MB | 土灵 374、哈拉尼尔 774 |
+| patch-ZHA | 276 MB | 哈拉尼尔 1068 |
+| patch-ZHM | 171 MB | 至高岭 3080 |
+| patch-ZES | 70 MB | 暗堕者 1003 |
+| patch-ZVU | 64 MB | 狐人 430 |
+| patch-ZE9 | 86 MB | 黑铁矮人 471 |
+| patch-ZM | 98 MB | 机械侏儒 1815 |
+| patch-ZZT | 60 MB | 哈拉尼尔 `.m2` |
+| patch-ZZZZZC | 44 MB | 吉尔哥布林 143 |
+| patch-ZZZZZZG | 15 MB | 机械侏儒 `.m2` |
+| patch-ZZZ / ZZZA / ZZZC | 223 / 30 / 146 MB | 机械侏儒 / 狼人(4 个) |
+
+合计 **18 个归档 = 3,837,526,878 B ≈ 3.57 GB（表观）**。测试客户端与包在同一个卷（D:），
+用 `scripts/link_race_model_patches.py` 做 **NTFS 硬链接** → **不额外占盘**，也不改动作者包（删测试客户端那份不影响包）。
+
+**加载顺序**：3.3.5a 客户端按文件名（不区分大小写）字典序加载，后者覆盖前者。
+作者这些名字都排在 `patch-ZZZZZZ` 之后（`patch-ZZZZZZ?.MPQ` 里的字母比 `.MPQ` 的 `.` 大），
+我们原来的补丁叫 `patch-ZZZZZZ.MPQ` 会被它们盖掉（ChrRaces/CharBaseInfo/lua 全丢）。所以把我们的补丁
+**改名为 `patch-ZZZZZZZZ.MPQ`（8 个 Z）**，比所有作者归档都大 → 永远最后加载、永远生效。
+已核对：生效的 `CharacterCreate.lua` 来自 `patch-ZZZZZZZZ.MPQ`。
+
+补装后逐个种族复查：20 个种族的男/女 `.m2` **全部能在客户端解析到**
+（12/20/29 来自我们的补丁，49/14 用原版 patch.MPQ，其余来自上表作者归档）；105 的
+`CreatureDisplayInfo` 990952/990953 也随 `patch-ZZZZZC` 到位（→ 模型 901425/901426 + Unshackled `.m2`）。
+
+### 3) 种族图标核对：映射与作者最新版**逐条一致**
+
+把我们的 lua 里 `CHAR_CREATE_EXTRA_RACE_ICONS[名字]` 与作者最新 lua（patch-ZZZZZZF 解出来的）逐条比对：
+12/13/14/20/48/49/59/62/63/66/67/68/70/74/80/105 **16 个名字全部相同**（20&29、68&69、70&71、80&81 共用是设计如此）。
+`CoA_Race_*.blp` 文件也 20/20 都在（19 个在 patch-T，Unshackled 在我们补丁）。
+所以“图标错误”不是映射错；如果实机看起来仍不对，需要一张建号界面截图定位是**哪个种族显示成哪个图标**。
+
+### 4) 点「狐人」崩溃：模型缺失所致，已随第 2 步修复
+
+`Errors\2026-12-02 07.34.27 Crash.txt`：`EXCEPTION_ACCESS_VIOLATION` 读 `0x4`
+（典型的空指针成员偏移），时间点正是点狐人那一下；同时 `RetailRace.log` 里满是
+`model spells\errorcube.m2`（占位错误盒）。根因：狐人 74 的 `.m2`
+（`custom\vulpera\native\male|female\...`）只在作者 `patch-ZVU.MPQ` 里，**本机没有**，预览解析空模型后崩。
+第 2 步把 `patch-ZVU.MPQ` 装进去后，74 的男/女 `.m2` 已能在客户端解析；`Logs\LUA.txt` 无 Lua 报错
+（崩溃不是 lua 错误，所以以前这里看不到线索，要看 `Errors\` 与 `RetailRace.log`）。
+
+### 验证
+
+- 补丁 `patch-ZZZZZZZZ.MPQ`：1185 条目 / 362.3 MB；生效文件名已核对；`lupa` 编译 staging lua：COMPILE OK。
+- 客户端 Data 现在 93 个 MPQ（新增 18 个硬链接）；`CoA64.exe` 启动 40s 未退出、**无新的 Crash.txt**、
+  `Logs\LUA.txt` 只有两行加载日志。
+- 模型存在性脚本 `.tmp-mpq-test/race_models.py`（只读）可复跑：20/20 种族 `.m2` 命中。
+
+### 进游戏看什么
+
+1. 建号界面：**原版 10 个种族回来了**，未移植种族（Harpy/Ogre/…）仍不出现；名单 = 原版 + 20 个移植族。
+2. 点 12/13/48/59/62/63/66/67/68/69/70/71/74/80/81/105 任意一个，预览应是真模型（不再是马赛克/错误盒），
+   并且**点狐人不再崩溃**。
+3. 图标：每个移植族应是 `CoA_Race_*` 专属图标；若某个名字对不上，给截图说明「哪个种族显示了什么图标」。
+
+### 回滚
+
+- 删 `Data\patch-ZZZZZZZZ.MPQ` 与新增的 18 个硬链接（文件名见 `scripts/link_race_model_patches.py` 的 NAMES），
+  即回到上一版；
+- 作者包 `D:\DSH-source\CoA Custom Races` 未被修改（硬链接只增加引用计数）。

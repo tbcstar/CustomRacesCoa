@@ -17,7 +17,7 @@ from mpq_tool import H, U, load  # noqa: E402
 
 STORM = Path(r"D:\DSH-source\CoA-Client\build-stormlib\Release\StormLib.dll")
 DEFAULT_STAGE = Path(r"D:\DSH-source\CoA-Client\.tmp-mpq-test\p1-stage")
-DEFAULT_OUT = Path(r"D:\DSH-source\CoA-Client\test-client-coa64\Data\patch-ZZZZZZ.MPQ")
+DEFAULT_OUT = Path(r"D:\DSH-source\CoA-Client\test-client-coa64\Data\patch-ZZZZZZZZ.MPQ")
 
 
 def main():
