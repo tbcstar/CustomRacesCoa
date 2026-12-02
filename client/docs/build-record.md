@@ -802,3 +802,45 @@ patch-ZZZZZZZZ），都没有被 HD 包盖掉。
 2. 至高岭牛头人 → 应基本入框（0.45），仍大改 0.40。
 3. 建号界面：狼人相机保持上一版效果（不用动）。
 4. 贴图：如仍有马赛克，请给「种族 + 具体定制项」截图；这批 HD 包不带这些发型/肤色材质，需要另找来源。
+
+## 2026-12-02 第十批：原版种族名汉化（patch-ZZZZZZZZZ.MPQ）
+
+### 症状与根因
+
+建号列表里原版 9 个可玩种族显示 Human / Orc / Dwarf ...，移植族是中文。ChrRaces.dbc 一直只把
+20 个移植族写进 enUS 槽（set_race_names.py 的 NAMES），原版 1–11 从未改过；客户端
+WTF/Config.wtf 是 SET locale "enUS"，建号按钮文字来自 GetAvailableRaces() 返回的 enUS 名
+（CharacterCreateEnumerateRaces → utton:SetRace(raceName, ...)），所以放回列表后就是英文。
+
+### 改动
+
+- scripts/set_race_names.py：NAMES 增加原版 10 族 —— 1 人类、2 兽人、3 矮人、4 暗夜精灵、5 亡灵、
+  6 牛头人、7 侏儒、8 巨魔、10 血精灵、11 德莱尼。race 9 地精保持隐藏、不改名（105 已用「地精」）。
+- scripts/patch_allow_stock_races.py：白名单 COA_PORTED_RACE_NAMES 是**按显示名做 key**，只改 DBC 会把
+  原版族重新隐藏；追加 -- COA_STOCK_RACE_NAMES_ZH 中文段（10 个 key），英文 key 全部保留作兜底
+  （底层 ChrRaces 若换成英文版仍能命中）；脚本改成幂等。
+
+### 部署
+
+只把这两张表打成一个独立小补丁 **patch-ZZZZZZZZZ.MPQ（9 个 Z，341,484 B，2 条目）** 放进
+	est-client-coa64/Data，**不重建** 362 MB 的 patch-ZZZZZZZZ.MPQ（8Z 被运行中的客户端独占的风险、
+且 9Z 在加载序里排在 8Z 之后，只覆盖 ChrRaces.dbc 与 Interface\GlueXML\CharacterCreate.lua）。
+
+### 验证
+
+- 从 9Z 读回 ChrRaces.dbc（80 行）：1–8/10/11 = 人类/兽人/矮人/暗夜精灵/亡灵/牛头人/侏儒/巨魔/血精灵/德莱尼；
+  12/13/20/74/105 仍是原中文；9 仍是 Goblin。
+- Lua（185,439 字符）两段白名单都在（英文 + -- COA_STOCK_RACE_NAMES_ZH），COA_CHAR_CREATE_RACE_ZOOM 未动；
+  lupa COMPILE OK。
+- 加载顺序尾：patch-ZZZZZZG < patch-ZZZZZZZZ < patch-ZZZZZZZZZ < patch.MPQ（客户端实际按
+  patch.MPQ → 数字 → 字母的顺序后加载覆盖，9Z 最后生效）。构建时 CoA64.exe 未运行。
+
+### 进游戏看什么
+
+1. 建号列表约 10 个原版族 + 20 个移植族全部中文；移植族名字不变。
+2. 未移植族（Harpy/Ogre/…）与 9 地精仍不出现。
+3. 若原版族又变英文：说明有更新的 patch 盖住了 9Z，把 9Z 也一起覆盖即可。
+
+### 注意
+
+以后从更新后的 staging 重建 8Z 时，8Z 已包含上面两处改动 → 删掉 patch-ZZZZZZZZZ.MPQ（避免两处来源漂移）。

@@ -22,6 +22,20 @@ HEADER = 20
 # enUS slot of the Name / NameFemale / NameMale blocks.
 NAME_FIELDS = (14, 31, 48)
 NAMES = {
+    # Stock playable races 1-11. They were hidden until the creation list whitelisted them again;
+    # the client shows the ChrRaces.dbc name, so they need the Chinese name in the enUS slot too,
+    # otherwise they appear as Human/Orc/... next to the Chinese custom races. (Race 9 goblin stays
+    # hidden and is not renamed: race 105 already carries the goblin-variant name.)
+    1: "人类",
+    2: "兽人",
+    3: "矮人",
+    4: "暗夜精灵",
+    5: "亡灵",
+    6: "牛头人",
+    7: "侏儒",
+    8: "巨魔",
+    10: "血精灵",
+    11: "德莱尼",
     12: "赞达拉巨魔",
     13: "狼人",
     14: "高等精灵",
