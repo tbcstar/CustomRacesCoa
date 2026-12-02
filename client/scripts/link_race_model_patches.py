@@ -16,6 +16,11 @@ NAMES = [
     "patch-ZM.MPQ", "patch-ZVU.MPQ", "patch-ZZT.MPQ", "patch-ZZE.MPQ",
     "patch-ZZR.MPQ", "patch-ZZZ.MPQ", "patch-ZZZA.MPQ", "patch-ZZZC.MPQ",
     "patch-ZZZZZC.MPQ", "patch-ZZZZZZG.MPQ",
+    # HD retail material set (about 4.1 GB): the CharSections rows reference HD skin/hair textures
+    # that the non-HD archives do not carry. These names sort before our patch-ZZZZZZZZ.MPQ, so our
+    # ChrRaces/CharBaseInfo/GlueXML still load last.
+    "patch-retail-001.mpq", "patch-retail-002.mpq", "patch-retail-003.mpq",
+    "patch-retail-004.mpq", "patch-retail-005.mpq",
 ]
 
 
