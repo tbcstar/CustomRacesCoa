@@ -844,3 +844,14 @@ WTF/Config.wtf 是 SET locale "enUS"，建号按钮文字来自 GetAvailableRace
 ### 注意
 
 以后从更新后的 staging 重建 8Z 时，8Z 已包含上面两处改动 → 删掉 patch-ZZZZZZZZZ.MPQ（避免两处来源漂移）。
+
+### 追加（12:20）：建号预览相机倍数 Worgen 2.0 -> 1.2
+
+用户对比两张截图（红框都是围住角色模型）：作者客户端里狼人占屏高 **65.4%**（1332x703），我们客户端
+只有 **38.6%**（2351x1356），肉眼可见偏小。角色大小 ≈ 1/相机倍数，所以 2.0 x 38.6/65.4 ≈ **1.18**，
+取 **1.2**（与 2.0 相比模型放大 1.67 倍，预计占屏高约 64%，与作者客户端一致）。
+
+- 改 patch_worgen_camera_tunable.py 的 TUNING（已是幂等脚本：文件里已有标记时只同步数值）；staged
+  CharacterCreate.lua 第 162 行为 [Worgen] = 1.2。
+- 重打 patch-ZZZZZZZZZ.MPQ（9Z，341,504 B，2 条目：ChrRaces.dbc + CharacterCreate.lua）；lupa 编译 OK。
+- 再调：1.1 更大、1.4 更小（COA_CHAR_CREATE_RACE_ZOOM 表）；只影响建号/自定义界面预览。

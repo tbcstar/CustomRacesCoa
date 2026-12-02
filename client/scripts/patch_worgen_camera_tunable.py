@@ -9,22 +9,25 @@ raising the factor changed nothing. This rewrites the block to
 * read the factor from ``COA_CHAR_CREATE_RACE_ZOOM`` near the top of the file, where the value can
   be nudged by 0.1 and turned into a new patch.
 
-Worgen starts at 2.0: the race uses the tall Cataclysm Worgen model (CreatureModelData height 18
-against 12 for a human) and the creation camera frames a stock body.
+Worgen starts at 1.2: the race uses the tall Cataclysm Worgen model (CreatureModelData height 18
+against 12 for a human) and the creation camera frames a stock body. 2.0 was visibly too far
+(the model took 39% of the screen height in a 2351x1356 shot; the author client shows ~60%).
 
 Idempotent through the ``COA_CHAR_CREATE_RACE_ZOOM`` marker.
 """
+import re
 from pathlib import Path
 
 LUA = Path(r"D:\DSH-source\CoA-Client\.tmp-mpq-test\p1-stage\Interface\GlueXML\CharacterCreate.lua")
 
 MARKER = "COA_CHAR_CREATE_RACE_ZOOM"
+WORGEN = b"1.2"
 
 TUNING = """-- COA_CHAR_CREATE_RACE_ZOOM ---------------------------------------------------------------
 -- CoA: 建号/自定义界面相机拉远倍数。1.0 = 原版取景；数值越大，角色在预览框里越小。
 -- 改完重打补丁即可（只影响这个界面，不动模型本身）。每 +0.2 约再拉远一档。
 COA_CHAR_CREATE_RACE_ZOOM = {
-\t["Worgen"] = 2.0,   -- 正式服狼人模型比原版人类高约 1.5 倍；还大就 2.2 / 2.4，太小就 1.8
+\t["Worgen"] = 1.2,   -- 2.0 实测偏小（模型占屏高 0.39，作者客户端约 0.55-0.6）；还小就 1.1，顶穿就用 1.4
 \t["Vrykul"] = 1.8,   -- 包内原来的值，保留
 }
 -- --------------------------------------------------------------------------------------------
@@ -69,7 +72,12 @@ end
 def main():
     data = LUA.read_bytes()
     if MARKER.encode("utf-8") in data:
-        print("already patched")
+        # already rewritten: keep the value in sync with TUNING instead of skipping
+        new, count = re.subn(rb'(\["Worgen"\]\s*=\s*)[0-9.]+', rb'\g<1>' + WORGEN, data)
+        if count != 1:
+            raise SystemExit(f"Worgen value matches: {count}")
+        LUA.write_bytes(new)
+        print(f"bug fixed already, Worgen value set to {WORGEN.decode()} ({len(new)} bytes)")
         return 0
 
     start = data.find(b"-- Local server: camera for oversized races")
@@ -85,7 +93,7 @@ def main():
     LUA.write_bytes(data)
 
     check = LUA.read_bytes()
-    for needle in (MARKER, '["Worgen"] = 2.0', "f:Show()", "ResetCameraPosition"):
+    for needle in (MARKER, '["Worgen"] = 1.2', "f:Show()", "ResetCameraPosition"):
         if needle.encode("utf-8") not in check:
             raise SystemExit(f"verification failed for {needle!r}")
     if b"CHAR_CREATE_BIG_RACES" in check:
