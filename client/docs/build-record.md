@@ -673,3 +673,77 @@ race 9（地精，3.3.5a 不可玩）保持隐藏。以后要放回某个种族�
 - 删 `Data\patch-ZZZZZZZZ.MPQ` 与新增的 18 个硬链接（文件名见 `scripts/link_race_model_patches.py` 的 NAMES），
   即回到上一版；
 - 作者包 `D:\DSH-source\CoA Custom Races` 未被修改（硬链接只增加引用计数）。
+
+## 2026-12-02 第八批：角色选择预览缩放、地精改名、图标中文键、贴图核对清单
+
+### 1) 角色选择界面预览缩放（`COA_CHAR_SELECT_MODEL_SCALE`）
+
+`CharacterSelect` 在 XML 里是 **`<ModelFFX>`**（不是普通 Model），而且这个界面没有按种族的相机接口。
+上一版只包了 `CharacterSelect_UpdateModel`，实际没把缩放刷上去。现在改成 **0.5s 周期**在
+`CharacterSelect:IsShown()` 时：`pcall(CharacterSelect:SetModelScale(k))`，失败再用
+`CharacterSelect:GetModel()` → `model:SetModelScale(k)`；首次生效时 `message("CoA: 角色选择预览缩放 ...")`
+在界面上留一行提示，方便确认到底有没有跑。
+
+倍数是按**模型真实高度**标定的（M2 顶点 Y 跨度，人类 1.25、牛头人 1.66 模型单位）：
+
+| 种族 | 男/女模型高度 | 倍数 |
+|---|---|---|
+| 13 狼人 | 1.51 / 1.88 | **0.75**（保持） |
+| 66 至高岭牛头人 | 3.29 / 2.54 | **0.55** |
+| 20/29 熊猫人 | 2.52 / 1.85 | 0.70 |
+| 62 光铸德莱尼 | 2.20 / 1.81 | 0.80 |
+| 12 赞达拉巨魔 | 1.45 / 1.92 | 0.85 |
+
+其它大模型种族（土灵 1.39/1.53、机械侏儒 0.96、维库未移植）都在牛头人以下，先不动。
+**建号界面相机没有改**（`COA_CHAR_CREATE_RACE_ZOOM` 保持 `Worgen=2.0`）。
+微调：改表里的数值（±0.05～0.1）后重打补丁；若界面里出现 “CoA: 角色选择预览缩放 …” 提示说明生效，
+没出现就是这条 API 在这个 ModelFFX 上不可用，下一步只能改 `CreatureModelData` 的取景字段。
+
+### 2) 吉尔哥布林 → 地精（DBC 与 lua 两处）
+
+- `scripts/set_race_names.py` 的名字表 105 改成 `地精`，已重新生成：
+  客户端 `patch-ZZZZZZZZ.MPQ` 里的 `ChrRaces.dbc`（80 行）与服务端副本 `patches/ChrRaces-zh.dbc`（113 行）。
+- lua 白名单 `COA_PORTED_RACE_NAMES` 里的 `["吉尔哥布林"]` 也换成 `["地精"]`（英文 `Gilgoblin` 兜底保留）。
+- race 9（地精，3.3.5a 不可玩）在白名单外、不会显示，所以界面里不会出现两个“地精”。
+
+### 3) 图标：根因是「按显示名查图标」，不是映射错
+
+`CharCreateRaceButtonMixin:SetRace` 用 `CHAR_CREATE_EXTRA_RACE_ICONS[raceName]` 查图标，`raceName` 是
+**显示名**。我们把 20 个种族改成中文名后，表里只有英文键 → 全部落到默认圆图标，看起来就是“图标错”。
+本次在 lua 末尾补了 **16 个中文键**（赞达拉巨魔/狼人/高等精灵/熊猫人/黑铁矮人/玛格汉兽人/虚空精灵/
+光铸德莱尼/夜之子/至高岭牛头人/机械侏儒/土灵/哈拉尼尔/狐人/暗堕者/地精），值就是对应的 `CoA_Race_*.blp`。
+映射本身与作者最新 lua 逐条一致（已核对 16/16），BLP 也 20/20 在。
+
+### 4) 贴图缺失清单（先列再决定补哪个归档）
+
+**身体模型自身的贴图：全齐**。逐个解析 M2 的贴图表（v264：header 0x50 = count/offset，每条 16 字节），
+20 个种族的男/女模型 **0 个缺失贴图**（含 105 Unshackled）。
+
+**CharSections（建号皮肤表）引用的贴图有缺失**，且**新旧两版 CharSections 完全相同**（不是我们替换引起）：
+
+| 种族 | 缺失引用数 | 典型文件 |
+|---|---|---|
+| 14 高等精灵 | 1704 | `Character\BloodElf\FacialLowerHair*.blp` |
+| 80/81 暗堕者 | 各 520 | `Character\BloodElf\ScalpLowerHair*.blp` |
+| 49 玛格汉兽人 | 231 | `Character\Orc\FacialLowerHair*_11.blp` |
+| 12 赞达拉 | 155 | `character\zandalaritroll\male\...nakedtorsoskin00_0x.blp` |
+| 13 狼人 | 90 | `Character\Worgen\FacialLowerHair*.blp` |
+| 20/48/59/62/63/66/67/68/69/70/71/74/105 | 0 | — |
+
+这些名字在**作者包里也找不到**（逐条在 100 个 MPQ 的 listfile 里查过），属于 HD/正式服皮肤材质；
+非 HD 客户端（live 安装也一样）本来就没有。列表可用 `.tmp-mpq-test/missing_texture_sources.py` 复跑。
+要补只能装作者的 HD 零售补丁 `patch-retail-001..005.mpq`（合计约 **5.1 GB**），我**没有**动，等你确认。
+
+### 验证
+
+- 补丁重建：`patch-ZZZZZZZZ.MPQ` 1185 条目 / 362.3 MB / sha256
+  `A749C57502BF247627D1B83A555AFF3194CABF62073CD88652007D926EB22AF7`；
+- `lupa` 编译两份 lua：`CharacterCreate.lua` 185,213 字符、`CharacterSelect.lua` 61,049 字符，均 COMPILE OK；
+- 冒烟：客户端启动 30s 未退出、无新 Crash、`Logs\LUA.txt` 只有两行加载日志。
+
+### 进游戏看什么
+
+1. 角色选择界面选狼人/至高岭：模型应在取景框内；并出现 `CoA: 角色选择预览缩放 66 -> 0.55` 之类的提示。
+2. 建号界面的种族名：105 显示 `地精`；其余不变（原版 10 个 + 20 个移植族）。
+3. 建号界面每个移植族的图标应是专属图标（不再全是默认圆图标）。
+4. 14/49/80/81/12/13 的皮肤/发型选项可能仍有空白/马赛克——那是第 4 节列的 HD 材质，属既知缺口。
