@@ -855,3 +855,14 @@ WTF/Config.wtf 是 SET locale "enUS"，建号按钮文字来自 GetAvailableRace
   CharacterCreate.lua 第 162 行为 [Worgen] = 1.2。
 - 重打 patch-ZZZZZZZZZ.MPQ（9Z，341,504 B，2 条目：ChrRaces.dbc + CharacterCreate.lua）；lupa 编译 OK。
 - 再调：1.1 更大、1.4 更小（COA_CHAR_CREATE_RACE_ZOOM 表）；只影响建号/自定义界面预览。
+
+### 追加（12:36）：狼人建号预览回到引擎默认取景（去掉 Worgen 缩放）
+
+用户最终确认：狼人预览要与作者客户端一致（模型基本占满取景框），`COA_CHAR_CREATE_RACE_ZOOM` 里
+Worgen 的 1.2 仍属于「被缩小一次」，要回到引擎默认（把条目直接删掉，等价 k=1.0）；Vrykul 1.8 不动。
+
+- `patch_worgen_camera_tunable.py`：TUNING 不再输出 Worgen 行；文件已打过标记时，把
+  `["Worgen"] = <数字>` 行删掉（正则只匹配数字行，不会误删图标表 / 族表里同名的字符串键）。
+- 重打 `patch-ZZZZZZZZZ.MPQ`（9Z，2 条目 + listfile，341,371 B，
+  sha256 `8996a34e6234cadf2e442520816656694ddfcb698d09dc635b39323470b93063`）；从补丁读回
+  CharacterCreate.lua，zoom 表只剩 `["Vrykul"] = 1.8`，没有 Worgen 数值行 → 引擎默认取景。
