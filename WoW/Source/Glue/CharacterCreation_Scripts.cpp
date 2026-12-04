@@ -264,7 +264,18 @@ int32_t Script_GetFacialHairCustomization(lua_State* L) {
 // VERIFY: 611d2416 auto
 // OFFSET: 0x004E09F0
 static int32_t Script_GetSelectedRace(lua_State* L) {
-    lua_pushnumber(L, CCharacterCreation::m_raceIndex + 1);
+    uint32_t raceIndex = CCharacterCreation::m_raceIndex;
+    const uint32_t raceCount = CCharacterCreation::m_races.Count();
+
+    // CoA: a cold creation screen has no index; report Human so the glue picks it.
+    if (raceIndex >= raceCount) {
+        const int32_t humanIndex = CCharacterCreation::FindRaceIndexByName("Human");
+        if (humanIndex >= 0) {
+            raceIndex = static_cast<uint32_t>(humanIndex);
+        }
+    }
+
+    lua_pushnumber(L, raceIndex + 1);
     return 1;
 }
 

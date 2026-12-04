@@ -40,8 +40,7 @@ int32_t CCharacterCreation::m_selectedClassID = 1;
 int32_t CCharacterCreation::m_existingCharacterIndex = -1;
 
 // STATIC: 0x00B6B0D0
-// CoA: AscAttachPatches.cpp:RaceTables (FUN_10a5e020, orig hook 0x4E157D) -- the eight sites read a 64-entry
-// table (32 races).
+// CoA: AscAttachPatches.cpp:RaceTables (FUN_10a5e020, hook 0x4E157D) reads a 64-entry table.
 CharacterPreferences* CCharacterCreation::m_charPreferences[CCharacterCreation::MAX_RACES][2];
 
 // STATIC: 0x00B6B180
@@ -941,6 +940,13 @@ void CCharacterCreation::ResetCharCustomizeInfo() {
 
     ComponentData data;
     CCharacterCreation::GetRandomRaceAndSex(&data);
+
+    // CoA: the creation screen opens on Human instead of a random race.
+    if (const int32_t humanIndex = CCharacterCreation::FindRaceIndexByName("Human"); humanIndex >= 0) {
+        data.m_preferences.m_raceID = CCharacterCreation::m_races.m_data[humanIndex];
+        data.m_preferences.m_sexID = 0;
+    }
+
     CCharacterCreation::CalcClasses(data.m_preferences.m_raceID);
     CCharacterCreation::InitCharacterComponents(&data, true);
     CCharacterCreation::SetSelectedClass(CCharacterCreation::GetRandomClassID());
@@ -961,6 +967,22 @@ void CCharacterCreation::ResetCharCustomizeInfo() {
 
 // VERIFY: 06f4239a manual
 // OFFSET: 0x004E20B0
+int32_t CCharacterCreation::FindRaceIndexByName(const char* clientFileString) {
+    if (!clientFileString) {
+        return -1;
+    }
+
+    for (uint32_t i = 0; i < m_races.Count(); ++i) {
+        ChrRacesRec* raceRec = g_chrRacesDB.GetRecord(m_races.m_data[i]);
+
+        if (raceRec && raceRec->m_clientFileString && _stricmp(raceRec->m_clientFileString, clientFileString) == 0) {
+            return static_cast<int32_t>(i);
+        }
+    }
+
+    return -1;
+}
+
 void CCharacterCreation::SetSelectedRace(uint32_t raceIndex) {
     // CoA: AscCharacterCreate.cpp (orig hook 0x4E20B0) -- after the call: skip locked options, refresh the preview.
     CoA::CharacterCreate::RunAfter coaAfter { CoA::CharacterCreate::AfterSetSelectedRace };

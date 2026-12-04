@@ -35,6 +35,7 @@ class CCharacterCreation {
     static uint32_t m_prevFacialHairIndex;
 
     static void CalcClasses(int32_t raceID);
+    static int32_t FindRaceIndexByName(const char* clientFileString);
     static void CreateCharacter(const char* name);
     static void CycleCharCustomization(CHAR_CUSTOMIZATION_TYPE type, int32_t delta);
     static void Dress();

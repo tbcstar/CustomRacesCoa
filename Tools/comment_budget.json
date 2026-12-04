@@ -248,7 +248,6 @@
   "WoW/Source/DB/Types.h": 11,
   "WoW/Source/Game/GameClient/ComSatClient_Scripts.cpp": 3,
   "WoW/Source/Game/Types.h": 3,
-  "WoW/Source/Glue/CharacterCreation.cpp": 3,
   "WoW/Source/Glue/SurveyDownloadGlue.cpp": 3,
   "WoW/Source/Net/NetClient/NetClient.cpp": 4,
   "WoW/Source/Object/ObjectClient/Types.h": 5,
