@@ -94,17 +94,40 @@ namespace
     constexpr unsigned RaceCount = 129;
     constexpr unsigned AppearanceProfileCount = RaceCount * 2;
 
+    // Catalogs are looked up next to the executable first (x64\ subfolder, matching the
+    // shipped layout) and then in the executable folder itself, so users can move them.
     FILE* CatalogFile(wchar_t const* name)
     {
+        wchar_t base[MAX_PATH] = {};
+        if (!GetModuleFileNameW(nullptr, base, MAX_PATH))
+            return nullptr;
+        wchar_t* slash = std::wcsrchr(base, L'\\');
+        if (!slash)
+            return nullptr;
+        size_t dirLen = static_cast<size_t>(slash - base) + 1;
+
+        auto tryOpen = [](wchar_t const* path) -> FILE*
+        {
+            FILE* file = nullptr;
+            return _wfopen_s(&file, path, L"rb") ? nullptr : file;
+        };
+
         wchar_t path[MAX_PATH] = {};
-        if (!GetModuleFileNameW(nullptr, path, MAX_PATH))
+        static wchar_t const subdir[] = L"x64\\";
+        if (dirLen + (sizeof(subdir) / sizeof(wchar_t)) - 1 + std::wcslen(name) < MAX_PATH)
+        {
+            std::wmemcpy(path, base, dirLen);
+            std::wcscpy(path + dirLen, subdir);
+            std::wcscat(path, name);
+            if (FILE* file = tryOpen(path))
+                return file;
+        }
+
+        if (dirLen + std::wcslen(name) >= MAX_PATH)
             return nullptr;
-        wchar_t* slash = std::wcsrchr(path, L'\\');
-        if (!slash || slash - path + 1 + std::wcslen(name) >= MAX_PATH)
-            return nullptr;
-        std::wcscpy(slash + 1, name);
-        FILE* file = nullptr;
-        return _wfopen_s(&file, path, L"rb") ? nullptr : file;
+        std::wmemcpy(path, base, dirLen);
+        std::wcscpy(path + dirLen, name);
+        return tryOpen(path);
     }
 
     struct Option
