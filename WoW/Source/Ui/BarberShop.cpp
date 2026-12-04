@@ -165,6 +165,17 @@ int32_t Packet_SMSG_ENABLE_BARBER_SHOP(void* param, NETMESSAGE msgId, uint32_t t
         return 1;
     }
 
+    // CoA: a race without BarberShopStyle rows has no current style, and the original crashes on Accept.
+    const int32_t race = player->m_unit->m_unitFieldBytes0[0];
+    const int32_t sex = player->m_player->m_playerBytes3[0];
+
+    if (!CGBarberShop::GetStyle(0, race, sex, player->m_player->m_playerBytes[2]) ||
+        !CGBarberShop::GetStyle(2, race, sex, player->m_player->m_playerBytes2[0])) {
+        CGGameUI::DisplayError(ERR_USE_CANT_OPEN);
+        player->ChangeStandState(UNIT_STANDING);
+        return 1;
+    }
+
     if (!(player->m_player->m_playerFlags & 0x400)) {
         if (player->CanEquipItemsInThisForm()) {
             component->RemoveItemBySlot(INVSLOT_HEAD);
@@ -511,7 +522,7 @@ int32_t CGBarberShop::GetTotalCost() {
         cost += static_cast<int32_t>(value);
     }
 
-    if (!CGBarberShop::IsCurrentStyle(3)) {
+    if (CGBarberShop::m_currentSkinColor && !CGBarberShop::IsCurrentStyle(3)) {
         float value = baseCost * CGBarberShop::m_currentSkinColor->m_rec->m_costModifier;
         cost += static_cast<int32_t>(value);
     }

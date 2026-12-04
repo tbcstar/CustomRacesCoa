@@ -1166,6 +1166,7 @@ void FitFacelessShoulders(CCharacterComponent* character) {
 }
 
 constexpr uint32_t kKulTiranRace = 16;
+constexpr uint32_t kKulTiranTwinRace = 124;
 
 // Knee (7, 8), hip (9, 10) and belt buckle (53) pieces: on tall or custom skeletons they came out far above the body (Nightborne, Void
 // Elf). Seat each on its own socket bone at the socket position, scaled with the body height like the helm socket.
@@ -1189,7 +1190,7 @@ void FitLowerAttachments(CCharacterComponent* character) {
         after = piece->m_attachNext;
         if (!piece->m_shared || !std::strstr(piece->m_shared->m_fileName, "collections")) continue;
         const uint32_t id = piece->m_attachmentId;
-        const bool kulTiran = race == kKulTiranRace && id >= 52 && id <= 61;
+        const bool kulTiran = (race == kKulTiranRace || race == kKulTiranTwinRace) && id >= 52 && id <= 61;
         const bool nativeBelt = id == 53 && !RetailRaceMapped(race);
         if (!kulTiran && !nativeBelt) continue;
         Log("collection piece %s race %u: removed (id %u, %s)", piece->m_shared->m_fileName, unsigned(race), unsigned(id),

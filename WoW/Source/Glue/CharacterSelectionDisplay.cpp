@@ -112,8 +112,8 @@ uint32_t MutatedDisplay(const char* name) {
 // One Lazy Thin: "<name>#kultiran" is [1] when the character wears the Kul Tiran look, [2] when his brother does.
 constexpr uint32_t kSelfKulTiran = 1;
 constexpr uint32_t kBrotherKulTiran = 2;
-constexpr uint8_t kKulTiranRace = 16;
-constexpr uint32_t kKulTiranMaleDisplay = 141685;
+constexpr uint8_t kKulTiranTwinRace = 124;
+constexpr uint32_t kKulTiranTwinDisplay = 977603;
 constexpr float kKulTiranRoom = 0.6f;
 CCharacterComponent* s_kulTiranLook;
 uint64_t s_kulTiranGuid;
@@ -139,18 +139,23 @@ uint32_t KulTiranMask(const char* name, const std::string& payload) {
     return (*found)[0].get<uint32_t>();
 }
 
-// A male Kul Tiran in the given character's gear, attached to the selection scene.
+// The Kul Tiran twin (Kul Tiran body, the Twin's own hair and beard) in the character's gear and looks.
 CCharacterComponent* DressedKulTiran(CHARACTER_INFO dressed) {
-    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(kKulTiranMaleDisplay);
+    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(kKulTiranTwinDisplay);
     CreatureModelDataRec* modelRec = displayRec ? g_creatureModelDataDB.GetRecord(displayRec->m_modelID) : nullptr;
     if (!modelRec || !*modelRec->m_modelName) {
         return nullptr;
     }
 
     ComponentData data;
-    data.m_preferences.m_raceID = kKulTiranRace;
+    data.m_preferences.m_raceID = kKulTiranTwinRace;
     data.m_preferences.m_sexID = 0;
     data.m_preferences.m_classId = dressed.m_classID;
+    data.m_preferences.m_skinID = dressed.m_skinColorID;
+    data.m_preferences.m_faceId = dressed.m_faceID;
+    data.m_preferences.m_hairStyleId = dressed.m_hairStyleID;
+    data.m_preferences.m_hairColorId = dressed.m_hairColorID;
+    data.m_preferences.m_facialHairId = dressed.m_facialHairStyleID;
     data.m_model = CCharacterSelection::m_modelFrame->GetScene()->CreateModel(modelRec->m_modelName, 0);
     if (!data.m_model) {
         return nullptr;
@@ -167,13 +172,8 @@ CCharacterComponent* DressedKulTiran(CHARACTER_INFO dressed) {
     data.m_model->m_lightingArg = CCharacterSelection::m_modelFrame->m_lightArray2;
     data.m_model->SetBoneSequence(0xFFFFFFFF, 0, 0xFFFFFFFF, 0, 1.0f, 1, 1);
 
-    dressed.m_raceID = kKulTiranRace;
+    dressed.m_raceID = kKulTiranTwinRace;
     dressed.m_sexID = 0;
-    dressed.m_skinColorID = 0;
-    dressed.m_faceID = 0;
-    dressed.m_hairStyleID = 0;
-    dressed.m_hairColorID = 0;
-    dressed.m_facialHairStyleID = 0;
     CCharacterSelection::DressComponent(dressed, component);
     data.m_model->AttachToParent(CCharacterSelection::m_modelFrame->m_model, 0, nullptr, 0);
     CGlueLoading::StartLoad(component, 1);

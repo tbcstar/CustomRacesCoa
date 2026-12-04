@@ -69,8 +69,9 @@ static int32_t Script_GetBarberShopStyleInfo(lua_State* L) {
 // VERIFY: 1b6918c6 auto
 // OFFSET: 0x0052ED60
 static int32_t Script_GetBarberShopTotalCost(lua_State* L) {
-    // CoA: AscAttachLate.cpp:Hook52ED60 (orig hook 0x52ED60) -- nothing until all three current styles are set.
-    if (!CGBarberShop::m_currentHairStyle || !CGBarberShop::m_currentFacialHair || !CGBarberShop::m_currentSkinColor) {
+    // CoA: AscAttachLate.cpp:Hook52ED60 (orig hook 0x52ED60) -- nothing until the hair and beard styles are set; a
+    // barber never offers skin, so a race without skin styles still gets a price.
+    if (!CGBarberShop::m_currentHairStyle || !CGBarberShop::m_currentFacialHair) {
         return 0;
     }
 
