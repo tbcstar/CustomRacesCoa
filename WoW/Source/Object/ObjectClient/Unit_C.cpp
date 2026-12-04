@@ -5980,6 +5980,50 @@ void CGUnit_C::Shutdown() {
     }
 }
 
+// CoA: the shipped patch stacks disagree on ported race names (an older stack carries the
+// English ones). Only an ASCII result is replaced, so a fixed ChrRaces.dbc stays authoritative.
+static const char* CoARaceNameFixup(int32_t race, const char* name) {
+    if (name == nullptr || (static_cast<unsigned char>(name[0]) & 0x80u) != 0) {
+        return name;
+    }
+
+    struct Entry {
+        int32_t race;
+        const char* utf8;
+    };
+
+    static const Entry kEntries[] = {
+        { 12, "\xE8\xB5\x9E\xE8\xBE\xBE\xE6\x8B\x89\xE5\xB7\xA8\xE9\xAD\x94" }, // Zandalari Troll
+        { 13, "\xE7\x8B\xBC\xE4\xBA\xBA" }, // Worgen
+        { 14, "\xE9\xAB\x98\xE7\xAD\x89\xE7\xB2\xBE\xE7\x81\xB5" }, // High Elf
+        { 20, "\xE7\x86\x8A\xE7\x8C\xAB\xE4\xBA\xBA" }, // Pandaren A
+        { 29, "\xE7\x86\x8A\xE7\x8C\xAB\xE4\xBA\xBA" }, // Pandaren H
+        { 48, "\xE9\xBB\x91\xE9\x93\x81\xE7\x9F\xAE\xE4\xBA\xBA" }, // Dark Iron Dwarf
+        { 49, "\xE7\x8E\x9B\xE6\xA0\xBC\xE6\xB1\x89\xE5\x85\xBD\xE4\xBA\xBA" }, // Mag'har Orc
+        { 59, "\xE8\x99\x9A\xE7\xA9\xBA\xE7\xB2\xBE\xE7\x81\xB5" }, // Void Elf
+        { 62, "\xE5\x85\x89\xE9\x93\xB8\xE5\xBE\xB7\xE8\x8E\xB1\xE5\xB0\xBC" }, // Lightforged Draenei
+        { 63, "\xE5\xA4\x9C\xE4\xB9\x8B\xE5\xAD\x90" }, // Nightborne
+        { 66, "\xE8\x87\xB3\xE9\xAB\x98\xE5\xB2\xAD\xE7\x89\x9B\xE5\xA4\xB4\xE4\xBA\xBA" }, // Highmountain Tauren
+        { 67, "\xE6\x9C\xBA\xE6\xA2\xB0\xE4\xBE\x8F\xE5\x84\x92" }, // Mechagnome
+        { 68, "\xE5\x9C\x9F\xE7\x81\xB5" }, // Earthen A
+        { 69, "\xE5\x9C\x9F\xE7\x81\xB5" }, // Earthen H
+        { 70, "\xE5\x93\x88\xE6\x8B\x89\xE5\xB0\xBC\xE5\xB0\x94" }, // Haranir H
+        { 71, "\xE5\x93\x88\xE6\x8B\x89\xE5\xB0\xBC\xE5\xB0\x94" }, // Haranir A
+        { 74, "\xE7\x8B\x90\xE4\xBA\xBA" }, // Vulpera
+        { 80, "\xE6\x9A\x97\xE5\xA0\x95\xE8\x80\x85" }, // Darkfallen A
+        { 81, "\xE6\x9A\x97\xE5\xA0\x95\xE8\x80\x85" }, // Darkfallen H
+        { 105, "\xE5\x9C\xB0\xE7\xB2\xBE" }, // Gilgoblin
+    };
+
+    for (const Entry& e : kEntries) {
+        if (e.race == race) {
+            return e.utf8;
+        }
+    }
+
+    return name;
+}
+
 // VERIFY: fa026898 auto
 // OFFSET: 0x00715970
 const char* CGUnit_C::GetDisplayRaceNameFromRecord(const ChrRacesRec* rec, int32_t sex, int32_t* displaySex) {
@@ -5991,33 +6035,31 @@ const char* CGUnit_C::GetDisplayRaceNameFromRecord(const ChrRacesRec* rec, int32
         return nullptr;
     }
 
+    const char* name = rec->m_name;
+
     if (sex == 0) {
         if (*rec->m_nameMale) {
-            return rec->m_nameMale;
-        }
-
-        if (*rec->m_nameFemale) {
+            name = rec->m_nameMale;
+        } else if (*rec->m_nameFemale) {
             if (displaySex) {
                 *displaySex = 1;
             }
 
-            return rec->m_nameFemale;
+            name = rec->m_nameFemale;
         }
     } else if (sex == 1) {
         if (*rec->m_nameFemale) {
-            return rec->m_nameFemale;
-        }
-
-        if (*rec->m_nameMale) {
+            name = rec->m_nameFemale;
+        } else if (*rec->m_nameMale) {
             if (displaySex) {
                 *displaySex = 0;
             }
 
-            return rec->m_nameMale;
+            name = rec->m_nameMale;
         }
     }
 
-    return rec->m_name;
+    return CoARaceNameFixup(rec->m_id, name);
 }
 
 // VERIFY: a01b044c auto
