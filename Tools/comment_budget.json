@@ -39,7 +39,6 @@
   "CoA/Source/Modules/ChallengeInternal.h": 3,
   "CoA/Source/Modules/CharacterCreate.h": 4,
   "CoA/Source/Modules/ChatCheck.h": 8,
-  "CoA/Source/Modules/ClientDbcPatchClient.cpp": 5,
   "CoA/Source/Modules/ClientGuards.h": 7,
   "CoA/Source/Modules/ClientOptions.h": 13,
   "CoA/Source/Modules/Config.h": 13,

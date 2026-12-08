@@ -10,6 +10,7 @@
 #include "CoA/Source/Runtime/ClientState.h"
 #include "CoA/Source/Runtime/Packets.h"
 #include "CoA/Source/Runtime/Read.h"
+#include "CoA/Source/Runtime/Timer.h"
 #include "Engine/Source/Storm/H/storm.h"
 #include "WoW/Source/DB/DBClient/DBClient.h"
 #include "WoW/Source/DB/WowClientDB.h"
@@ -199,10 +200,7 @@ namespace {
     uint8_t s_spellbookDirty = 0;   // DAT_10BE24E4: only ever written (0x934 / 0x92A)
     uint8_t s_spellDirty2 = 0;      // DAT_10BE24E5: only ever written (0x92A)
 
-    // 0x934 SKILL_LINE_ABILITY (FUN_10230100). Overwrite: the OLD spell leaves the spell -> ability map before the row
-    // is overwritten. Both paths then map the new spell, set the spell-book flag while in world and the client's
-    // skill-line link info dirty; an overwrite also re-learns the spell (DelKnownSpell + AddKnownSpell) when the spell
-    // book has it.
+    // 0x934 SKILL_LINE_ABILITY (FUN_10230100): overwrite re-learns the spell (DelKnownSpell + AddKnownSpell).
     int32_t On934(void*, uint32_t opcode, uint32_t, CDataStore* msg) {
         const int32_t id = static_cast<int32_t>(PeekU32(msg));
         const CoA::ClientDbcPatch::Deps& deps = CoA::ClientDbcPatch::Dependencies();
@@ -239,11 +237,8 @@ namespace {
         return 1;
     }
 
-    // 0x92A SPELL (FUN_10231de0): the 0x2A8-byte Spell.dbc image, then four sized strings stored at +0x220, +0x228,
-    // +0x224, +0x22C. Spell modifiers the client cannot hold -- an effect applying aura 0x6B / 0x6C (add flat / pct
-    // modifier) with misc value > 30 -- become aura 4 (dummy). The row is written compressed (CompressRow) while the
-    // client compresses its tables, else copied. An overwrite in world sets the two DLL flags; a new row is inserted.
-    // (Compressed, an overwrite writes the new row over the old one's bytes, whatever their length -- as the original.)
+    // 0x92A SPELL (FUN_10231de0): a modifier the client cannot hold (aura 0x6B/0x6C, misc value > 30) becomes aura 4
+    // (dummy); the row is written compressed while the client compresses its tables, else copied.
     int32_t On92A(void*, uint32_t, uint32_t, CDataStore* msg) {
         uint32_t image[0x2A8 / 4];
         CoA::Read::Data(msg, image, sizeof(image));
@@ -293,10 +288,39 @@ namespace {
         return 1;
     }
 
-    void RestartSound() {   // 0x4C6230(1), Sleep(200), 0x4C82E0(1)
+    // 进世界时服务端连发一批 SoundEntries / SpellVisualKit 覆盖行，逐行全量重建声音会冻结十几秒；静默期内只重启一次。
+    constexpr uint32_t kSoundRestartQuietMs = 500;
+    bool g_soundRestartPending = false;
+    uint32_t g_soundRestartAsked = 0;
+    uint32_t g_soundRestartArmed = 0;
+
+    int32_t SoundRestartTimer(const void*, void*) {
+        const uint32_t idle = GetTickCount() - g_soundRestartAsked;
+
+        if (idle < kSoundRestartQuietMs) {
+            g_soundRestartArmed = GetTickCount();
+            CoA::Timer::Schedule(kSoundRestartQuietMs - idle, SoundRestartTimer, nullptr);
+            return 0;
+        }
+
+        g_soundRestartPending = false;
         SI2::ShutDown(1);
         Sleep(200);
         SI2::Init(1);
+        return 0;
+    }
+
+    void RequestSoundRestart() {
+        g_soundRestartAsked = GetTickCount();
+
+        // 客户端丢掉的定时器（5 秒内未触发）重新武装，而不是永远等下去。
+        if (g_soundRestartPending && g_soundRestartAsked - g_soundRestartArmed < 5000) {
+            return;
+        }
+
+        g_soundRestartPending = true;
+        g_soundRestartArmed = g_soundRestartAsked;
+        CoA::Timer::Schedule(kSoundRestartQuietMs, SoundRestartTimer, nullptr);
     }
 
     void RestartAchievements() {   // 0x5B4F00, 0x5B6DF0
@@ -333,7 +357,7 @@ void CoA::ClientDbcPatchClient::Init() {
     // system restarts.
     Afters()[0x92D] = [](void*, bool inserted) {
         if (!inserted) {
-            RestartSound();
+            RequestSoundRestart();
         }
     };
     // 0x92E SPELL_VISUAL_KIT_MODEL_ATTACH (FUN_10233480), either path: on a development realm the model attach lookup
@@ -355,7 +379,7 @@ void CoA::ClientDbcPatchClient::Init() {
     // 0x98A / 0x98B SOUND_ENTRIES_ADVANCED / SOUND_ENTRIES (FUN_10230900 / FUN_10230ac0), either path: the sound system
     // restarts.
     Afters()[0x98A] = [](void*, bool) {
-        RestartSound();
+        RequestSoundRestart();
     };
     Afters()[0x98B] = Afters()[0x98A];
 }
