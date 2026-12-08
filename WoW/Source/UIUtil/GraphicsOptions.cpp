@@ -1,6 +1,8 @@
-// Not in the 3.3.5a binary. Kalibros' (wowdecomp Esteria) Video options for the graphics port: the page-builder helper, the
+﻿// Not in the 3.3.5a binary. Kalibros' (wowdecomp Esteria) Video options for the graphics port: the page-builder helper, the
 // "Visuals" dropdown of the Effects panel and Lumenveil's pages (every setting of CoAVolFog.ini, built from OptionsMeta.inc).
 // Runs as built-in FrameXML after the signed UI loads, on login and /reload. Adapted from WoW/Source/UIUtil/DistanceOptions.cpp.
+// Player-facing text is UTF-8: the Lumenveil pages and the Visuals dropdown.
+#pragma execution_character_set("utf-8")
 #include "Engine/Source/FrameScript/FrameScript.h"
 #include "Engine/Source/Lumenveil/OptionsPages.h"
 
@@ -166,8 +168,8 @@ function WowDecompBuildPage(name, title, subtitle)
         return box
     end
 
-    -- Reset / Save my settings / Load my settings. Reset = Lumenveil's built-in values; Save keeps the current Lumenveil settings as your own
-    -- preset (CoAVolFog.preset.ini); Load puts that preset back. Every change enables Apply.
+    -- 恢复默认 / 保存我的设置 / 载入我的设置。恢复默认 = Lumenveil 内置值；保存把当前设置存为你自己的
+    -- 预设（CoAVolFog.preset.ini）；载入把该预设放回来。任何改动都会点亮“应用”。
     function page:ResetButton(defaults)
         local function refresh()
             for cvar, slider in pairs(self.sliders) do slider:SetDisplayValue(tonumber(GetCVar(cvar)) or 0) end
@@ -182,7 +184,7 @@ function WowDecompBuildPage(name, title, subtitle)
             button:SetScript("OnClick", onclick)
             return button
         end
-        make("Reset to defaults", -40, 125, function()
+        make("恢复默认", -40, 125, function()
             for _, pair in ipairs(defaults) do
                 local cvar, value = pair[1], pair[2]
                 local slider = self.sliders[cvar]
@@ -197,11 +199,11 @@ function WowDecompBuildPage(name, title, subtitle)
             end
             if VideoOptionsFrameApply then VideoOptionsFrameApply:Enable() end
         end)
-        make("Save my settings", -170, 120, function()
+        make("保存我的设置", -170, 120, function()
             SetCVar("lumenveilPresetSave", tostring(GetTime()))
-            print("Lumenveil: your settings are saved as your preset.")
+            print("Lumenveil：已把当前设置保存为你的预设。")
         end)
-        make("Load my settings", -295, 115, function()
+        make("载入我的设置", -295, 115, function()
             SetCVar("lumenveilPresetLoad", tostring(GetTime()))
             refresh()
         end)
@@ -222,9 +224,9 @@ if not VideoOptionsFrame or not VideoOptionsEffectsPanelPlayerTexture or WowDeco
 
 local panel = VideoOptionsEffectsPanel
 local choices = {
-    { value = "0", text = "Stock (Vulkan)" },
+    { value = "0", text = "原版 (Vulkan)" },
     { value = "1", text = "Lumenveil" },
-    { value = "2", text = "Azeroth Remastered" },
+    { value = "2", text = "艾泽拉斯重制版" },
 }
 
 local dd = CreateFrame("Frame", "WowDecompVisualsDropDown", panel, "UIDropDownMenuTemplate")
@@ -241,7 +243,7 @@ end
 local function Show(self, value)
     self.shown = value
     UIDropDownMenu_SetSelectedValue(self, value)
-    UIDropDownMenu_SetText(self, "Visuals: " .. NameOf(value))
+    UIDropDownMenu_SetText(self, "画面：" .. NameOf(value))
 end
 
 UIDropDownMenu_Initialize(dd, function()

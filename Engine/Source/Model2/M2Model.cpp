@@ -2127,10 +2127,9 @@ uint32_t CM2Model::FindBoneIndexByKey(uint32_t boneId) {
     M2Data* data = this->m_shared->m_data;
 
     if (boneId >= data->m_boneIndicesById.m_count || data->m_boneIndicesById[boneId] >= data->m_bones.m_count) {
-        // CoA: stock 3.3.5 skeletons carry no key bones above the shoulders / spine / head, so the body sliders that rely on
-        // them fall back to the bone in the same place: root (54), chest (48 = waist or spine), neck (50 = the head's parent),
-        // hips (51 = the spine's parent).
-        // The key-bone lookup of a 3.3.5 skeleton stops around id 26, but the bones themselves carry their key id: look there first.
+        // CoA: stock 3.3.5 skeletons carry no key bones above shoulders/spine/head, so body sliders fall back to
+        // the same-place bone: root (54), chest (48 = waist/spine), neck (50 = head's parent), hips (51 = spine's
+        // parent). Key-bone lookup stops around id 26, but the bones carry their key id: look there first.
         for (uint32_t i = 0; i < data->m_bones.m_count; i++) {
             if (data->m_bones[i].m_boneId == boneId) {
                 return i;

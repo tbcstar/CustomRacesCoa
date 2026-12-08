@@ -1,4 +1,6 @@
-// Not in the original 3.3.5a binary. See OptionsPages.h.
+﻿// Not in the original 3.3.5a binary. See OptionsPages.h.
+// The page text is UTF-8: Chinese labels.
+#pragma execution_character_set("utf-8")
 #include "Engine/Source/Lumenveil/OptionsPages.h"
 
 #include "Engine/Source/Lumenveil/Core/config.h"
@@ -40,15 +42,15 @@ namespace {
     };
 
     const PageSpec kPages[] = {
-        { "Lumenveil Fog", "LumenveilFogPanel", "Fog and haze: quality, density, drifting banks and mist, open land.",
-          { "Quality", "Density", "Drift and mist", "Open land", nullptr } },
-        { "Lumenveil Light", "LumenveilLightPanel", "Sun and moon light, shafts, the night, the belt lantern.",
-          { "Light", "Sun and moon shafts", "Dusk and night", "Belt lantern", nullptr } },
-        { "Lumenveil Colour", "LumenveilColourPanel", "Saturation, white balance, brightness and the sky haze.", { "Colour", nullptr } },
-        { "Lumenveil Weather", "LumenveilWeatherPanel", "Weather, wind, clouds and the world's own light.", { "Weather", "World", nullptr } },
-        { "Lumenveil Water", "LumenveilWaterPanel", "Water, wet and shiny surfaces, the ground's relief.", { "Water", "Wet and shiny surfaces", "Ground relief", nullptr } },
+        { "Lumenveil 雾效", "LumenveilFogPanel", "雾与薄雾：画质、浓度、飘移的雾团与晨雾、开阔地。",
+          { "画质", "浓度", "飘移与薄雾", "开阔地", nullptr } },
+        { "Lumenveil 光照", "LumenveilLightPanel", "日月光照、光束、夜晚与腰带提灯。",
+          { "光照", "日月光束", "黄昏与夜晚", "腰带提灯", nullptr } },
+        { "Lumenveil 色彩", "LumenveilColourPanel", "饱和度、白平衡、亮度与天空薄雾。", { "色彩", nullptr } },
+        { "Lumenveil 天气", "LumenveilWeatherPanel", "天气、风、云以及世界自身的光照。", { "天气", "世界", nullptr } },
+        { "Lumenveil 水体", "LumenveilWaterPanel", "水体、湿滑光泽的表面与地面浮雕。", { "水体", "湿滑光泽表面", "地面浮雕", nullptr } },
     };
-    constexpr const char* kAdvancedSections[] = { "Debug" };
+    constexpr const char* kAdvancedSections[] = { "调试" };
 
     bool s_syncing = false;
     std::vector<CVar*> s_cvars;   // by live setting index
@@ -265,17 +267,17 @@ void LumenveilOptions::RegisterCVars() {
         const LiveSettingInfo& info = LiveSettingAt(i);
         const Meta* meta = FindMeta(info.key);
         const std::string name = CVarName(info.key);
-        const std::string help = std::string("Lumenveil: ") + (meta ? meta->label : info.key);
+        const std::string help = std::string("Lumenveil：") + (meta ? meta->label : info.key);
         const std::string value = LiveSettingText(i, LiveSettingValue(defaults, i));
         s_cvars[static_cast<size_t>(i)] = CVar::Register(name.c_str(), help.c_str(), 0, value.c_str(), SettingChanged, CATEGORY_GRAPHICS, false,
                                                          reinterpret_cast<void*>(static_cast<intptr_t>(i)), false);
     }
     s_syncing = false;
     // Triggers: not saved, and Lua gives them a new value each time.
-    CVar::Register("lumenveilSave", "Lumenveil: write the changed settings to CoAVolFog.ini", 0, "0", SaveRequested, CATEGORY_GRAPHICS, false, nullptr, false);
-    CVar::Register("lumenveilPresetSave", "Lumenveil: keep the current settings as your preset", 0, "0", PresetSaveRequested, CATEGORY_GRAPHICS, false, nullptr, false);
-    CVar::Register("lumenveilPresetLoad", "Lumenveil: load your saved preset", 0, "0", PresetLoadRequested, CATEGORY_GRAPHICS, false, nullptr, false);
-    CVar::Register("lumenveilSync", "Lumenveil: read the settings from the running config", 0, "0", SyncRequested, CATEGORY_GRAPHICS, false, nullptr, false);
+    CVar::Register("lumenveilSave", "Lumenveil：把改动写入 CoAVolFog.ini", 0, "0", SaveRequested, CATEGORY_GRAPHICS, false, nullptr, false);
+    CVar::Register("lumenveilPresetSave", "Lumenveil：把当前设置保存为你的预设", 0, "0", PresetSaveRequested, CATEGORY_GRAPHICS, false, nullptr, false);
+    CVar::Register("lumenveilPresetLoad", "Lumenveil：载入已保存的预设", 0, "0", PresetLoadRequested, CATEGORY_GRAPHICS, false, nullptr, false);
+    CVar::Register("lumenveilSync", "Lumenveil：从运行中的配置读取设置", 0, "0", SyncRequested, CATEGORY_GRAPHICS, false, nullptr, false);
     SyncFromConfig();
     VF_LOG_INFO("settings: %d Lumenveil settings as cvars (lv<Key>), %d with labels from the settings window", count,
                 static_cast<int>(sizeof(kMeta) / sizeof(kMeta[0])));
@@ -292,7 +294,7 @@ std::string LumenveilOptions::BuildScript() {
         if (first) {
             lua += "  WowDecompLumenveilPanel = p\n";
             lua += "  p:Header('Lumenveil')\n";
-            lua += "  p:Check('lumenveil', 'Enable Lumenveil', 'Fog, light shafts, night lights, water and wet surfaces. Okay keeps the changes in CoAVolFog.ini; Cancel drops them.')\n";
+            lua += "  p:Check('lumenveil', '启用 Lumenveil', '雾、光束、夜间灯光、水体与湿滑表面。点“确定”把改动留在 CoAVolFog.ini；点“取消”则放弃。')\n";
             first = false;
         }
         for (const char* section : spec.sections) {
@@ -319,7 +321,7 @@ std::string LumenveilOptions::BuildScript() {
     }
     // The rest: the diagnostics and whatever the settings window does not show.
     s_pageDefaults.clear();
-    lua += "do local p = Page('LumenveilAdvancedPanel', 'Lumenveil Advanced', 'Diagnostics and the settings the Lumenveil window does not show.')\n";
+    lua += "do local p = Page('LumenveilAdvancedPanel', 'Lumenveil 高级', '诊断，以及 Lumenveil 设置窗口未显示的设置。')\n";
     for (const char* section : kAdvancedSections) {
         bool header = false;
         for (const Meta& meta : kMeta) {
@@ -345,7 +347,7 @@ std::string LumenveilOptions::BuildScript() {
         }
         if (!other) {
             other = true;
-            lua += "  p:Header('Other')\n";
+            lua += "  p:Header('其他')\n";
         }
         AddControl(lua, "p", i);
     }
