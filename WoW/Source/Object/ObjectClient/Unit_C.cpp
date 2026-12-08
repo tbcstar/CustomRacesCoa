@@ -12669,7 +12669,7 @@ __declspec(noinline) bool CGUnit_C::IsOutdoors() const {
     // CoA: AscAttachFixes.cpp:sub_10a456d0 (orig hook 0x71B7F0) -- a call from outside the image is reported (CMSG 0x51F).
     // noinline: _ReturnAddress() must be this function's own return address, not an inlining caller's.
     if (CoA::AttachFixesClient::CalledFromOutside(_ReturnAddress())) {
-        CoA::AttachFixes::SendTamperReport("IsOutdoors");
+        CoA::AttachFixes::SendTamperReport("IsOutdoors external caller", "IsOutdoors");
     }
 
     return World::QueryOutdoors(this->m_worldObject) != 0;

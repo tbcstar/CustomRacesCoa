@@ -202,9 +202,10 @@ void CoA::AttachFixes::SendGuidCleared(uint64_t guid) {
     CoA::Packet(0x741).U64(guid).Send();
 }
 
-void CoA::AttachFixes::SendTamperReport(const char* what) {
+void CoA::AttachFixes::SendTamperReport(const char* detection, const char* what) {
+    const std::string source = std::string("Descension: ") + detection;
     const std::string text = std::string("External call to ") + what + ". Hacker/botter.";
-    CoA::Packet(0x51F).Str("Ascension").Str(what).Str(text.c_str()).Send();
+    CoA::Packet(0x51F).Str(source.c_str()).Str(what).Str(text.c_str()).Send();
 }
 
 void CoA::AttachFixes::BeginAddKnownSpell(uint32_t spell, int32_t spellClassSet, int32_t progressionRank) {

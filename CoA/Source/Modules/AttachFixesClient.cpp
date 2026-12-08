@@ -98,7 +98,7 @@ namespace {
     // sub_10a78a30: a C function whose first byte is int3. The mute flag DAT_10BDB1B0 has no setter here.
     void PushCClosure(lua_CFunction fn) {
         if (*reinterpret_cast<const uint8_t*>(fn) == 0xCC) {
-            CoA::AttachFixes::SendTamperReport("FrameScript_RegisterFunction");
+            CoA::AttachFixes::SendTamperReport("lua_pushcclosure int3 function");
         }
     }
 

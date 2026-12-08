@@ -436,6 +436,29 @@ namespace {
         return out;
     }
 
+    // Not in the original: the last appearance filter, re-run when a collect/uncollect marked the collection stale.
+    struct LastFilter {
+        bool set = false;
+        std::string text;
+        std::vector<uint32_t> filters;
+        std::vector<uint32_t> sorts;
+    };
+
+    LastFilter s_lastFilter;
+    bool s_collectionStale = false;
+
+    void RefilterIfStale() {
+        if (!s_collectionStale) {
+            return;
+        }
+
+        s_collectionStale = false;
+
+        if (s_lastFilter.set && !BrowserDirty() && static_cast<int32_t>(M().unk144) >= 1) {
+            Browser().ApplyFilter(s_lastFilter.text, s_lastFilter.filters, s_lastFilter.sorts);
+        }
+    }
+
     // FUN_100c67f0: (category, text, {FILTER_* = true}, {SORT_* = true}). A category above 0 filters the appearances; -2
     // filters the outfits.
     int ApplyCategoryFilter(lua_State* L) {
@@ -477,6 +500,8 @@ namespace {
             }
 
             Browser().ApplyFilter(text, filters, sorts);
+            s_lastFilter = { true, text, filters, sorts };
+            s_collectionStale = false;
         } else if (category == -2) {
             M().unk144 = static_cast<uint32_t>(-2);
             Outfits().Reset();
@@ -487,6 +512,7 @@ namespace {
     }
 
     uint32_t MaxPages() {   // FUN_100c3ce0
+        RefilterIfStale();
         const int32_t c = static_cast<int32_t>(M().unk144);
 
         if (c > 0) {
@@ -948,6 +974,15 @@ namespace {
     };
 }
 
+void CoA::Appearance::detail::MarkCollectionStale() {
+    s_collectionStale = true;
+}
+
+void CoA::Appearance::detail::ClearBrowserCollectionState() {
+    s_lastFilter = {};
+    s_collectionStale = false;
+}
+
 void CoA::Appearance::detail::InitBrowser() {
     CoA::LuaReg::AddModule(s_bindings, sizeof(s_bindings) / sizeof(s_bindings[0]));
 }
@@ -959,4 +994,5 @@ void CoA::Appearance::detail::ResetBrowser() {
     s_outfitBrowser = nullptr;
     s_itemNames.clear();
     s_itemQualities.clear();
+    ClearBrowserCollectionState();
 }

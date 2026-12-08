@@ -191,11 +191,11 @@ COA_TEST(AttachFixes_SpellEffectClamped) {
 COA_TEST(AttachFixes_Packets) {
     CoATest::RecordPackets();
     CoA::AttachFixes::SendGuidCleared(0x1122334455667788ull);
-    CoA::AttachFixes::SendTamperReport("IsOutdoors");
+    CoA::AttachFixes::SendTamperReport("IsOutdoors external caller", "IsOutdoors");
     CoATest::StopRecordingPackets();
     CHECK(CoATest::SentPackets().size() == 2);
     CHECK(CoATest::SentPackets()[0] == CoATest::Expected(0x741, CoATest::Bytes().U64(0x1122334455667788ull)));
-    CHECK(CoATest::SentPackets()[1] == CoATest::Expected(0x51F, CoATest::Bytes().Str("Ascension").Str("IsOutdoors").Str("External call to IsOutdoors. Hacker/botter.")));
+    CHECK(CoATest::SentPackets()[1] == CoATest::Expected(0x51F, CoATest::Bytes().Str("Descension: IsOutdoors external caller").Str("IsOutdoors").Str("External call to IsOutdoors. Hacker/botter.")));
 }
 
 // 0x720010: 170^2 in a dungeon or raid, 100^2 elsewhere, for say / yell / monster say; 25^2 for the rest.

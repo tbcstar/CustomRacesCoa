@@ -40,8 +40,9 @@ namespace CoA::AttachFixes {
 
     // CMSG 0x741 {u64 guid}: the server is told an NPC interaction (gossip, quest giver, trainer, merchant) closed.
     void SendGuidCleared(uint64_t guid);
-    // CMSG 0x51F {"Ascension", what, "External call to <what>. Hacker/botter."}.
-    void SendTamperReport(const char* what);
+    // CMSG 0x51F {"Descension: <detection>", what, "External call to <what>. Hacker/botter."}; the server shows
+    // only the first string to GMs, so it names the detection.
+    void SendTamperReport(const char* detection, const char* what = "FrameScript_RegisterFunction");
 
     // 0x6E7B00 (CGPlayer_C::AddKnownSpell) / 0x542D4E (the action-bar placement in CGSpellBook::AddKnownSpell) /
     // 0x5AB120 (CGActionBar::PutActionInSlot). Begin and End wrap the player's AddKnownSpell.

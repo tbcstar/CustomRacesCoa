@@ -477,6 +477,7 @@ namespace {
             s_m.collected.push_back({ id, 0, time });
         }
 
+        CoA::Appearance::detail::MarkCollectionStale();
         return 1;
     }
 
@@ -498,6 +499,7 @@ namespace {
 
         if (!IsCollected(id)) {
             s_m.collected.push_back({ id, 0, static_cast<uint64_t>(_time64(nullptr)) });
+            CoA::Appearance::detail::MarkCollectionStale();
             CoA::Events::Signal("APPEARANCE_COLLECTED", "%u%u", id, second);
         }
 
@@ -511,6 +513,7 @@ namespace {
         if (IsCollected(id)) {
             s_m.collected.erase(std::remove_if(s_m.collected.begin(), s_m.collected.end(), [id](const Collected& c) { return c.id == id; }),
                 s_m.collected.end());
+            CoA::Appearance::detail::MarkCollectionStale();
             CoA::Events::Signal("APPEARANCE_UNCOLLECTED", "%u%u", id, second);
         }
 
@@ -1406,6 +1409,7 @@ namespace {
         s_m.pending.clear();
         s_browserDirty = true;   // +0xC container reset (FUN_100c6670)
         s_m.unk144 = 0;
+        CoA::Appearance::detail::ClearBrowserCollectionState();
         s_m.current.clear();
         s_m.pendingOutfitName.clear();
         s_m.pendingOutfit.clear();
