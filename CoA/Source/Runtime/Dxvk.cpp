@@ -27,6 +27,12 @@ void CoA::Dxvk::Preload(const Deps& deps) {
         return;
     }
 
+    // A DXVK whose Vulkan bring-up fails throws a C++ exception (MinGW SEH) out of Direct3DCreate9, so ask first.
+    if (deps.probeVulkan && !deps.probeVulkan()) {
+        deps.log("DXVK skipped (Vulkan unusable), using system d3d9");
+        return;
+    }
+
     std::wstring path = deps.exeDir() + L"\\Vulkan\\d3d9.dll";
     uint32_t err = 0;
 

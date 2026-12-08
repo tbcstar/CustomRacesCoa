@@ -10,6 +10,7 @@ namespace {
 
     bool s_noDxvk;
     uint32_t s_loadError;
+    bool s_vulkan;
     std::vector<std::wstring> s_loads;
     std::vector<std::string> s_logs;
 
@@ -31,14 +32,19 @@ namespace {
         s_logs.emplace_back(line);
     }
 
+    bool ProbeVulkan() {
+        return s_vulkan;
+    }
+
     CoA::Dxvk::Deps Fakes(bool noDxvk, uint32_t loadError) {
         CoA::Dxvk::Reset();
         CoA::Hd::SetVulkanRenderer(false);
         s_noDxvk = noDxvk;
         s_loadError = loadError;
+        s_vulkan = true;
         s_loads.clear();
         s_logs.clear();
-        return { HasArg, ExeDir, Load, Log };
+        return { HasArg, ExeDir, Load, Log, ProbeVulkan };
     }
 
     void Done() {
@@ -56,22 +62,35 @@ COA_TEST(Dxvk_NoDxvkSkipsTheLoadAndLeavesHdOff) {
     Done();
 }
 
-COA_TEST(Dxvk_LoadsX64D3d9NextToTheExeAndTurnsHdOn) {
+COA_TEST(Dxvk_LoadsVulkanD3d9NextToTheExeAndTurnsHdOn) {
     CoA::Dxvk::Preload(Fakes(false, 0));
-    CHECK(s_loads.size() == 1 && s_loads[0] == L"D:\\WoW\\Coa\\x64\\d3d9.dll");
+    CHECK(s_loads.size() == 1 && s_loads[0] == L"D:\\WoW\\Coa\\Vulkan\\d3d9.dll");
     CHECK(CoA::Dxvk::Active());
     CHECK(CoA::Hd::Available());
-    CHECK(s_logs.size() == 1 && s_logs[0] == "DXVK loaded: D:\\WoW\\Coa\\x64\\d3d9.dll");
+    CHECK(s_logs.size() == 1 && s_logs[0] == "DXVK loaded: D:\\WoW\\Coa\\Vulkan\\d3d9.dll");
     Done();
 }
 
-// 193 = ERROR_BAD_EXE_FORMAT: the install's own (32-bit) DXVK in the x64 folder.
+// 193 = ERROR_BAD_EXE_FORMAT: the install's own (32-bit) DXVK in the Vulkan folder.
 COA_TEST(Dxvk_LoadFailureKeepsSystemD3d9AndHdOff) {
     CoA::Dxvk::Preload(Fakes(false, 193));
     CHECK(s_loads.size() == 1);
     CHECK(!CoA::Dxvk::Active());
     CHECK(!CoA::Hd::Available());
     CHECK(s_logs.size() == 1 && s_logs[0] == "DXVK not loaded (error 193), using system d3d9");
+    CHECK(CoA::Dxvk::D3d9Library() == nullptr);
+    Done();
+}
+
+// A driver without Vulkan 1.3 is why DXVK's Direct3DCreate9 throws, so the probe keeps it from ever being loaded.
+COA_TEST(Dxvk_UnusableVulkanSkipsTheLoadAndLeavesHdOff) {
+    CoA::Dxvk::Deps deps = Fakes(false, 0);
+    s_vulkan = false;
+    CoA::Dxvk::Preload(deps);
+    CHECK(s_loads.empty());
+    CHECK(!CoA::Dxvk::Active());
+    CHECK(!CoA::Hd::Available());
+    CHECK(s_logs.size() == 1 && s_logs[0] == "DXVK skipped (Vulkan unusable), using system d3d9");
     CHECK(CoA::Dxvk::D3d9Library() == nullptr);
     Done();
 }
@@ -86,6 +105,6 @@ COA_TEST(Dxvk_D3d9LibraryNullWhenInactive) {
 COA_TEST(Dxvk_D3d9LibraryTakesANewReferenceToTheSamePath) {
     CoA::Dxvk::Preload(Fakes(false, 0));
     CHECK(CoA::Dxvk::D3d9Library() == &s_module);
-    CHECK(s_loads.size() == 2 && s_loads[1] == L"D:\\WoW\\Coa\\x64\\d3d9.dll");
+    CHECK(s_loads.size() == 2 && s_loads[1] == L"D:\\WoW\\Coa\\Vulkan\\d3d9.dll");
     Done();
 }

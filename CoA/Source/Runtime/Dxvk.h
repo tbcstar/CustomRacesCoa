@@ -14,6 +14,8 @@ namespace CoA::Dxvk {
         std::wstring (*exeDir)();
         void* (*load)(const std::wstring& path, uint32_t& err);
         void (*log)(const char* line);
+        // Null skips the probe (tests); the client passes a real vkCreateInstance check.
+        bool (*probeVulkan)();
     };
 
     void Preload(const Deps& deps);

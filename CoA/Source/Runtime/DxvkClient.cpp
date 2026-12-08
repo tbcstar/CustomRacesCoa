@@ -65,9 +65,63 @@ namespace {
     void WriteLog(const char* line) {
         CoA::Log::Printf("%s", line);
     }
+
+    // CoA64: DXVK 3.x needs Vulkan 1.3, and a driver under it throws out of Direct3DCreate9, so ask vkCreateInstance
+    // before loading it. The structs below are the two Vulkan ones the probe passes; nothing else is needed here.
+    struct VkAppInfo {
+        int32_t sType;
+        const void* pNext;
+        const char* pAppName;
+        uint32_t appVersion;
+        const char* pEngineName;
+        uint32_t engineVersion;
+        uint32_t apiVersion;
+    };
+
+    struct VkInstanceInfo {
+        int32_t sType;
+        const void* pNext;
+        uint32_t flags;
+        const void* pAppInfo;
+        uint32_t layerCount;
+        const char* const* layers;
+        uint32_t extensionCount;
+        const char* const* extensions;
+    };
+
+    bool ProbeVulkan() {
+        HMODULE loader = LoadLibraryW(L"vulkan-1.dll");
+
+        if (!loader) {
+            return false;
+        }
+
+        typedef void* (*GetProcFn)(void*, const char*);
+        typedef int32_t (*CreateFn)(const VkInstanceInfo*, const void*, void**);
+        typedef void (*DestroyFn)(void*, const void*);
+        GetProcFn getProc = reinterpret_cast<GetProcFn>(GetProcAddress(loader, "vkGetInstanceProcAddr"));
+        CreateFn create = getProc ? reinterpret_cast<CreateFn>(getProc(nullptr, "vkCreateInstance")) : nullptr;
+        DestroyFn destroy = getProc ? reinterpret_cast<DestroyFn>(getProc(nullptr, "vkDestroyInstance")) : nullptr;
+        bool usable = false;
+
+        if (create && destroy) {
+            // apiVersion = VK_MAKE_VERSION(1, 3, 0): older loaders reject this instead of half-creating DXVK's device.
+            VkAppInfo app = { 0, nullptr, "CoA64", 0, "CoA64", 0, (1u << 22) | (3u << 12) };
+            VkInstanceInfo info = { 1, nullptr, 0, &app, 0, nullptr, 0, nullptr };
+            void* instance = nullptr;
+
+            if (create(&info, nullptr, &instance) == 0 && instance) {
+                destroy(instance, nullptr);
+                usable = true;
+            }
+        }
+
+        FreeLibrary(loader);
+        return usable;
+    }
 }
 
 void CoA::DxvkClient::Preload() {
     g_d3d9LibraryHook = CoA::Dxvk::D3d9Library;
-    CoA::Dxvk::Preload({ HasArg, ExeDir, Load, WriteLog });
+    CoA::Dxvk::Preload({ HasArg, ExeDir, Load, WriteLog, ProbeVulkan });
 }

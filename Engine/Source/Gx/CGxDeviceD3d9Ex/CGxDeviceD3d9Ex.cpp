@@ -477,32 +477,57 @@ bool CGxDeviceD3d9Ex::QueryGetParam(CGxQuery* query, EGxQueryParam param, uint32
 int32_t CGxDeviceD3d9Ex::ILoadD3dLib(HINSTANCE& d3dLib, LPDIRECT3D9& d3d) {
     d3dLib = nullptr;
     d3d = nullptr;
-    // CoA64: DXVK's x64 d3d9 preloaded from <exe dir>\x64\ (CoA::Dxvk::D3d9Library), else the system d3d9.dll.
-    d3dLib = static_cast<HINSTANCE>(g_d3d9LibraryHook ? g_d3d9LibraryHook() : nullptr);
+    // CoA64: DXVK's x64 d3d9 preloaded from <exe dir>\Vulkan\ (CoA::Dxvk::D3d9Library), else the system d3d9.dll.
+    HINSTANCE hooked = static_cast<HINSTANCE>(g_d3d9LibraryHook ? g_d3d9LibraryHook() : nullptr);
+    d3dLib = hooked;
 
     if (!d3dLib) {
         d3dLib = LoadLibraryA("d3d9.dll");
     }
 
-    if (d3dLib) {
-        Direct3DCreate9Proc d3dCreateProc = reinterpret_cast<Direct3DCreate9Proc>(GetProcAddress(d3dLib, "Direct3DCreate9"));
-
-        if (d3dCreateProc) {
-            d3d = d3dCreateProc(D3D_SDK_VERSION);
-
-            if (d3d) {
-                return 1;
+    // CoA64: DXVK throws a C++ (MinGW SEH) exception out of Direct3DCreate9 when its Vulkan bring-up fails, so the
+    // second attempt loads System32's d3d9.dll by full path instead of letting that exception kill the client.
+    for (int32_t attempt = 0; attempt < 2; ++attempt) {
+        if (attempt == 1) {
+            if (!hooked) {
+                break;
             }
 
-            CGxDevice::Log("CGxDeviceD3d9Ex::ILoadD3dLib(): unable to d3dCreateProc()");
-        } else {
-            CGxDevice::Log("CGxDeviceD3d9Ex::ILoadD3dLib(): unable to GetProcAddress()");
-        }
-    } else {
-        CGxDevice::Log("CGxDeviceD3d9Ex::ILoadD3dLib(): unable to LoadLibrary()");
-    }
+            char systemPath[MAX_PATH];
+            UINT len = GetSystemDirectoryA(systemPath, MAX_PATH);
 
-    CGxDeviceD3d9Ex::IUnloadD3dLib(d3dLib, d3d);
+            if (!len || len + 10 >= MAX_PATH) {
+                break;
+            }
+
+            memcpy(systemPath + len, "\\d3d9.dll", 11);
+            d3dLib = LoadLibraryA(systemPath);
+        }
+
+        if (d3dLib) {
+            Direct3DCreate9Proc d3dCreateProc = reinterpret_cast<Direct3DCreate9Proc>(GetProcAddress(d3dLib, "Direct3DCreate9"));
+
+            if (d3dCreateProc) {
+                __try {
+                    d3d = d3dCreateProc(D3D_SDK_VERSION);
+                } __except (EXCEPTION_EXECUTE_HANDLER) {
+                    d3d = nullptr;
+                }
+
+                if (d3d) {
+                    return 1;
+                }
+
+                CGxDevice::Log("CGxDeviceD3d9Ex::ILoadD3dLib(): unable to d3dCreateProc()");
+            } else {
+                CGxDevice::Log("CGxDeviceD3d9Ex::ILoadD3dLib(): unable to GetProcAddress()");
+            }
+        } else {
+            CGxDevice::Log("CGxDeviceD3d9Ex::ILoadD3dLib(): unable to LoadLibrary()");
+        }
+
+        CGxDeviceD3d9Ex::IUnloadD3dLib(d3dLib, d3d);
+    }
 
     return 0;
 }
