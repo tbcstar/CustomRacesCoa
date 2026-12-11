@@ -9,7 +9,7 @@
 #include "AscensionCustomClassData.h"
 #include "AscensionLiveBaselineData.h"
 #include "Config.h"
-#include "AscensionIncarnation.h"
+#include "AscensionIncarnationDisplay.h"
 #include "AscensionSpecialization.h"
 #include "CellImpl.h"
 #include "Chat.h"
@@ -166,8 +166,8 @@ constexpr char const* EchoRefusal = "Your brother still wears whatever you wear.
 constexpr float TwinDistance = 0.35f;
 constexpr float KulTiranRoom = 0.6f;
 constexpr uint32 LazyThinSpell = 9530135;
-constexpr uint8 KulTiranRace = 16;
-constexpr uint32 KulTiranMaleDisplay = 141685;
+constexpr uint8 KulTiranTwinRace = 124;
+constexpr uint32 KulTiranTwinDisplay = 977603;
 constexpr uint32 KulTiranOnThinBack = 9720;
 constexpr uint32 ThinOnKulTiranBack = 9721;
 constexpr uint32 KulTiranBrotherSaddles = 9750;
@@ -978,17 +978,29 @@ float SideDistance(Player const* player)
 
 void WearKulTiranLook(Look& look)
 {
-    look.DisplayId = KulTiranMaleDisplay;
-    look.Race = KulTiranRace;
+    look.DisplayId = KulTiranTwinDisplay;
+    look.Race = KulTiranTwinRace;
     look.Gender = GENDER_MALE;
-    look.Features = {};
 }
 
 uint32 BrotherNativeDisplay(Player const* player)
 {
     if (player->getRace(true) == TwinRace && LazyThinOf(player) == LazyThin::BrotherKulTiran)
-        return KulTiranMaleDisplay;
+        return KulTiranTwinDisplay;
     return Subclass::BrotherDisplay(player->GetNativeDisplayId(), BrotherMirrorDisplay());
+}
+
+std::array<uint8, 5> BrotherFeaturesOf(Player const* player, bool helmet)
+{
+    std::array<uint8, 5> worn = { player->GetByteValue(PLAYER_BYTES, 0), player->GetByteValue(PLAYER_BYTES, 1),
+        player->GetByteValue(PLAYER_BYTES, 2), player->GetByteValue(PLAYER_BYTES, 3),
+        player->GetByteValue(PLAYER_BYTES_2, 0) };
+    OwnFeatures const features = FeaturesOf(player);
+    for (std::size_t index = 0; index < features.size(); ++index)
+        worn[FeatureBytes[index]] = Subclass::BrotherFeature(worn[FeatureBytes[index]], features[index]);
+    if (player->getRace() == Subclass::ThinHumanRace)
+        worn[4] = Subclass::FacialUnderHat(worn[4], worn[2], helmet);
+    return worn;
 }
 
 Look LookOf(Player const* player, Wardrobe const& wardrobe)
@@ -998,18 +1010,10 @@ Look LookOf(Player const* player, Wardrobe const& wardrobe)
     look.Race = player->getRace();
     look.Gender = StoryGenderOf(player);
     look.Class = player->getClass();
-    look.Features = { player->GetByteValue(PLAYER_BYTES, 0), player->GetByteValue(PLAYER_BYTES, 1),
-        player->GetByteValue(PLAYER_BYTES, 2), player->GetByteValue(PLAYER_BYTES, 3),
-        player->GetByteValue(PLAYER_BYTES_2, 0) };
     for (std::size_t slot = 0; slot < LookSlots; ++slot)
         look.Displays[slot] = DisplayOfItem(wardrobe.Items[slot]);
-    OwnFeatures const features = FeaturesOf(player);
-    for (std::size_t index = 0; index < features.size(); ++index)
-        look.Features[FeatureBytes[index]] = Subclass::BrotherFeature(look.Features[FeatureBytes[index]],
-            features[index]);
-    if (look.Race == Subclass::ThinHumanRace)
-        look.Features[4] = Subclass::FacialUnderHat(look.Features[4], look.Features[2], look.Displays[0] != 0);
-    if (look.DisplayId == KulTiranMaleDisplay)
+    look.Features = BrotherFeaturesOf(player, look.Displays[0] != 0);
+    if (look.DisplayId == KulTiranTwinDisplay)
         WearKulTiranLook(look);
     return look;
 }
@@ -1028,7 +1032,7 @@ Look RiderLook(Player const* rider, Wardrobe const& worn)
         look.Displays[slot] = DisplayOfItem(worn.Items[slot]);
     if (look.Race == Subclass::ThinHumanRace)
         look.Features[4] = Subclass::FacialUnderHat(look.Features[4], look.Features[2], look.Displays[0] != 0);
-    if (look.DisplayId == KulTiranMaleDisplay)
+    if (look.DisplayId == KulTiranTwinDisplay)
         WearKulTiranLook(look);
     return look;
 }
@@ -1497,7 +1501,7 @@ bool TransformedPastTheForm(Player const* player)
 
 bool WearsOwnKulTiranLook(Player const* player)
 {
-    return player->GetDisplayId() == KulTiranMaleDisplay && player->getRace(true) == TwinRace &&
+    return player->GetDisplayId() == KulTiranTwinDisplay && player->getRace(true) == TwinRace &&
         LazyThinOf(player) == LazyThin::OwnKulTiran;
 }
 
@@ -2456,6 +2460,32 @@ void RefreshTwin(Player* player)
         DismissTwin(player);
 }
 
+void KeepBrotherFeatures(Player* player)
+{
+    if (player->getRace(true) != TwinRace || SeatedTwinsRider(player))
+        return;
+    Creature* twin = TwinOf(player);
+    if (!twin)
+        return;
+    bool helmet = false;
+    {
+        std::lock_guard<std::mutex> lock(twinMutex);
+        auto const shown = looks.find(twin->GetGUID());
+        if (shown == looks.end())
+            return;
+        helmet = shown->second.Displays[0] != 0;
+    }
+    std::array<uint8, 5> const features = BrotherFeaturesOf(player, helmet);
+    {
+        std::lock_guard<std::mutex> lock(twinMutex);
+        auto const shown = looks.find(twin->GetGUID());
+        if (shown == looks.end() || shown->second.Features == features)
+            return;
+        shown->second.Features = features;
+    }
+    ResendMirrorImageLater(twin);
+}
+
 void KeepOwnKulTiranLook(Player* player)
 {
     if (player->getRace(true) != TwinRace || LazyThinOwner(player) != player->GetGUID().GetCounter())
@@ -2469,7 +2499,7 @@ void KeepOwnKulTiranLook(Player* player)
     }
     if (!known && (!wanted || display != player->GetNativeDisplayId()))
         return;
-    if (!wanted || (display != KulTiranMaleDisplay && display != player->GetNativeDisplayId()))
+    if (!wanted || (display != KulTiranTwinDisplay && display != player->GetNativeDisplayId()))
     {
         if (player->HasUnitFlag2(UNIT_FLAG2_MIRROR_IMAGE))
             player->RemoveUnitFlag2(UNIT_FLAG2_MIRROR_IMAGE);
@@ -2479,15 +2509,19 @@ void KeepOwnKulTiranLook(Player* player)
             std::lock_guard<std::mutex> lock(twinMutex);
             looks.erase(player->GetGUID());
         }
-        if (display == KulTiranMaleDisplay)
+        if (display == KulTiranTwinDisplay)
             player->SetDisplayId(player->GetNativeDisplayId());
         return;
     }
     Look look;
     look.Class = player->getClass();
+    look.Features = { player->GetByteValue(PLAYER_BYTES, 0), player->GetByteValue(PLAYER_BYTES, 1),
+        player->GetByteValue(PLAYER_BYTES, 2), player->GetByteValue(PLAYER_BYTES, 3),
+        player->GetByteValue(PLAYER_BYTES_2, 0) };
     Wardrobe const worn = Worn(player);
     for (std::size_t slot = 0; slot < LookSlots; ++slot)
         look.Displays[slot] = DisplayOfItem(worn.Items[slot]);
+    look.Features[4] = Subclass::FacialUnderHat(look.Features[4], look.Features[2], look.Displays[0] != 0);
     WearKulTiranLook(look);
     bool changed = false;
     {
@@ -2496,8 +2530,8 @@ void KeepOwnKulTiranLook(Player* player)
         changed = shown == looks.end() || !(shown->second == look);
         looks[player->GetGUID()] = look;
     }
-    if (display != KulTiranMaleDisplay)
-        player->SetDisplayId(KulTiranMaleDisplay);
+    if (display != KulTiranTwinDisplay)
+        player->SetDisplayId(KulTiranTwinDisplay);
     if (!player->HasUnitFlag2(UNIT_FLAG2_MIRROR_IMAGE))
         player->SetUnitFlag2(UNIT_FLAG2_MIRROR_IMAGE);
     if (changed)
@@ -5058,6 +5092,7 @@ public:
         if (Arrives(player, diff))
             RefreshTwin(player);
         UpdateCarry(player, diff);
+        KeepBrotherFeatures(player);
         KeepOwnKulTiranLook(player);
         TickSelfAura(player, diff);
         PlayEasy(player, diff);

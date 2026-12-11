@@ -2,7 +2,7 @@
 
 Stefan's (stefanw1337) server work for the subclass races: mod-subclass (subclassing, The Twins 96, Two-Headed Ogre 85,
 Two-Players), mod-livemon, and the core changes they need. Modules: snapshot of `stefanw1337/azerothcore-wotlk-coa`, branch
-`stefanw1337-subclassing-test` at `47538fce5a` (2026-11-23). `server/` is still the `d69e92c0` (2026-11-11) core
+`stefanw1337-subclassing-test` at `eb5ca32070` (2026-12-03). `server/` is still the `d69e92c0` (2026-11-11) core
 snapshot; the core changes since then are only in that branch, which Corfirean's public server build pins
 (`races-source.json`). Building the worldserver from that branch is the simplest route.
 
@@ -10,6 +10,29 @@ snapshot; the core changes since then are only in that branch, which Corfirean's
 - `server/subclass-core.patch`: our core changes against CoA base `ee7e5d26`, without the module folders. Files that
   are unchanged from `../server/files` are left out.
 - `server/files/`: the same changed files in full (they already include the race changes where both touch a file).
+
+New since the 47538fce5a snapshot (2026-12-03):
+- One Lazy Thin's Kul Tiran is a hidden copy of the Kul Tiran race (race 124 "Kul Tiran Twin", display 977603, model
+  901399 `custom\thintwins\native\male\kultirantwinmale.m2`) that wears the Twin's own hair and beard, fitted to the
+  broader Kul Tiran head. Real Kul Tirans are untouched. It follows the Twin's choices, also after the barber.
+  - Client: `modules/mod-subclass/tools/mkkultirantwin.py --client <WoW Data folder>` builds the model from the
+    client's own Kul Tiran and Thin Twins models and adds the race 124 rows to `patch-ZZZZZY.MPQ` (backups are kept as
+    `*.before-kultirantwin`). It needs numpy and `tools/build_vault_patches.py` from the server repository. No game
+    files are in this repository.
+  - The hair on the neck, back and shoulders moves with the body, so the shoulders no longer push through it.
+  - Character select shows the Twin's hair and beard on the Kul Tiran (client commit on `feat/coa64-206-our-client`).
+- One Lazy Thin seats: the vehicles carried their seat in the wrong slot, so the brother always sat on the thin seat.
+  The Kul Tiran piggyback and saddle seats are used now, and seats 9720 (Kul Tiran on a thin back) and 9721 (thin on
+  a Kul Tiran back) were set in game.
+- Barber: the Twins (race 96) have barber styles, hair 0-3 and beards 0-27 for both sexes, ids 9600-9699
+  (`barbershopstyle_dbc`, and the same rows in the client through `mkkultirantwin.py`). No skin colours. The brother
+  takes the new hair and beard at once.
+- Client (on `feat/coa64-206-our-client`): the barber refuses a race without barber styles instead of crashing on
+  Accept, and prices hair and beards without a skin style (before, its window failed in `MoneyFrame_Update`).
+- Two bots never pair up as Two-Players heads, and a book copy of a spell the class and race may learn is no longer
+  removed as stray.
+- New world SQL under `server/files/data/sql/updates/pending_db_world/`: `rev_20261202_00` and `rev_20261203_00` to
+  `rev_20261203_05`.
 
 New since the af6f850d02 snapshot (2026-11-23):
 - The Twins' racial One Lazy Thin (spell 9530135): each use turns the brother into a Kul Tiran, then the player, then
