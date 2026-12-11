@@ -101,17 +101,22 @@ namespace {
         typedef void (*DestroyFn)(void*, const void*);
         GetProcFn getProc = reinterpret_cast<GetProcFn>(GetProcAddress(loader, "vkGetInstanceProcAddr"));
         CreateFn create = getProc ? reinterpret_cast<CreateFn>(getProc(nullptr, "vkCreateInstance")) : nullptr;
-        DestroyFn destroy = getProc ? reinterpret_cast<DestroyFn>(getProc(nullptr, "vkDestroyInstance")) : nullptr;
         bool usable = false;
 
-        if (create && destroy) {
+        if (create) {
             // apiVersion = VK_MAKE_VERSION(1, 3, 0): older loaders reject this instead of half-creating DXVK's device.
             VkAppInfo app = { 0, nullptr, "CoA64", 0, "CoA64", 0, (1u << 22) | (3u << 12) };
             VkInstanceInfo info = { 1, nullptr, 0, &app, 0, nullptr, 0, nullptr };
             void* instance = nullptr;
 
             if (create(&info, nullptr, &instance) == 0 && instance) {
-                destroy(instance, nullptr);
+                // vkDestroyInstance resolves per instance; the loader-level lookup returns NULL.
+                DestroyFn destroy = reinterpret_cast<DestroyFn>(getProc(instance, "vkDestroyInstance"));
+
+                if (destroy) {
+                    destroy(instance, nullptr);
+                }
+
                 usable = true;
             }
         }
