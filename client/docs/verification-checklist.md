@@ -1,4 +1,10 @@
-# 实机验证清单（自建 CoA64 + 服务端）
+﻿# 实机验证清单（自建 CoA64 + 服务端）
+
+## 0. 编译硬性要求（64 位客户端 exe 图标）
+
+- **exe 图标固定**取自 `D:\DSH-source\CoA-Client\dist-new\icon-verify-20261204a` 的 7 张 PNG（`size-016/024/032/048/064/128/256.png`），由 `scripts\make_waystone_icon.py` 生成 `src\customracescoa\waystone.ico`；不得改用其它图标源（旧的 circular96 备份为 `waystone.ico.bak-circular96`）。
+- `src\customracescoa\CMakeLists.txt` 在 configure 时自动运行该脚本重建 `waystone.ico`（`waystone.rc` 把它编进 exe），缺图或校验失败直接 FATAL。
+- 每次构建前校验：`py -3.12 scripts\make_waystone_icon.py --check` 必须输出 `OK`。
 
 前置：
 1. 服务端已部署包内 DBC（`Data/dbc` 整套）、`p1_races.sql`、`p1_racial.sql`，`CoACustomRaces.Enable = 1` 并重启。
