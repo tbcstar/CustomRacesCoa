@@ -1,0 +1,81 @@
+diff --git a/Engine/Source/Lumenveil/Core/log.cpp b/Engine/Source/Lumenveil/Core/log.cpp
+index dbefc0e..c9399ae 100644
+--- a/Engine/Source/Lumenveil/Core/log.cpp
++++ b/Engine/Source/Lumenveil/Core/log.cpp
+@@ -31,6 +31,25 @@ void LogSetLevel(int level)
+     g_level = level;
+ }
+ 
++std::string LogUtf8Path(const char* ansiPath)
++{
++    if (!ansiPath)
++        return std::string();
++    const int wide = MultiByteToWideChar(CP_ACP, 0, ansiPath, -1, nullptr, 0);
++    if (wide <= 0)
++        return ansiPath;
++    std::wstring text(static_cast<size_t>(wide), L'\0');
++    MultiByteToWideChar(CP_ACP, 0, ansiPath, -1, &text[0], wide);
++    text.resize(static_cast<size_t>(wide) - 1);
++    const int utf8 = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), wide, nullptr, 0, nullptr, nullptr);
++    if (utf8 <= 0)
++        return ansiPath;
++    std::string out(static_cast<size_t>(utf8), '\0');
++    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), wide, &out[0], utf8, nullptr, nullptr);
++    out.resize(static_cast<size_t>(utf8) - 1);
++    return out;
++}
++
+ bool LogEnabled(LogLevel level)
+ {
+     return g_file && static_cast<int>(level) <= g_level;
+diff --git a/Engine/Source/Lumenveil/Core/log.h b/Engine/Source/Lumenveil/Core/log.h
+index a31d533..c975ce7 100644
+--- a/Engine/Source/Lumenveil/Core/log.h
++++ b/Engine/Source/Lumenveil/Core/log.h
+@@ -1,14 +1,18 @@
+-#pragma once
+-
+-#include <cstdarg>
+-
+-enum class LogLevel : int { Error = 0, Info = 1, Debug = 2 };
+-
+-void LogOpen(const char* path);
+-void LogSetLevel(int level);
+-bool LogEnabled(LogLevel level);
+-void LogWrite(LogLevel level, const char* fmt, ...);
+-
+-#define VF_LOG_ERROR(...) LogWrite(LogLevel::Error, __VA_ARGS__)
+-#define VF_LOG_INFO(...) LogWrite(LogLevel::Info, __VA_ARGS__)
+-#define VF_LOG_DEBUG(...) LogWrite(LogLevel::Debug, __VA_ARGS__)
++#pragma once
++
++#include <cstdarg>
++#include <string>
++
++enum class LogLevel : int { Error = 0, Info = 1, Debug = 2 };
++
++void LogOpen(const char* path);
++void LogSetLevel(int level);
++bool LogEnabled(LogLevel level);
++void LogWrite(LogLevel level, const char* fmt, ...);
++
++// The client hands paths in its ANSI code page (GBK on a Chinese Windows); the log is read as UTF-8.
++std::string LogUtf8Path(const char* ansiPath);
++
++#define VF_LOG_ERROR(...) LogWrite(LogLevel::Error, __VA_ARGS__)
++#define VF_LOG_INFO(...) LogWrite(LogLevel::Info, __VA_ARGS__)
++#define VF_LOG_DEBUG(...) LogWrite(LogLevel::Debug, __VA_ARGS__)
+\ No newline at end of file
+diff --git a/Engine/Source/Lumenveil/Core/region_settings.cpp b/Engine/Source/Lumenveil/Core/region_settings.cpp
+index 2f794ce..67fd956 100644
+--- a/Engine/Source/Lumenveil/Core/region_settings.cpp
++++ b/Engine/Source/Lumenveil/Core/region_settings.cpp
+@@ -861,7 +861,7 @@ void RegionStore::ReadDisk()
+     else
+         m_disk = RegionBook();
+     for (const std::string& problem : m_problems)
+-        VF_LOG_ERROR("regions: %s: %s", m_path.c_str(), problem.c_str());
++        VF_LOG_ERROR("regions: %s: %s", LogUtf8Path(m_path.c_str()).c_str(), problem.c_str());
+     ++m_generation;
+ }
+ 

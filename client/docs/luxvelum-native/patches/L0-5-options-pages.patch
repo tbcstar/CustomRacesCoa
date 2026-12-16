@@ -1,0 +1,116 @@
+diff --git a/Engine/Source/Lumenveil/OptionsPages.cpp b/Engine/Source/Lumenveil/OptionsPages.cpp
+index 259ca61..396bc7e 100644
+--- a/Engine/Source/Lumenveil/OptionsPages.cpp
++++ b/Engine/Source/Lumenveil/OptionsPages.cpp
+@@ -1,4 +1,4 @@
+-ï»¿// Not in the original 3.3.5a binary. See OptionsPages.h.
++// Not in the original 3.3.5a binary. See OptionsPages.h.
+ // The page text is UTF-8: Chinese labels.
+ #pragma execution_character_set("utf-8")
+ #include "Engine/Source/Lumenveil/OptionsPages.h"
+@@ -42,15 +42,15 @@ namespace {
+     };
+ 
+     const PageSpec kPages[] = {
+-        { "Lumenveil é›¾æ•ˆ", "LumenveilFogPanel", "é›¾ä¸è–„é›¾ï¼šç”»è´¨ã€æµ“åº¦ã€é£˜ç§»çš„é›¾å›¢ä¸æ™¨é›¾ã€å¼€é˜”åœ°ã€‚",
+-          { "ç”»è´¨", "æµ“åº¦", "é£˜ç§»ä¸è–„é›¾", "å¼€é˜”åœ°", nullptr } },
+-        { "Lumenveil å…‰ç…§", "LumenveilLightPanel", "æ—¥æœˆå…‰ç…§ã€å…‰æŸã€å¤œæ™šä¸è…°å¸¦æç¯ã€‚",
+-          { "å…‰ç…§", "æ—¥æœˆå…‰æŸ", "é»„æ˜ä¸å¤œæ™š", "è…°å¸¦æç¯", nullptr } },
+-        { "Lumenveil è‰²å½©", "LumenveilColourPanel", "é¥±å’Œåº¦ã€ç™½å¹³è¡¡ã€äº®åº¦ä¸å¤©ç©ºè–„é›¾ã€‚", { "è‰²å½©", nullptr } },
+-        { "Lumenveil å¤©æ°”", "LumenveilWeatherPanel", "å¤©æ°”ã€é£ã€äº‘ä»¥åŠä¸–ç•Œè‡ªèº«çš„å…‰ç…§ã€‚", { "å¤©æ°”", "ä¸–ç•Œ", nullptr } },
+-        { "Lumenveil æ°´ä½“", "LumenveilWaterPanel", "æ°´ä½“ã€æ¹¿æ»‘å…‰æ³½çš„è¡¨é¢ä¸åœ°é¢æµ®é›•ã€‚", { "æ°´ä½“", "æ¹¿æ»‘å…‰æ³½è¡¨é¢", "åœ°é¢æµ®é›•", nullptr } },
++        { "Lumenveil ÎíĞ§", "LumenveilFogPanel", "ÎíÓë±¡Îí£º»­ÖÊ¡¢Å¨¶È¡¢Æ®ÒÆµÄÎíÍÅÓë³¿Îí¡¢¿ªÀ«µØ¡£",
++          { "»­ÖÊ", "Å¨¶È", "Æ®ÒÆÓë±¡Îí", "¿ªÀ«µØ", nullptr } },
++        { "Lumenveil ¹âÕÕ", "LumenveilLightPanel", "ÈÕÔÂ¹âÕÕ¡¢¹âÊø¡¢Ò¹ÍíÓëÑü´øÌáµÆ¡£",
++          { "¹âÕÕ", "ÈÕÔÂ¹âÊø", "»Æ»èÓëÒ¹Íí", "Ñü´øÌáµÆ", nullptr } },
++        { "Lumenveil É«²Ê", "LumenveilColourPanel", "±¥ºÍ¶È¡¢°×Æ½ºâ¡¢ÁÁ¶ÈÓëÌì¿Õ±¡Îí¡£", { "É«²Ê", nullptr } },
++        { "Lumenveil ÌìÆø", "LumenveilWeatherPanel", "ÌìÆø¡¢·ç¡¢ÔÆÒÔ¼°ÊÀ½ç×ÔÉíµÄ¹âÕÕ¡£", { "ÌìÆø", "ÊÀ½ç", nullptr } },
++        { "Lumenveil Ë®Ìå", "LumenveilWaterPanel", "Ë®Ìå¡¢Êª»¬¹âÔóµÄ±íÃæÓëµØÃæ¸¡µñ¡£", { "Ë®Ìå", "Êª»¬¹âÔó±íÃæ", "µØÃæ¸¡µñ", nullptr } },
+     };
+-    constexpr const char* kAdvancedSections[] = { "è°ƒè¯•" };
++    constexpr const char* kAdvancedSections[] = { "µ÷ÊÔ" };
+ 
+     bool s_syncing = false;
+     std::vector<CVar*> s_cvars;   // by live setting index
+@@ -87,7 +87,8 @@ namespace {
+     bool SaveRequested(CVar*, const char*, const char* value, void*) {
+         if (!s_syncing && value && value[0] != '\0' && value[0] != '0') {
+             const bool saved = GlobalConfig().Save();
+-            VF_LOG_INFO("settings: saved to %s%s", GlobalConfig().Path().c_str(), saved ? "" : " (not everything could be written)");
++            VF_LOG_INFO("settings: saved to %s%s", LogUtf8Path(GlobalConfig().Path().c_str()).c_str(),
++                        saved ? "" : " (not everything could be written)");
+         }
+         return true;
+     }
+@@ -109,7 +110,8 @@ namespace {
+             GlobalConfig().Save();
+             std::error_code ec;
+             std::filesystem::copy_file(GlobalConfig().Path(), PresetPath(), std::filesystem::copy_options::overwrite_existing, ec);
+-            VF_LOG_INFO("settings: preset saved to %s%s", PresetPath().c_str(), ec ? " (failed)" : "");
++            VF_LOG_INFO("settings: preset saved to %s%s", LogUtf8Path(PresetPath().c_str()).c_str(),
++                        ec ? " (failed)" : "");
+         }
+         return true;
+     }
+@@ -123,9 +125,9 @@ namespace {
+                 std::filesystem::last_write_time(GlobalConfig().Path(), std::filesystem::file_time_type::clock::now(), ec);
+                 GlobalConfig().ReloadIfChanged();
+                 SyncFromConfig();
+-                VF_LOG_INFO("settings: preset loaded from %s", PresetPath().c_str());
++                VF_LOG_INFO("settings: preset loaded from %s", LogUtf8Path(PresetPath().c_str()).c_str());
+             } else {
+-                VF_LOG_INFO("settings: no preset saved yet (%s)", PresetPath().c_str());
++                VF_LOG_INFO("settings: no preset saved yet (%s)", LogUtf8Path(PresetPath().c_str()).c_str());
+             }
+         }
+         return true;
+@@ -267,17 +269,17 @@ void LumenveilOptions::RegisterCVars() {
+         const LiveSettingInfo& info = LiveSettingAt(i);
+         const Meta* meta = FindMeta(info.key);
+         const std::string name = CVarName(info.key);
+-        const std::string help = std::string("Lumenveilï¼š") + (meta ? meta->label : info.key);
++        const std::string help = std::string("Lumenveil£º") + (meta ? meta->label : info.key);
+         const std::string value = LiveSettingText(i, LiveSettingValue(defaults, i));
+         s_cvars[static_cast<size_t>(i)] = CVar::Register(name.c_str(), help.c_str(), 0, value.c_str(), SettingChanged, CATEGORY_GRAPHICS, false,
+                                                          reinterpret_cast<void*>(static_cast<intptr_t>(i)), false);
+     }
+     s_syncing = false;
+     // Triggers: not saved, and Lua gives them a new value each time.
+-    CVar::Register("lumenveilSave", "Lumenveilï¼šæŠŠæ”¹åŠ¨å†™å…¥ CoAVolFog.ini", 0, "0", SaveRequested, CATEGORY_GRAPHICS, false, nullptr, false);
+-    CVar::Register("lumenveilPresetSave", "Lumenveilï¼šæŠŠå½“å‰è®¾ç½®ä¿å­˜ä¸ºä½ çš„é¢„è®¾", 0, "0", PresetSaveRequested, CATEGORY_GRAPHICS, false, nullptr, false);
+-    CVar::Register("lumenveilPresetLoad", "Lumenveilï¼šè½½å…¥å·²ä¿å­˜çš„é¢„è®¾", 0, "0", PresetLoadRequested, CATEGORY_GRAPHICS, false, nullptr, false);
+-    CVar::Register("lumenveilSync", "Lumenveilï¼šä»è¿è¡Œä¸­çš„é…ç½®è¯»å–è®¾ç½®", 0, "0", SyncRequested, CATEGORY_GRAPHICS, false, nullptr, false);
++    CVar::Register("lumenveilSave", "Lumenveil£º°Ñ¸Ä¶¯Ğ´Èë CoAVolFog.ini", 0, "0", SaveRequested, CATEGORY_GRAPHICS, false, nullptr, false);
++    CVar::Register("lumenveilPresetSave", "Lumenveil£º°Ñµ±Ç°ÉèÖÃ±£´æÎªÄãµÄÔ¤Éè", 0, "0", PresetSaveRequested, CATEGORY_GRAPHICS, false, nullptr, false);
++    CVar::Register("lumenveilPresetLoad", "Lumenveil£ºÔØÈëÒÑ±£´æµÄÔ¤Éè", 0, "0", PresetLoadRequested, CATEGORY_GRAPHICS, false, nullptr, false);
++    CVar::Register("lumenveilSync", "Lumenveil£º´ÓÔËĞĞÖĞµÄÅäÖÃ¶ÁÈ¡ÉèÖÃ", 0, "0", SyncRequested, CATEGORY_GRAPHICS, false, nullptr, false);
+     SyncFromConfig();
+     VF_LOG_INFO("settings: %d Lumenveil settings as cvars (lv<Key>), %d with labels from the settings window", count,
+                 static_cast<int>(sizeof(kMeta) / sizeof(kMeta[0])));
+@@ -294,7 +296,7 @@ std::string LumenveilOptions::BuildScript() {
+         if (first) {
+             lua += "  WowDecompLumenveilPanel = p\n";
+             lua += "  p:Header('Lumenveil')\n";
+-            lua += "  p:Check('lumenveil', 'å¯ç”¨ Lumenveil', 'é›¾ã€å…‰æŸã€å¤œé—´ç¯å…‰ã€æ°´ä½“ä¸æ¹¿æ»‘è¡¨é¢ã€‚ç‚¹â€œç¡®å®šâ€æŠŠæ”¹åŠ¨ç•™åœ¨ CoAVolFog.iniï¼›ç‚¹â€œå–æ¶ˆâ€åˆ™æ”¾å¼ƒã€‚')\n";
++            lua += "  p:Check('lumenveil', 'ÆôÓÃ Lumenveil', 'Îí¡¢¹âÊø¡¢Ò¹¼äµÆ¹â¡¢Ë®ÌåÓëÊª»¬±íÃæ¡£µã¡°È·¶¨¡±°Ñ¸Ä¶¯ÁôÔÚ CoAVolFog.ini£»µã¡°È¡Ïû¡±Ôò·ÅÆú¡£')\n";
+             first = false;
+         }
+         for (const char* section : spec.sections) {
+@@ -321,7 +323,7 @@ std::string LumenveilOptions::BuildScript() {
+     }
+     // The rest: the diagnostics and whatever the settings window does not show.
+     s_pageDefaults.clear();
+-    lua += "do local p = Page('LumenveilAdvancedPanel', 'Lumenveil é«˜çº§', 'è¯Šæ–­ï¼Œä»¥åŠ Lumenveil è®¾ç½®çª—å£æœªæ˜¾ç¤ºçš„è®¾ç½®ã€‚')\n";
++    lua += "do local p = Page('LumenveilAdvancedPanel', 'Lumenveil ¸ß¼¶', 'Õï¶Ï£¬ÒÔ¼° Lumenveil ÉèÖÃ´°¿ÚÎ´ÏÔÊ¾µÄÉèÖÃ¡£')\n";
+     for (const char* section : kAdvancedSections) {
+         bool header = false;
+         for (const Meta& meta : kMeta) {
+@@ -347,7 +349,7 @@ std::string LumenveilOptions::BuildScript() {
+         }
+         if (!other) {
+             other = true;
+-            lua += "  p:Header('å…¶ä»–')\n";
++            lua += "  p:Header('ÆäËû')\n";
+         }
+         AddControl(lua, "p", i);
+     }
