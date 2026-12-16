@@ -12,7 +12,7 @@
 | `Interface\FrameXML\PingSlashCommands.lua` | 2,220 B | 同上 |
 | `Interface\FrameXML\PingTutorial.lua` | 12,768 B | 同上 |
 | `Interface\FrameXML\PingUI.lua` | 20,851 B | 同上 |
-| `Interface\FrameXML\PingStrings.lua` | 12,994 B | `patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq`（汉化包，见 `docs/mpq-merge-20261216/`） |
+| `Interface\FrameXML\PingStrings.lua` | 12,994 B | `patch-ZZZZZ.mpq`（汉化包，见 `docs/mpq-merge-20261216/`） |
 
 但这四个 Lua 依赖 9 个 `C_Ping` native 和 4 个 `PING_*` 事件，3.3.5 内核一个都没有。缺任何一个，`PingManager.lua` 的自检就以 `natives=N/9` 计数失败并**静默停用**整套 ping：界面上什么都不会发生，只在客户端目录的 `Logs\Ping.log` 留一行 `selfcheck: state=world ping=present natives=8/9 missing=GetPointScreenPosition …`。
 
@@ -152,7 +152,7 @@ git -c core.autocrlf=false apply -R ..\..\docs\ping-20261216\P1-ping-native-modu
 
 1. **`CoA64.exe` 必须是打过 P1 的**。否则 FrameXML 的自检失败、整套 ping 静默停用，不会报错（这是最容易被误判成"功能没做"的一点）。
 2. **FrameXML 必须来自 `patch-B.MPQ`**（上游包，233,585,971 B，里面是 `PingManager.lua` 等 4 个文件）。这个包不能删；我们的汉化/新种族合并包只多提供 `PingStrings.lua`。
-3. **中文提示串**：需要 `patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq` 在场（提供 `Interface\FrameXML\PingStrings.lua`）。缺它 ping 仍能工作，只是字符串回落到上游包里的那份。
+3. **中文提示串**：需要 `patch-ZZZZZ.mpq` 在场（提供 `Interface\FrameXML\PingStrings.lua`）。缺它 ping 仍能工作，只是字符串回落到上游包里的那份。
 4. **`Logs\` 目录可写**（客户端目录下默认有；`Ping.cpp` 会自建）。
 5. **`CTRL-G` 只在绑定条空闲时被自动绑定**。玩家手动改过键、或 `F8`/`CTRL-G` 已被占用，则不会覆盖；用 `pingDefaultBindingApplied=0` 重新触发。
 6. P2 与 P1 相互独立：只打 P2 不影响其它功能（`SaveBindings(0)` 本来就是个兼容性缺陷），只打 P1 不改键位保存行为。

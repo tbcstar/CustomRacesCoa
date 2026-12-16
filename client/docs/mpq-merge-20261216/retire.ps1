@@ -19,7 +19,7 @@
 param(
   [string]$DataDir = 'D:\Game\ascension-live - 副本\Data',
   [string]$BackupDir = 'D:\DSH-source\.tmp-mpqmerge-final\backup',
-  [string]$MergedName = 'patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq',
+  [string]$MergedName = 'patch-ZZZZZ.mpq',
   [string]$MergedSha = '89dafb70281c202ccad5252937225ab53a29624c96386380e81cb77142a1d65d'
 )
 $ErrorActionPreference = 'Stop'

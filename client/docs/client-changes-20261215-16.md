@@ -14,11 +14,15 @@
 | 角色预览缩放 | `docs\charpreview-scale-20261216\` | `b926450` | `S1-preview-scale-worgen-hmtauren.patch` | 狼人（13）与高岭牛头（66）在创建/理发店预览里被缩得看不清，两处 `FixedPreviewScale`/`RetailRacePreviewScale` 表格补两行 |
 | 构建期图标 | `docs\build-icon-20261215\` | `1d7b275` | `I1-cmake-waystone-icon.patch` | `waystone.ico` 改为构建时由母版 PNG 生成、`waystone.rc` 显式依赖它，去掉手工放 ico 的隐式步骤；`CMakeLists.txt` 补 BOM 防中文注释被误读 |
 | LuxVelum 兼容层 | `docs\luxvelum-native\` | `5dc69bf` | `L0-1`…`L0-6`（6 个） | native ini 兼容层（`WTF\Luxvelum.ini` 只读叠加）+ 25 个键补全（含水 9 项）；细节与键映射见该目录的 `PLAN.md`、`LUXVELUM-INI-MAP.md`，本目录 README 只做索引与 patch 说明 |
-| MPQ 合并 | `docs\mpq-merge-20261216\` | `a25fc84` | 无（产物是 MPQ 与脚本） | 32 个旧补丁包合并成一个 `patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq`（752,780,387 B），装/卸脚本、成员清单、sha256、回滚备份 |
+| MPQ 合并 | `docs\mpq-merge-20261216\` | `a25fc84` | 无（产物是 MPQ 与脚本） | 32 个旧补丁包合并成一个 `patch-ZZZZZ.mpq`（752,780,387 B），装/卸脚本、成员清单、sha256、回滚备份 |
 | 纹理缓存移植（12-16 已存在） | `docs\cacheport-20261216\` | `4b02bb5`（仅重新入库） | `P0-1`…`P1-a`（5 个） | 校验它在库、内容与当前代码一致；**没有重写** |
 | 补丁字节保存 | `docs\.gitattributes` | `8def36f` | — | 本仓库 `core.autocrlf=true` 会把 `*.patch` 的 CRLF 上下文行规整成 LF，套用即失败；用 `*.patch -text -diff` 钉死 |
 
 补丁总数 11 个（ping 2、标题 1、缩放 1、图标 1、luxvelum 6）。全部已用
+
+### 我方补丁包的命名规则
+
+常驻补丁包不超过 5 个 Z、临时热修包 `patch-ZZZZZA/B…` 必须并回、禁止更长的 Z 串——完整规则（含为什么 `patch-ZZZZZ.mpq` 仍是最后加载）见 [`mpq-merge-20261216/README.md`](mpq-merge-20261216/README.md) 第 7 节「补丁包命名与覆盖规则」。
 `git apply --check` 与 `patch -p1 --dry-run` 验证，结果见第三节与各 README。
 
 ## 二、12-14 及更早的客户端活，去哪找

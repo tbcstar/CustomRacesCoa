@@ -20,12 +20,12 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$Source = 'D:\DSH-source\.tmp-mpqmerge-final\deliverables\patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq',
+  [string]$Source = 'D:\DSH-source\.tmp-mpqmerge-final\deliverables\patch-ZZZZZ.mpq',
   [string]$DataDir = 'D:\Game\ascension-live - 副本\Data',
   [switch]$Force
 )
 $ErrorActionPreference = 'Stop'
-$Name = 'patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq'
+$Name = 'patch-ZZZZZ.mpq'
 $ExpectedSha = '89dafb70281c202ccad5252937225ab53a29624c96386380e81cb77142a1d65d'
 $ExpectedBytes = 752780387
 

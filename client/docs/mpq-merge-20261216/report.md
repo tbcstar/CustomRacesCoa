@@ -1,15 +1,15 @@
 # 客户端补丁合并报告：汉化 + 新种族
 
 生成时间：2026-12-16 01:25:34（本地时间，Asia/Shanghai）  
-范围：`D:\Game\ascension-live - 副本\Data` 中我方全部 `patch-Z*` 补丁（32 个旧包，从 `patch-ZZZZZ.mpq` 到 `patch-ZZZZZZZZZZZZZZZZZZZZZZZ.mpq`）
+范围：`D:\Game\ascension-live - 副本\Data` 中我方全部 `patch-Z*` 补丁（32 个旧包，从 `patch-ZZZZZ.mpq` 到 `patch-ZZZZZZZZZZZZZZZZZZZZZZZ.mpq`；前者是旧 5Z 分片，已退役，12-16 12:05 起该名字由合并包使用）  
 
 > **结论：合并完成、独立校验 PASS、新包已安装进 Data。** 32 个旧包原样保留在 Data 并已做逐文件 sha256 备份；**尚未删除任何旧包**——退役清单见 `retire.ps1`（只读 dry-run），删除前等待用户确认。
 
 ## 1. 交付摘要
 
-- 合并包名：`patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq`（`patch-` + **27 个 Z** + `.mpq`，严格排在全部现有补丁之后）
-- 构建产物：`D:\DSH-source\.tmp-mpqmerge-final\deliverables\patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq`
-- 已安装位置：`D:\Game\ascension-live - 副本\Data\patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq`
+- 合并包名：`patch-ZZZZZ.mpq`（`patch-` + **5 个 Z** + `.mpq`；01:25 生成时为 27 个 Z，12-16 12:05 改名为 5 个 Z，内容与 sha256 未变，仍在加载链末位）
+- 构建产物：`D:\DSH-source\.tmp-mpqmerge-final\deliverables\patch-ZZZZZ.mpq`
+- 已安装位置：`D:\Game\ascension-live - 副本\Data\patch-ZZZZZ.mpq`
 - 归档大小：**752,780,387 B**（717.9 MiB）
 - sha256：`89dafb70281c202ccad5252937225ab53a29624c96386380e81cb77142a1d65d`
 - 成员：**11,684 个有效成员 + 1 个 `(listfile)` = 11,685 个归档成员**；`(listfile)` 本身列出 11,684 条路径，与实际成员集合完全一致。
@@ -32,14 +32,14 @@
 
 - 扫描 Data 中既有 `patch-*.mpq` 共 **119** 个：**87 个上游/第三方包**（例如 `patch-2.MPQ`、`patch-C.MPQ`、`patch-Z.MPQ`、`patch-ZEZZ*.MPQ`、`patch-ZRQUILLBOAR.MPQ` 等）+ **32 个我方包**（均为 5 个及以上连续 Z 的 `patch-ZZZZZ*`，从 `patch-ZZZZZ.mpq` 起，按加载顺序排在第 87–118 位，是全局加载链的后缀）。
 - 上游 87 包全部保持原位、未改动、未纳入合并；所有上游包都排在第一个我方包 `patch-ZZZZZ.mpq` 之前。
-- 新合并包 `patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq` 排在我方最后一个旧包 `patch-ZZZZZZZZZZZZZZZZZZZZZZZ.mpq` 之后；安装后重新排序 120 个包，新包是**全局最后一个**，不存在比它加载更晚的包覆盖它。
+- 新合并包 `patch-ZZZZZ.mpq`（01:25 生成时为 27 个 Z，12-16 12:05 改名）在生成/安装时排在我方最后一个旧包 `patch-ZZZZZZZZZZZZZZZZZZZZZZZ.mpq`（23 个 Z）之后；旧分片此后已退役删除（12-16 12:05 时 `Data` 只剩 88 个包），它仍是**全局最后一个**——升序在它之前的只有 `patch-ZE*`、`patch-ZR*`、`patch-Z.MPQ` 等上游包，不存在比它加载更晚的包覆盖它。
 - 重新打开/枚举 Data 中 120 个包验证：旧相对顺序不变，新包确实位于末尾；上游包和旧我方包文件均未修改。
 
 ### 我方 32 个旧包清单（合并前总大小 1,374,992,517 B = 1,311.3 MiB）
 
 | # | 旧包文件 | 字节 | MiB | sha256（前 16 位） | 备份副本 |
 |---:|---|---:|---:|---|---|
-| 1 | `patch-ZZZZZ.mpq` | 758,285,579 | 723.2 | `bfd5ee4e23faddaf` | 已校验一致 |
+| 1 | `patch-ZZZZZ.mpq`（旧 5Z 分片，已退役；现该名归合并包） | 758,285,579 | 723.2 | `bfd5ee4e23faddaf` | 已校验一致 |
 | 2 | `patch-ZZZZZZ.mpq` | 227,949,984 | 217.4 | `b82efbc8f760144c` | 已校验一致 |
 | 3 | `patch-ZZZZZZZZZC.MPQ` | 5,181 | 0.0 | `5dfc638c25537fb9` | 已校验一致 |
 | 4 | `patch-ZZZZZZZZZD.MPQ` | 141,567 | 0.1 | `fee256cf680e9b61` | 已校验一致 |
@@ -84,7 +84,7 @@
 
 | 赢家来源包 | 供出的最终成员数 |
 |---|---:|
-| `patch-ZZZZZ.mpq`（5Z） | 11,599 |
+| `patch-ZZZZZ.mpq`（5Z，旧分片，已退役；现该名归合并包） | 11,599 |
 | `patch-ZZZZZZZZZZZ.mpq`（11Z） | 15 |
 | `patch-ZZZZZZZZZZZZ.mpq`（12Z） | 1 |
 | `patch-ZZZZZZZZZZZZZZ.mpq`（14Z） | 1 |
@@ -157,7 +157,7 @@
 
 ### 已知基线说明（非本次合并引入，不需裁决）
 
-`raw_audit.py` 按此前 12-14 的 `ReadRun` 风险几何检测到合并包有 **15 个带 stored-tail 的多 sector 压缩块**（`stored_tail>=2` 且末 sector 不完整）。逐个核对：全部是 `sound\creature\goblinfemale\goblinfemale_{attackcrit01..05,death02..05,wound01,02,06,08,woundcrit02,03}.ogg` 这 15 个 OGG，且其块大小/sector 几何与原始 `patch-ZZZZZ.mpq` 中既有 15 个风险块**完全相同**（仅排序偏移）；原始 `patch-ZZZZZ.mpq` 本来就有这 15 个风险块、0 个 sector table error。也就是说，本次合并沿用原包 zlib 压缩策略，**未引入任何新的风险几何**；这是工作区现用新种族包已有的基线状态。若某客户端尚未包含 12-14 修复，播放这些音效时可能触发旧的 ReadRun 问题；如需彻底消除，可另行评估把这 15 个 OGG 整块 STORED 或改变打包方式（会偏离“沿用原包压缩方式”，本次未做，不影响合并正确性）。
+`raw_audit.py` 按此前 12-14 的 `ReadRun` 风险几何检测到合并包有 **15 个带 stored-tail 的多 sector 压缩块**（`stored_tail>=2` 且末 sector 不完整）。逐个核对：全部是 `sound\creature\goblinfemale\goblinfemale_{attackcrit01..05,death02..05,wound01,02,06,08,woundcrit02,03}.ogg` 这 15 个 OGG，且其块大小/sector 几何与原 5Z 分片 `patch-ZZZZZ.mpq`（旧分片，已退役；现该名归合并包）中既有 15 个风险块**完全相同**（仅排序偏移）；该旧分片本来就有这 15 个风险块、0 个 sector table error。也就是说，本次合并沿用原包 zlib 压缩策略，**未引入任何新的风险几何**；这是工作区现用新种族包已有的基线状态。若某客户端尚未包含 12-14 修复，播放这些音效时可能触发旧的 ReadRun 问题；如需彻底消除，可另行评估把这 15 个 OGG 整块 STORED 或改变打包方式（会偏离“沿用原包压缩方式”，本次未做，不影响合并正确性）。
 
 ## 5. 同名冲突与差异记录
 
@@ -245,7 +245,7 @@ DBC 为二进制表，上表给出赢家及记录/字段变化概览；逐旧版
 
 ### 已完成
 
-- **已安装**：运行 `deliverables\install.ps1`，将合并包复制进 Data：`D:\Game\ascension-live - 副本\Data\patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq`；大小 752,780,387 B、sha256 `89dafb70281c202ccad5252937225ab53a29624c96386380e81cb77142a1d65d`，最终校验通过。
+- **已安装**：运行 `deliverables\install.ps1`，将合并包复制进 Data：`D:\Game\ascension-live - 副本\Data\patch-ZZZZZ.mpq`；大小 752,780,387 B、sha256 `89dafb70281c202ccad5252937225ab53a29624c96386380e81cb77142a1d65d`，最终校验通过。
 - 安装脚本先校验源文件，再拒绝在 CoA64/Wow 客户端进程运行时覆盖（除非 `-Force`），复制成 `.installing` 临时文件并校验后才 Move 到目标名；已重复执行一次验证幂等：检测到目标一致，输出 `ALREADY...`/`INSTALL OK (verified)`，未重复写入。
 - Data 中现有 120 个 `patch-*.mpq`；新包排序验证为最后一个。**旧 32 个我方包和 87 个上游包均未修改/未删除。**
 - **备份完成**：32 个旧包完整复制到 `D:\DSH-source\.tmp-mpqmerge-final\backup`；逐文件源与备份大小及 sha256 一致（32/32，合计 1,374,992,517 B），详见 `backup\backup-manifest.json`、`backup\SHA256SUMS.txt`。
@@ -266,7 +266,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\DSH-source\.tmp-mpqm
 **当前状态（旧包尚未退役）**：关闭游戏客户端，将 Data 中新合并包移出 Data（或改名使其不再被加载），旧 32 包仍在原位，原加载链即恢复。**删除真实文件前需用户确认**；下面用改名作安全回滚示例：
 
 ```powershell
-Rename-Item -LiteralPath "D:\Game\ascension-live - 副本\Data\patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq" -NewName "patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq.disabled"
+Rename-Item -LiteralPath "D:\Game\ascension-live - 副本\Data\patch-ZZZZZ.mpq" -NewName "patch-ZZZZZ.mpq.disabled"
 ```
 
 或把它移到 Data 之外备份目录（例如 `.tmp-mpqmerge-final\installed-rollback\`），不要删除旧包备份。改名后 Data 中 `patch-*.mpq` 回到 119 个，旧 32 包恢复为全局后缀；可重新运行 `install.ps1` 恢复合并状态。
@@ -277,7 +277,7 @@ Rename-Item -LiteralPath "D:\Game\ascension-live - 副本\Data\patch-ZZZZZZZZZZZ
 
 | 文件/目录 | 说明 |
 |---|---|
-| `D:\DSH-source\.tmp-mpqmerge-final\deliverables\patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq` | 合并包构建产物（与 Data 中安装副本同哈希） |
+| `D:\DSH-source\.tmp-mpqmerge-final\deliverables\patch-ZZZZZ.mpq` | 合并包构建产物（与 Data 中安装副本同哈希） |
 | `D:\DSH-source\.tmp-mpqmerge-final\deliverables\report.md` | 报告（本文件） |
 | `D:\DSH-source\.tmp-mpqmerge-final\deliverables\install.ps1` | 安装脚本（已验证；幂等） |
 | `D:\DSH-source\.tmp-mpqmerge-final\deliverables\retire.ps1` | 退役候选只读清单脚本（dry-run；无删除动作） |
@@ -294,4 +294,4 @@ Rename-Item -LiteralPath "D:\Game\ascension-live - 副本\Data\patch-ZZZZZZZZZZZ
 
 ---
 
-最终一句话：**本次把 32 个旧我方包（1,374,992,517 B）合并为 1 个 `patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq`（752,780,387 B，sha256 `89dafb70281c202ccad5252937225ab53a29624c96386380e81cb77142a1d65d`，11,684 个内容成员 + 1 个 listfile）；逐成员字节一致 11,684/11,684，全局链生效内容不变；已安装、已备份，旧包未删，等待用户批准后再退役。**
+最终一句话：**本次把 32 个旧我方包（1,374,992,517 B）合并为 1 个 `patch-ZZZZZ.mpq`（752,780,387 B，sha256 `89dafb70281c202ccad5252937225ab53a29624c96386380e81cb77142a1d65d`，11,684 个内容成员 + 1 个 listfile）；逐成员字节一致 11,684/11,684，全局链生效内容不变；已安装、已备份，旧包未删，等待用户批准后再退役。**

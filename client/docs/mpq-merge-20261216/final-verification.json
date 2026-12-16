@@ -1,6 +1,7 @@
 {
- "target": "D:\\DSH-source\\.tmp-mpqmerge-final\\deliverables\\patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq",
- "target_name": "patch-ZZZZZZZZZZZZZZZZZZZZZZZZZZZ.mpq",
+ "target": "D:\\DSH-source\\.tmp-mpqmerge-final\\deliverables\\patch-ZZZZZ.mpq",
+ "target_name": "patch-ZZZZZ.mpq",
+ "rename_note": "2026-12-16 12:05 由 27 个 Z 改名为 5 个 Z（patch-ZZZZZ.mpq），内容与 sha256 未变；本文件记录的校验是在改名之前对同一内容的 27 Z 副本做的",
  "checks": {
   "deliverable_exists": true,
   "manifest_members": 11684,
