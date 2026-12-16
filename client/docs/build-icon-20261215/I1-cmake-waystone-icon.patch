@@ -1,0 +1,37 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b775092..8221e8d 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1,4 +1,4 @@
+-cmake_minimum_required(VERSION 3.10)
++﻿cmake_minimum_required(VERSION 3.10)
+ 
+ if (${CMAKE_SOURCE_DIR} STREQUAL ${CMAKE_BINARY_DIR})
+     message(FATAL_ERROR
+@@ -10,6 +10,19 @@ endif ()
+ 
+ project(wowdecomp CXX C)
+ 
++# CoA: the client icon MUST be built from dist-new/icon-verify-20261204a (scripts/make_waystone_icon.py).
++set(WAYSTONE_ICON_SCRIPT ${CMAKE_SOURCE_DIR}/../../scripts/make_waystone_icon.py)
++if (EXISTS ${WAYSTONE_ICON_SCRIPT})
++    find_package(Python3 COMPONENTS Interpreter)
++    if (NOT Python3_Interpreter_FOUND)
++        message(FATAL_ERROR "python3 is required to build waystone.ico from icon-verify-20261204a")
++    endif ()
++    execute_process(COMMAND "${Python3_EXECUTABLE}" "${WAYSTONE_ICON_SCRIPT}" --out "${CMAKE_SOURCE_DIR}/waystone.ico" RESULT_VARIABLE _waystone_icon_rc)
++    if (NOT _waystone_icon_rc EQUAL 0)
++        message(FATAL_ERROR "waystone.ico build failed: icon-verify-20261204a is the required icon source")
++    endif ()
++endif ()
++
+ set(CMAKE_CXX_STANDARD 17)
+ set(CMAKE_CXX_STANDARD_REQUIRED ON)
+ 
+@@ -159,3 +172,6 @@ foreach (target Wow WowClient MapViewer M2Viewer GxTest MpqTest BlpTest DbcTest
+         target_sources(${target} PRIVATE ${CMAKE_SOURCE_DIR}/waystone.rc)
+     endif ()
+ endforeach ()
++
++# CoA: recompile the RC object whenever waystone.ico is regenerated.
++set_property(SOURCE ${CMAKE_SOURCE_DIR}/waystone.rc APPEND PROPERTY OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/waystone.ico)

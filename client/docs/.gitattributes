@@ -1,0 +1,5 @@
+# 归档的补丁必须逐字节保存：diff 的上下文行带着源文件自己的行尾（CRLF），
+# 一旦被 Git 按文本规整成 LF，内容行就会与源文件不匹配，套用直接失败。
+# 本仓库 core.autocrlf=true，没有这两行就不安全。
+*.patch -text -diff
+*.MPQ -text

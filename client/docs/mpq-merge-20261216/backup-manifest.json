@@ -1,0 +1,297 @@
+{
+ "created_local": "2026-12-16 01:22:48",
+ "source_dir": "D:\\Game\\ascension-live - 副本\\Data",
+ "backup_dir": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup",
+ "count": 32,
+ "total_bytes": 1374992517,
+ "files": [
+  {
+   "name": "patch-ZZZZZ.mpq",
+   "bytes": 758285579,
+   "sha256": "bfd5ee4e23faddaf4895d6fc7bbf78ea114684991c0e43cb1f3a5f7880df3dc5",
+   "backup_sha256": "bfd5ee4e23faddaf4895d6fc7bbf78ea114684991c0e43cb1f3a5f7880df3dc5",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZ.mpq"
+  },
+  {
+   "name": "patch-ZZZZZZ.mpq",
+   "bytes": 227949984,
+   "sha256": "b82efbc8f760144c2840f1fdc7b7345973f243cbf239de2d9aac81fd5642e8a3",
+   "backup_sha256": "b82efbc8f760144c2840f1fdc7b7345973f243cbf239de2d9aac81fd5642e8a3",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZ.mpq"
+  },
+  {
+   "name": "patch-ZZZZZZZZZC.MPQ",
+   "bytes": 5181,
+   "sha256": "5dfc638c25537fb98a4179731d4af5406a4fcdf10a83e680ca5d7ea130b2cb1f",
+   "backup_sha256": "5dfc638c25537fb98a4179731d4af5406a4fcdf10a83e680ca5d7ea130b2cb1f",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZC.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZC.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZD.MPQ",
+   "bytes": 141567,
+   "sha256": "fee256cf680e9b61fdb751a3f7c8e2b4078b67505be1b3c0d995dc1bb8eaf3b2",
+   "backup_sha256": "fee256cf680e9b61fdb751a3f7c8e2b4078b67505be1b3c0d995dc1bb8eaf3b2",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZD.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZD.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZE.MPQ",
+   "bytes": 5605579,
+   "sha256": "9c0b105c493160c1aa38b84d299340ef1da20dccd2a0f793d60e640d20258e4d",
+   "backup_sha256": "9c0b105c493160c1aa38b84d299340ef1da20dccd2a0f793d60e640d20258e4d",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZE.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZE.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZF.MPQ",
+   "bytes": 33398663,
+   "sha256": "97acd419472f0c15f14687952c5633fbda2bf630ee0a3951823be53fb049c476",
+   "backup_sha256": "97acd419472f0c15f14687952c5633fbda2bf630ee0a3951823be53fb049c476",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZF.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZF.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZG.MPQ",
+   "bytes": 16565012,
+   "sha256": "755d9b8cccb88e438c1edaf751055dbb91a15a842b06cd2f02d78ff616813cc1",
+   "backup_sha256": "755d9b8cccb88e438c1edaf751055dbb91a15a842b06cd2f02d78ff616813cc1",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZG.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZG.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZH.MPQ",
+   "bytes": 19105919,
+   "sha256": "975e73ab42618ba9f6c721498c33bb4641afe034af64644d069060d8e8476c39",
+   "backup_sha256": "975e73ab42618ba9f6c721498c33bb4641afe034af64644d069060d8e8476c39",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZH.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZH.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZI.MPQ",
+   "bytes": 144174,
+   "sha256": "49775fbea1ce72031c2cbfe97c05dc994526b019cb7808d511cf90ac8f45dda1",
+   "backup_sha256": "49775fbea1ce72031c2cbfe97c05dc994526b019cb7808d511cf90ac8f45dda1",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZI.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZI.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZP.MPQ",
+   "bytes": 157771,
+   "sha256": "f1eddcbca6537c7429d9cf9c0b4564aaa0ff3b38d302e672ddf1d4a0463e8ce5",
+   "backup_sha256": "f1eddcbca6537c7429d9cf9c0b4564aaa0ff3b38d302e672ddf1d4a0463e8ce5",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZP.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZP.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZR.MPQ",
+   "bytes": 8795,
+   "sha256": "7cba410efc21a566f18a6bc1ecf54422f58f71186d2aa10e02d691ed17118d83",
+   "backup_sha256": "7cba410efc21a566f18a6bc1ecf54422f58f71186d2aa10e02d691ed17118d83",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZR.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZR.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZS.MPQ",
+   "bytes": 2731770,
+   "sha256": "7bb6b111894b8b5a29b487ce3f7dce8262d130ed20d7635906ef0396d0b5a525",
+   "backup_sha256": "7bb6b111894b8b5a29b487ce3f7dce8262d130ed20d7635906ef0396d0b5a525",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZS.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZS.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZT.MPQ",
+   "bytes": 5689786,
+   "sha256": "70fa989c945240f73c2a29dedc0bc4695db99927ef6eeee0db6d195e9fb90988",
+   "backup_sha256": "70fa989c945240f73c2a29dedc0bc4695db99927ef6eeee0db6d195e9fb90988",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZT.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZT.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZU.MPQ",
+   "bytes": 521074,
+   "sha256": "66f28de4699d7aedca57c06322ffb0514cc44c5f5c6f37dc8ef71909b417773d",
+   "backup_sha256": "66f28de4699d7aedca57c06322ffb0514cc44c5f5c6f37dc8ef71909b417773d",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZU.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZU.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZV.MPQ",
+   "bytes": 2730876,
+   "sha256": "4d265e8dfa58e7af49c115fba6de55b6864812534dd9e728514ffc53257411ab",
+   "backup_sha256": "4d265e8dfa58e7af49c115fba6de55b6864812534dd9e728514ffc53257411ab",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZV.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZV.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZW.MPQ",
+   "bytes": 5688892,
+   "sha256": "31735963985a70ca14c1034a6f934b85fe73c088adcfc78287e6eb53be83064f",
+   "backup_sha256": "31735963985a70ca14c1034a6f934b85fe73c088adcfc78287e6eb53be83064f",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZW.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZW.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZX.MPQ",
+   "bytes": 519904,
+   "sha256": "7d91afc495ba91671e2dddfb8ed215a79b75a026b17945cfddf3d34cedad7fa8",
+   "backup_sha256": "7d91afc495ba91671e2dddfb8ed215a79b75a026b17945cfddf3d34cedad7fa8",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZX.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZX.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZY.MPQ",
+   "bytes": 5734603,
+   "sha256": "b4fd095fda0b94070364f7e9f2b7566f46e38b3b8b2fbb7effcc68bdc7cb9d1c",
+   "backup_sha256": "b4fd095fda0b94070364f7e9f2b7566f46e38b3b8b2fbb7effcc68bdc7cb9d1c",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZY.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZY.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZA.MPQ",
+   "bytes": 5734603,
+   "sha256": "52674baca3bb15fb60871328de38e79647982b41fe28d1caa5603ebcdcf3c45f",
+   "backup_sha256": "52674baca3bb15fb60871328de38e79647982b41fe28d1caa5603ebcdcf3c45f",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZA.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZA.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZB.MPQ",
+   "bytes": 137629,
+   "sha256": "c25d25b9f9c9e82f53a3522643554e38edc6399c85c767f22b0eb70142aa1909",
+   "backup_sha256": "c25d25b9f9c9e82f53a3522643554e38edc6399c85c767f22b0eb70142aa1909",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZB.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZB.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZC.MPQ",
+   "bytes": 219774,
+   "sha256": "1c03360d85bb609c75a5422363571c14b96e63ed1b95906af536406c879ffbb8",
+   "backup_sha256": "1c03360d85bb609c75a5422363571c14b96e63ed1b95906af536406c879ffbb8",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZC.MPQ",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZC.MPQ"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZZ.mpq",
+   "bytes": 9875602,
+   "sha256": "58ebd2a0c39eebf69063d6186c6dece4dd3e6d6d1b4a568be78b79ea83cfbb13",
+   "backup_sha256": "58ebd2a0c39eebf69063d6186c6dece4dd3e6d6d1b4a568be78b79ea83cfbb13",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZZ.mpq"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZZZ.mpq",
+   "bytes": 7956,
+   "sha256": "377f51f55b918f36910fd329a9f9fc226e19f3c0d748e13f2ae37d5738b110b2",
+   "backup_sha256": "377f51f55b918f36910fd329a9f9fc226e19f3c0d748e13f2ae37d5738b110b2",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZZZ.mpq"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZZZZ.mpq",
+   "bytes": 114502253,
+   "sha256": "9394d0a3ac2b7cd61d6e2fe303c4c75f98f9165c2480722b9087ccd94d248305",
+   "backup_sha256": "9394d0a3ac2b7cd61d6e2fe303c4c75f98f9165c2480722b9087ccd94d248305",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZZZZ.mpq"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZZZZZ.mpq",
+   "bytes": 139513,
+   "sha256": "1328eb40f94d5fbddd527f07fec94f586206cd79a34c2b6417c88c80106ab9c4",
+   "backup_sha256": "1328eb40f94d5fbddd527f07fec94f586206cd79a34c2b6417c88c80106ab9c4",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZZZZZ.mpq"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZZZZZZ.mpq",
+   "bytes": 2084,
+   "sha256": "373ffc086b511fe523547eddfffb91a5150847141b1dbf6cd179e4922d742239",
+   "backup_sha256": "373ffc086b511fe523547eddfffb91a5150847141b1dbf6cd179e4922d742239",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZZZZZZ.mpq"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZZZZZZZ.mpq",
+   "bytes": 271384,
+   "sha256": "30909281c7c79950b85bf869bf5a11ce9dfe4e8349e67d6c4d283b117c81148c",
+   "backup_sha256": "30909281c7c79950b85bf869bf5a11ce9dfe4e8349e67d6c4d283b117c81148c",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZZZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZZZZZZZ.mpq"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZZZZZZZZZ.mpq",
+   "bytes": 114652340,
+   "sha256": "14a7d0ea459972f524afcfce2e1286ad9307b21733d2f446290c9d1af09f1584",
+   "backup_sha256": "14a7d0ea459972f524afcfce2e1286ad9307b21733d2f446290c9d1af09f1584",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZZZZZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZZZZZZZZZ.mpq"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZZZZZZZZZZ.mpq",
+   "bytes": 15934174,
+   "sha256": "16882d4826d2139d9244a047d2b54bf394b8c15831a295e414a31f3584712083",
+   "backup_sha256": "16882d4826d2139d9244a047d2b54bf394b8c15831a295e414a31f3584712083",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZZZZZZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZZZZZZZZZZ.mpq"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZZZZZZZZZZZ.mpq",
+   "bytes": 199118,
+   "sha256": "97c6d3a0f77093aba082b5ca91f2a9cd54161f07688e692bec1cab7f9cfc1f14",
+   "backup_sha256": "97c6d3a0f77093aba082b5ca91f2a9cd54161f07688e692bec1cab7f9cfc1f14",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZZZZZZZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZZZZZZZZZZZ.mpq"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZZZZZZZZZZZZ.mpq",
+   "bytes": 28281675,
+   "sha256": "587ea434a778a1e644b0d9aecf0e9533f43aa624be8ba6fcbc7dd1308c91268a",
+   "backup_sha256": "587ea434a778a1e644b0d9aecf0e9533f43aa624be8ba6fcbc7dd1308c91268a",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZZZZZZZZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZZZZZZZZZZZZ.mpq"
+  },
+  {
+   "name": "patch-ZZZZZZZZZZZZZZZZZZZZZZZ.mpq",
+   "bytes": 49283,
+   "sha256": "32231478dc9e8b14601edf4a64a3ac078bcf7baceb63dc9699aa8a05a091c432",
+   "backup_sha256": "32231478dc9e8b14601edf4a64a3ac078bcf7baceb63dc9699aa8a05a091c432",
+   "copy_byte_identical": true,
+   "source": "D:\\Game\\ascension-live - 副本\\Data\\patch-ZZZZZZZZZZZZZZZZZZZZZZZ.mpq",
+   "backup": "D:\\DSH-source\\.tmp-mpqmerge-final\\backup\\patch-ZZZZZZZZZZZZZZZZZZZZZZZ.mpq"
+  }
+ ]
+}

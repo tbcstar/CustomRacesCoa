@@ -1,0 +1,5 @@
+﻿CoA64.exe sha256=0FABB4DEDB8BFBDED80538827F19D7DEF6E2872DB476350AF92635B4A2CD5DC8 size=19945984 arch=x64
+source: D:\DSH-source\CustomRacesCoa feat/coa64-206-our-client HEAD 3c2f65d6 (CoA Custom 2.0.6)
+build: VS18 vcvars64 + Ninja, RelWithDebInfo, WOWDECOMP_BUILD_DXVK=OFF WOWDECOMP_STREAMLINE=OFF, CascLib offline
+XvidDecoder.dll built from same source tree
+smoke: reaches login screen with the complete live DLL set (2026-12-01)

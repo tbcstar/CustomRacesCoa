@@ -1,0 +1,321 @@
+diff --git a/Engine/Source/Lumenveil/Core/config.cpp b/Engine/Source/Lumenveil/Core/config.cpp
+index d063ee2..acaad7a 100644
+--- a/Engine/Source/Lumenveil/Core/config.cpp
++++ b/Engine/Source/Lumenveil/Core/config.cpp
+@@ -47,6 +47,8 @@ const IntSetting kIntSettings[] = {
+     {"Banks", &Config::banks, kBanksOff, kBanksValleysAtDawnAndDusk},
+     {"DrawLog", &Config::drawLog, 0, 2},
+     {"PerfLog", &Config::perfLog, 0, 1},
++    {"WaterQuality", &Config::waterQuality, 1, 3},
++    {"WaterDebugView", &Config::waterDebugView, 0, 6},
+ };
+ 
+ const FloatSetting kFloatSettings[] = {
+@@ -145,6 +147,19 @@ const FloatSetting kFloatSettings[] = {
+     {"WaterClarity", &Config::waterClarity, 0.0f, 1.0f},
+     {"WaterWaves", &Config::waterWaves, 0.0f, 2.0f},
+     {"WaterRain", &Config::waterRain, 0.0f, 2.0f},
++    {"WaterWind", &Config::waterWind, 0.0f, 10.0f},
++    {"WaterFoam", &Config::waterFoam, 0.0f, 2.0f},
++    {"WaterZoneColors", &Config::waterZoneColors, 0.0f, 1.0f},
++    {"WaterRipples", &Config::waterRipples, 0.0f, 2.0f},
++    {"NoiseAmount", &Config::noiseAmount, 0.0f, 1.0f},
++    {"NoiseScale", &Config::noiseScale, 0.001f, 1.0f},
++    {"NoiseWindSpeed", &Config::noiseWindSpeed, 0.0f, 10.0f},
++    {"ClassicPhase", &Config::classicPhase, 0.25f, 4.0f},
++    {"LocalLightIntensity", &Config::localLightIntensity, 0.0f, 8.0f},
++    {"LocalLightPhase", &Config::localLightPhase, -0.9f, 0.9f},
++    {"InteriorDensity", &Config::interiorDensity, 0.0f, 1.0f},
++    {"InteriorFarFog", &Config::interiorFarFog, 0.0f, 1.0f},
++    {"ColorGrading", &Config::colorGrading, 0.0f, 1.0f},
+     {"SurfaceSheen", &Config::surfaceSheen, 0.0f, 2.0f},
+     {"WetSurfaces", &Config::wetSurfaces, 0.0f, 2.0f},
+     {"Puddles", &Config::puddles, 0.0f, 2.0f},
+@@ -199,6 +214,13 @@ const BoolSetting kBoolSettings[] = {
+     {"SunMarker", &Config::sunMarker},     {"ClientShadowMaps", &Config::clientShadowMaps},
+     {"Relief", &Config::relief},         {"SkyboxMoons", &Config::skyboxMoons},
+     {"ReliefModels", &Config::reliefModels},
++    {"Water", &Config::water},           {"LocalLights", &Config::localLights},
++    {"InteriorAware", &Config::interiorAware},
++    {"WaterClientSplashes", &Config::waterClientSplashes},
++    {"ClassicNoise", &Config::classicNoise},
++    {"ForeverGlow", &Config::foreverGlow},
++    {"LightStay", &Config::lightStay},
++    {"TransparentFog", &Config::transparentFog},
+ };
+ 
+ const char* const kGlobalOnlySettings[] = {
+@@ -435,6 +457,198 @@ bool ParseHotkey(const char* text, Hotkey& out)
+     return true;
+ }
+ 
++// Read-only overlay from a Luxvelum mod install: <client>\WTF\Luxvelum.ini. Never written back.
++// Key map and the reasons for the ignored keys: docs/luxvelum-native/LUXVELUM-INI-MAP.md.
++constexpr const char* kLuxvelumSection = "Luxvelum";
++
++struct LuxvelumOverlay
++{
++    bool present = false;
++    int applied = 0;
++    int ignored = 0;
++    std::string path;
++    std::vector<std::string> ignoredKeys;
++};
++
++LuxvelumOverlay g_luxvelumOverlay;
++
++struct FloatAlias
++{
++    const char* key;
++    float Config::*value;
++    float lo;
++    float hi;
++};
++
++// Same meaning, different name.
++const FloatAlias kFloatAliases[] = {
++    {"WaterReflections", &Config::waterReflect, 0.0f, 2.0f},
++    // Our water shades the sun and moon with one glitter term, so both keys land on it.
++    {"WaterSpecular", &Config::waterGlitter, 0.0f, 4.0f},
++};
++
++struct IgnoredKey
++{
++    const char* key;
++    const char* reason;
++};
++
++// LuxVelum keys this port knows but cannot honour yet; the log names the reason.
++const IgnoredKey kIgnoredKeys[] = {
++    {"Multisampling", "needs a driver MSAA depth resolve (NVAPI or RESZ)"},
++};
++
++const char* IgnoredReason(const char* key)
++{
++    for (const IgnoredKey& ignored : kIgnoredKeys)
++        if (std::strcmp(ignored.key, key) == 0)
++            return ignored.reason;
++    return nullptr;
++}
++
++float OverlayFloat(const std::string& text, float fallback, float lo, float hi)
++{
++    char* end = nullptr;
++    const float value = std::strtof(text.c_str(), &end);
++    return end == text.c_str() ? fallback : ClampedSetting(value, lo, hi);
++}
++
++int OverlayInt(const std::string& text, int fallback, int lo, int hi)
++{
++    if (SameText(text, "true") || SameText(text, "on"))
++        return lo > 0 ? lo : 1;
++    if (SameText(text, "false") || SameText(text, "off"))
++        return 0;
++    char* end = nullptr;
++    const long value = std::strtol(text.c_str(), &end, 10);
++    if (end == text.c_str())
++        return fallback;
++    return static_cast<int>(std::clamp(value, static_cast<long>(lo), static_cast<long>(hi)));
++}
++
++std::vector<std::pair<std::string, std::string>> ReadSectionPairs(const std::string& path, const char* section)
++{
++    std::vector<std::pair<std::string, std::string>> pairs;
++    std::vector<char> buffer(64 * 1024);
++    if (GetPrivateProfileSectionA(section, buffer.data(), static_cast<DWORD>(buffer.size()), path.c_str()) == 0)
++        return pairs;
++
++    for (const char* line = buffer.data(); *line; line += std::strlen(line) + 1)
++    {
++        const char* equals = std::strchr(line, '=');
++        if (!equals)
++            continue;
++        pairs.emplace_back(Trimmed(std::string(line, static_cast<size_t>(equals - line))), std::string(equals + 1));
++    }
++    return pairs;
++}
++
++void ApplyLuxvelumOverlay(const std::string& ourPath, Config& c)
++{
++    LuxvelumOverlay stats;
++    const size_t slash = ourPath.find_last_of("\\/");
++    stats.path = (slash == std::string::npos ? std::string() : ourPath.substr(0, slash + 1)) + "WTF\\Luxvelum.ini";
++    if (GetFileAttributesA(stats.path.c_str()) == INVALID_FILE_ATTRIBUTES)
++    {
++        g_luxvelumOverlay = stats;
++        return;
++    }
++
++    stats.present = true;
++    const std::vector<std::pair<std::string, std::string>> pairs = ReadSectionPairs(stats.path, kLuxvelumSection);
++    if (pairs.empty())
++    {
++        // An ini without our section is not ours to interpret; leave the client's own settings alone.
++        stats.present = false;
++        g_luxvelumOverlay = stats;
++        return;
++    }
++    bool enableKey = false;
++    for (const std::pair<std::string, std::string>& pair : pairs)
++    {
++        const std::string& key = pair.first;
++        if (SameText(key, "Enable"))
++        {
++            enableKey = true;
++            c.enable = OverlayInt(pair.second, 0, 0, 1) != 0;
++            ++stats.applied;
++            continue;
++        }
++        if (SameText(key, "EngineHooks"))
++        {
++            c.hooks = OverlayInt(pair.second, 0, 0, 1) != 0;
++            ++stats.applied;
++            continue;
++        }
++        if (SameText(key, "Overlay"))
++        {
++            c.overlay = OverlayInt(pair.second, 0, 0, 1) != 0;
++            ++stats.applied;
++            continue;
++        }
++        if (SameText(key, "OverlayKey") || SameText(key, "ToggleKey"))
++        {
++            Hotkey& target = SameText(key, "OverlayKey") ? c.overlayKey : c.toggleKey;
++            Hotkey parsed = target;
++            if (!pair.second.empty() && ParseHotkey(pair.second.c_str(), parsed))
++            {
++                target = parsed;
++                ++stats.applied;
++            }
++            else
++            {
++                ++stats.ignored;
++            }
++            continue;
++        }
++        bool hit = false;
++        for (const IntSetting& s : kIntSettings)
++        {
++            if (!SameText(key, s.key))
++                continue;
++            c.*s.value = OverlayInt(pair.second, c.*s.value, s.lo, s.hi);
++            hit = true;
++            break;
++        }
++        for (const FloatSetting& s : kFloatSettings)
++        {
++            if (hit || !SameText(key, s.key))
++                continue;
++            c.*s.value = OverlayFloat(pair.second, c.*s.value, s.lo, s.hi);
++            hit = true;
++        }
++        for (const FloatAlias& s : kFloatAliases)
++        {
++            if (hit || !SameText(key, s.key))
++                continue;
++            c.*s.value = OverlayFloat(pair.second, c.*s.value, s.lo, s.hi);
++            hit = true;
++        }
++        for (const BoolSetting& s : kBoolSettings)
++        {
++            if (hit || !SameText(key, s.key))
++                continue;
++            c.*s.value = OverlayInt(pair.second, c.*s.value ? 1 : 0, 0, 1) != 0;
++            hit = true;
++        }
++        if (hit)
++        {
++            ++stats.applied;
++            continue;
++        }
++        ++stats.ignored;
++        if (stats.ignoredKeys.size() < 40)
++            stats.ignoredKeys.push_back(key);
++    }
++
++    // Luxvelum itself reads a missing Enable as off, so a file without it must not switch us on.
++    if (!enableKey)
++        c.enable = false;
++
++    ClampLiveSettings(c);
++    g_luxvelumOverlay = stats;
++}
++
+ namespace
+ {
+ bool ParseRegister(const std::string& text, unsigned registers, unsigned& out)
+@@ -1193,6 +1407,23 @@ void ConfigStore::Read()
+     ++m_generation;
+     LogSetLevel(c.logLevel);
+     Recompose();
++    if (g_luxvelumOverlay.present)
++    {
++        std::string ignored;
++        std::string reasons;
++        for (const std::string& key : g_luxvelumOverlay.ignoredKeys)
++        {
++            ignored += (ignored.empty() ? "" : ", ") + key;
++            if (const char* reason = IgnoredReason(key.c_str()))
++                reasons += (reasons.empty() ? "" : "; ") + key + " - " + reason;
++        }
++        VF_LOG_INFO("Luxvelum.ini overlay (read-only, never written back): %s, %d keys applied, %d ignored%s%s",
++                    LogUtf8Path(g_luxvelumOverlay.path.c_str()).c_str(), g_luxvelumOverlay.applied,
++                    g_luxvelumOverlay.ignored,
++                    ignored.empty() ? "" : ": ", ignored.c_str());
++        if (!reasons.empty())
++            VF_LOG_INFO("Luxvelum.ini keys ignored on purpose: %s", reasons.c_str());
++    }
+ }
+ 
+ Config ConfigStore::ReadFile() const
+@@ -1222,6 +1453,7 @@ Config ConfigStore::ReadFile() const
+         c.*s.value = ReadFloat(p, s.key, c.*s.value, s.lo, s.hi);
+     for (const BoolSetting& s : kBoolSettings)
+         c.*s.value = ReadInt(p, s.key, c.*s.value ? 1 : 0, 0, 1) != 0;
++    ApplyLuxvelumOverlay(p, c);
+     ClampLiveSettings(c);
+     return c;
+ }
+diff --git a/Engine/Source/Lumenveil/Core/config.h b/Engine/Source/Lumenveil/Core/config.h
+index b6c5e32..3ec7376 100644
+--- a/Engine/Source/Lumenveil/Core/config.h
++++ b/Engine/Source/Lumenveil/Core/config.h
+@@ -252,6 +252,23 @@ float lightShadow = 1.0f;
+     float reliefProps = reliefclass::kInfo[reliefclass::kProps].share;
+     Hotkey reliefKey = kDefaultReliefHotkey;
+     Hotkey regionKey = kDefaultRegionHotkey;
++    // LuxVelum's NoiseAmount/NoiseScale/NoiseWindSpeed: scene-layer density drift, world anchored.
++    float noiseAmount = 0.0f;
++    float noiseScale = 0.025f;
++    float noiseWindSpeed = 0.5f;
++    // ClassicNoise picks the analytic patch over the drift volume, ClassicPhase skews the height falloff.
++    bool classicNoise = false;
++    float classicPhase = 1.0f;
++    bool foreverGlow = false;
++    bool lightStay = false;
++    bool transparentFog = true;      // LuxVelum 1 = see-through models fogged by their own distance
++    bool localLights = true;
++    float localLightIntensity = 1.0f;
++    float localLightPhase = 0.0f;
++    bool interiorAware = false;
++    float interiorDensity = 1.0f;
++    float interiorFarFog = 1.0f;
++    float colorGrading = 0.0f;
+     float godRays = 0.0f;
+     bool glowCompensation = true;
+     float farClipMax = kFarClipMaxKeepsClientCap;
+@@ -265,6 +282,14 @@ float lightShadow = 1.0f;
+     float waterWaves = 1.0f;
+     float waterRain = 1.0f;
+     bool waterMemory = true;
++    bool water = true;               // LuxVelum's Water: 0 leaves the client's own water alone
++    int waterQuality = 2;            // 1 low .. 3 high: wave count and reflection detail
++    float waterWind = 0.0f;          // 0 = the fog's wind
++    float waterFoam = 0.0f;
++    float waterZoneColors = 0.0f;
++    float waterRipples = 1.0f;
++    bool waterClientSplashes = true;
++    int waterDebugView = 0;
+     float surfaceSheen = 1.0f;
+     float wetSurfaces = 1.0f;
+     float puddles = 1.0f;

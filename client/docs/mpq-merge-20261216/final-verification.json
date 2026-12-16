@@ -1,0 +1,105 @@
+{
+ "target": "D:\\DSH-source\\.tmp-mpqmerge-final\\deliverables\\patch-ZZZZZ.mpq",
+ "target_name": "patch-ZZZZZ.mpq",
+ "rename_note": "2026-12-16 12:05 由 27 个 Z 改名为 5 个 Z（patch-ZZZZZ.mpq），内容与 sha256 未变；本文件记录的校验是在改名之前对同一内容的 27 Z 副本做的",
+ "checks": {
+  "deliverable_exists": true,
+  "manifest_members": 11684,
+  "manifest_unique_exact": true,
+  "manifest_unique_casefold": true,
+  "manifest_bytes": 1912410730,
+  "manifest_no_ascii_issue": true,
+  "manifest_no_slash_or_dotdot": true,
+  "target_strictly_after_all_existing_patches": true,
+  "target_absent_from_data_before_install": true,
+  "owned_suffix_of_load_order": true,
+  "data_patch_set_matches_scan": true,
+  "data_has_no_extra_unknown_patch": true,
+  "global_winner_paths": 539996,
+  "old_global_winners_for_merge_paths_match_manifest": true,
+  "merge_paths_not_in_old_global_winners": 0,
+  "upstream_or_other_paths_overwritten_outside_merge_set": 0,
+  "winner_archives_count": 10,
+  "winner_archives_all_owned": true,
+  "owned_packages_with_at_least_one_winner": 10,
+  "sfilefind_member_count": 11685,
+  "sfilefind_unique_names": true,
+  "sfilefind_names_equal_expected": true,
+  "sfilefind_missing": [],
+  "sfilefind_extra": [],
+  "sfilefind_sizes_match_manifest": true,
+  "flag_histogram_all_members": {
+   "0x80000000": 1,
+   "0x80000200": 11683,
+   "0x80030200": 1
+  },
+  "flag_histogram_real_members": {
+   "0x80000000": 1,
+   "0x80000200": 11683
+  },
+  "stored_members": [
+   "TILESET\\EXPANSION02\\ZULDRAK\\ZD_FlagstonesK_s.blp"
+  ],
+  "stored_members_exactly_special_blp": true,
+  "listfile_member_present": true,
+  "listfile_entries": 11684,
+  "listfile_unique": true,
+  "listfile_equals_manifest_paths": true,
+  "listfile_missing": [],
+  "listfile_extra": [],
+  "suspicious_name_count": 0,
+  "suspicious_names": [],
+  "nonascii_path_count": 0,
+  "root_level_members": [
+   "GlueLocalization.xml",
+   "GlueLocalizationPost.xml"
+  ],
+  "members_byte_sha_verified": 11684,
+  "member_verification_all_ok": true,
+  "member_mismatches": [],
+  "global_paths_after_install": 539996,
+  "global_paths_before_install": 539996,
+  "global_path_universe_unchanged": true,
+  "all_other_paths_absent_from_merged_archive": true,
+  "global_chain_bytes_identical_before_after": true
+ },
+ "deliverable_bytes": 752780387,
+ "deliverable_sha256": "89dafb70281c202ccad5252937225ab53a29624c96386380e81cb77142a1d65d",
+ "owned": {
+  "count": 32,
+  "old_total_bytes": 1374992517,
+  "new_bytes": 752780387,
+  "delta_bytes": -622212130,
+  "saving_bytes": 622212130,
+  "saving_pct": 45.252
+ },
+ "top_dirs": {
+  "Interface": 6197,
+  "custom": 5325,
+  "DBFilesClient": 106,
+  "sound": 32,
+  "character": 17,
+  "item": 3,
+  "(root)": 2,
+  "creature": 1,
+  "TILESET": 1
+ },
+ "extensions": {
+  ".blp": 10859,
+  ".anim": 466,
+  ".lua": 158,
+  ".dbc": 106,
+  ".m2": 33,
+  ".ogg": 32,
+  ".skin": 15,
+  ".xml": 8,
+  ".zmp": 4,
+  ".toc": 3
+ },
+ "member_verification": {
+  "jsonl": "D:\\DSH-source\\.tmp-mpqmerge-final\\analysis\\final-member-verification.jsonl"
+ },
+ "verification_seconds": 115.5,
+ "verdict": "PASS",
+ "deliverable_sha256_after": "89dafb70281c202ccad5252937225ab53a29624c96386380e81cb77142a1d65d"
+}

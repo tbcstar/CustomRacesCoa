@@ -1,0 +1,26 @@
+diff --git a/CoA/Source/Modules/Esteria/EsteriaAppearance.cpp b/CoA/Source/Modules/Esteria/EsteriaAppearance.cpp
+index edba15c..780b846 100644
+--- a/CoA/Source/Modules/Esteria/EsteriaAppearance.cpp
++++ b/CoA/Source/Modules/Esteria/EsteriaAppearance.cpp
+@@ -490,6 +490,8 @@ namespace
+         case 101: return .7f;           // Venthyr
+         case 75: case 102: return .55f; // Centaur
+         case 87: return .7f;            // Faceless One
++        case 13: return .667f;          // Worgen: stage model cropped, shrunk by a third
++        case 66: return .567f;          // Highmountain Tauren: oversized model; .445 read too small
+         default: return 0.f;
+         }
+     }
+diff --git a/WoW/Common/ComponentCore/RetailRace.cpp b/WoW/Common/ComponentCore/RetailRace.cpp
+index 848dbbe..d46b457 100644
+--- a/WoW/Common/ComponentCore/RetailRace.cpp
++++ b/WoW/Common/ComponentCore/RetailRace.cpp
+@@ -1295,6 +1295,8 @@ float RetailRacePreviewScale(uint32_t race) {
+     case 101: return .7f;                   // Venthyr
+     case 87: return .7f;                    // Faceless One
+     case 56: case 57: return .55f;          // Vrykul
++    case 13: return .667f;                  // Worgen: stage model was cropped, shrunk by a third
++    case 66: return .567f;                  // Highmountain Tauren: authored oversized; .445 read too small
+     default: return Retail::Centaur::Race(race) ? .55f : 1.0f;
+     }
+ }

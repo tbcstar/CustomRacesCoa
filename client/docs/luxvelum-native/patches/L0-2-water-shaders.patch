@@ -1,0 +1,189 @@
+diff --git a/Engine/Source/Lumenveil/Core/shaders/vf_lamps.hlsl b/Engine/Source/Lumenveil/Core/shaders/vf_lamps.hlsl
+index 35d2ebb..4c748a6 100644
+--- a/Engine/Source/Lumenveil/Core/shaders/vf_lamps.hlsl
++++ b/Engine/Source/Lumenveil/Core/shaders/vf_lamps.hlsl
+@@ -1,5 +1,6 @@
+ #include "vf_lamp_table.hlsli"
+ #include "vf_lamp_tiles.hlsli"
++#include "vf_luxvelum.hlsli"
+ 
+ float4 cLampPass : register(c9);
+ float4 cLampTiles : register(c10);
+@@ -41,8 +42,10 @@ float FarCoreAngle(float along)
+ 
+ float LampPhase(float cosine)
+ {
+-    float denominator = 1 + kAnisotropy * kAnisotropy - 2 * kAnisotropy * cosine;
+-    return kInverseFourPi * (1 - kAnisotropy * kAnisotropy) / (denominator * sqrt(denominator));
++    // LuxVelum's LocalLightPhase: how far a lamp's haze leans toward the lamp, 0 = isotropic.
++    float anisotropy = clamp(cLuxvelumNoise.w, -0.9, 0.9);
++    float denominator = 1 + anisotropy * anisotropy - 2 * anisotropy * cosine;
++    return kInverseFourPi * (1 - anisotropy * anisotropy) / (denominator * sqrt(denominator));
+ }
+ 
+ float4 main(float2 lowResTexel : VPOS) : COLOR0
+diff --git b/Engine/Source/Lumenveil/Core/shaders/vf_luxvelum.hlsli b/Engine/Source/Lumenveil/Core/shaders/vf_luxvelum.hlsli
+new file mode 100644
+index 0000000..1f16d44
+--- /dev/null
++++ b/Engine/Source/Lumenveil/Core/shaders/vf_luxvelum.hlsli
+@@ -0,0 +1,8 @@
++// Registers LuxVelum's remaining keys ride on: above every one this port already uses.
++
++float4 cLuxvelum : register(c67);      // .x foam, .y water quality, .z water debug view
++float4 cLuxvelumZone : register(c68);  // .rgb the zone's ambient, .w zone colour share
++float4 cLuxvelumNoise : register(c69); // .x amount, .y scale, .z wind shift yards, .w local light phase
++float4 cLuxvelumGrade : register(c70); // .x colour grading share
++float4 cLuxvelumShape : register(c71); // .x classic noise, .y classic phase, .z forever glow floor
++float4 cLuxvelumTransparent : register(c72); // .x transparent fog share, .y pre late draw copy bound
+diff --git a/Engine/Source/Lumenveil/Core/shaders/vf_water.hlsl b/Engine/Source/Lumenveil/Core/shaders/vf_water.hlsl
+index 4b9cfca..ec4a4a4 100644
+--- a/Engine/Source/Lumenveil/Core/shaders/vf_water.hlsl
++++ b/Engine/Source/Lumenveil/Core/shaders/vf_water.hlsl
+@@ -1,39 +1,70 @@
+-#include "vf_common.hlsli"
+-#include "vf_water_surface.hlsli"
+-
+-sampler2D sSceneAfter : register(s3);
+-sampler2D sSlopes : register(s5);
+-
+-static const float kRefractYards = 0.6;
+-static const float kRefractDepthYards = 4;
+-static const float kUnderwaterMargin = 0.01;
+-static const float kMaxThickness = 100;
+-static const float3 kAbsorption = float3(0.30, 0.08, 0.10);
+-static const float kTurbidity = 0.12;
+-static const float kDeepYards = 8;
+-static const float kDeepDarkening = 0.3;
+-static const float3 kDeepTeal = float3(0.05, 0.24, 0.28);
+-
+-float4 main(float2 vpos : VPOS) : COLOR0
+-{
+-    float2 pixel = vpos + 0.5;
+-    // Not in Lumenveil (which draws only where the client marked water in the stencil): water is where the surface it
+-    // wrote is nearer than what was there before it.
+-    [branch] if (!(ViewZBefore(pixel) > ViewZAfter(pixel) + kUnderwaterMargin))
+-        return float4(SceneAt(sSceneAfter, pixel), 1);
+-    WaterSurface s = ReadSurface(sSlopes, pixel);
+-
+-    float thickness = min(max(ViewZBefore(pixel) - s.surfaceZ, 0) * s.rayLength, kMaxThickness);
+-    float3 bend = WorldToViewDirection(float3(s.slope, 0));
+-    float2 refracted = pixel + float2(bend.x, -bend.y) * (FocalPixels() / s.surfaceZ * kRefractYards *
+-                                                          min(thickness, kRefractDepthYards));
+-    refracted = clamp(refracted, ViewportOrigin() + 0.5, ViewportLastPixelCentre());
+-    refracted = ViewZBefore(refracted) > ViewZAfter(refracted) + kUnderwaterMargin ? refracted : pixel;
+-    float3 seen = SceneAt(sSceneBefore, refracted) * exp(-thickness * kAbsorption);
+-    float3 clientWater = SceneAt(sSceneAfter, pixel);
+-    float depthShare = 1 - exp(-thickness / kDeepYards);
+-    float3 teal = kDeepTeal * (dot(clientWater, kLuminanceWeights) / dot(kDeepTeal, kLuminanceWeights)) *
+-                  (1 - kDeepDarkening * depthShare);
+-    float3 deep = lerp(clientWater, teal, Clarity() * depthShare);
+-    return float4(lerp(deep, seen, Clarity() * exp(-thickness * kTurbidity)), 1);
+-}
++#include "vf_common.hlsli"
++#include "vf_water_surface.hlsli"
++#include "vf_luxvelum.hlsli"
++
++sampler2D sSceneAfter : register(s3);
++sampler2D sSlopes : register(s5);
++
++static const float kRefractYards = 0.6;
++static const float kRefractDepthYards = 4;
++static const float kUnderwaterMargin = 0.01;
++static const float kMaxThickness = 100;
++static const float3 kAbsorption = float3(0.30, 0.08, 0.10);
++static const float kTurbidity = 0.12;
++static const float kDeepYards = 8;
++static const float kDeepDarkening = 0.3;
++static const float3 kDeepTeal = float3(0.05, 0.24, 0.28);
++static const float kFoamReachYards = 1.6;
++static const float kFoamCellsPerYard = 0.9;
++static const float3 kFoamColour = float3(0.86, 0.90, 0.88);
++
++// LuxVelum's WaterFoam: the band where the water shallows out, broken into clumps in world space so it stays put.
++float FoamShare(float2 pixel, float surfaceZ, float thickness)
++{
++    if (cLuxvelum.x <= 0)
++        return 0;
++    const float3 viewRay = ViewRayAtUnitDepth(pixel);
++    const float3 world = CameraPositionWorld() + ViewToWorldDirection(viewRay * surfaceZ);
++    const float shore = saturate(1 - thickness / kFoamReachYards);
++    const float2 cell = world.xy * kFoamCellsPerYard;
++    const float clumps = InterleavedGradientNoise(floor(cell)) * 0.6 + InterleavedGradientNoise(floor(cell * 2.7) + 31) * 0.4;
++    return saturate(shore * shore * (0.6 + clumps)) * saturate(cLuxvelum.x);
++}
++
++float4 main(float2 vpos : VPOS) : COLOR0
++{
++    float2 pixel = vpos + 0.5;
++    // Not in Lumenveil (which draws only where the client marked water in the stencil): water is where the surface it
++    // wrote is nearer than what was there before it.
++    [branch] if (!(ViewZBefore(pixel) > ViewZAfter(pixel) + kUnderwaterMargin))
++        return float4(SceneAt(sSceneAfter, pixel), 1);
++    WaterSurface s = ReadSurface(sSlopes, pixel);
++
++    float thickness = min(max(ViewZBefore(pixel) - s.surfaceZ, 0) * s.rayLength, kMaxThickness);
++    float3 bend = WorldToViewDirection(float3(s.slope, 0));
++    float2 refracted = pixel + float2(bend.x, -bend.y) * (FocalPixels() / s.surfaceZ * kRefractYards *
++                                                          min(thickness, kRefractDepthYards));
++    refracted = clamp(refracted, ViewportOrigin() + 0.5, ViewportLastPixelCentre());
++    refracted = ViewZBefore(refracted) > ViewZAfter(refracted) + kUnderwaterMargin ? refracted : pixel;
++    float3 seen = SceneAt(sSceneBefore, refracted) * exp(-thickness * kAbsorption);
++    float3 clientWater = SceneAt(sSceneAfter, pixel);
++    float depthShare = 1 - exp(-thickness / kDeepYards);
++    float3 teal = kDeepTeal * (dot(clientWater, kLuminanceWeights) / dot(kDeepTeal, kLuminanceWeights)) *
++                  (1 - kDeepDarkening * depthShare);
++    // LuxVelum's WaterZoneColors: pull the deep water towards the zone's own ambient hue, not its brightness.
++    const float3 ambientHue = cLuxvelumZone.rgb / max(dot(cLuxvelumZone.rgb, kLuminanceWeights), 0.001);
++    teal *= lerp(float3(1, 1, 1), saturate(ambientHue), saturate(cLuxvelumZone.w));
++    float3 deep = lerp(clientWater, teal, Clarity() * depthShare);
++    float foam = FoamShare(pixel, s.surfaceZ, thickness);
++    // LuxVelum's WaterDebugView: show what the surface pass reads instead of shading it.
++    const float debug = cLuxvelum.z;
++    [flatten] if (debug > 0.5 && debug < 1.5)
++        return float4(saturate(float3(s.slope.x, s.slope.y, 0) * 8) * 0.5 + 0.5, 1);
++    [flatten] if (debug > 1.5 && debug < 2.5)
++        return float4(foam, foam, foam, 1);
++    [flatten] if (debug > 2.5 && debug < 3.5)
++        return float4(exp(-thickness * kAbsorption), 1);
++    float3 colour = lerp(deep, seen, Clarity() * exp(-thickness * kTurbidity));
++    const float3 foamColour = kFoamColour * max(dot(clientWater, kLuminanceWeights), 0.05);
++    return float4(lerp(colour, foamColour, foam), 1);
++}
+\ No newline at end of file
+diff --git a/Engine/Source/Lumenveil/Core/shaders/vf_water_reflect.hlsl b/Engine/Source/Lumenveil/Core/shaders/vf_water_reflect.hlsl
+index 204f986..eb43e18 100644
+--- a/Engine/Source/Lumenveil/Core/shaders/vf_water_reflect.hlsl
++++ b/Engine/Source/Lumenveil/Core/shaders/vf_water_reflect.hlsl
+@@ -1,6 +1,7 @@
+ #include "vf_common.hlsli"
+ #include "vf_water_surface.hlsli"
+ #include "vf_water_memory.hlsli"
++#include "vf_luxvelum.hlsli"
+ 
+ sampler2D sTerrain : register(s4);
+ sampler2D sSlopes : register(s5);
+@@ -129,6 +130,10 @@ float4 main(float2 vpos : VPOS) : COLOR0
+     float3 ahead = WorldToViewDirection(float3(Heading(reflectedWorld), 0));
+     float surfaceAhead = dot(s.surface, ahead) - kAheadMarginYards;
+ 
++    // LuxVelum's WaterQuality=1: mirror the sky only, skipping the scene march and the memory march.
++    [branch] if (cLuxvelum.y < 1.5)
++        return float4(SkyGradient(reflectedWorld) * reflectWeight, reflectWeight);
++
+     float reach = MaxReflectionYards();
+     [flatten] if (reflected.z < 0)
+         reach = min(reach, max(s.surfaceZ - kNearViewZ, 0) / -reflected.z);
+@@ -211,5 +216,12 @@ float4 main(float2 vpos : VPOS) : COLOR0
+                         kMaxGlitter) *
+                     saturate(dot(normal, cToLight.xyz)) * terrainLight * (1 - confidence) * (1 - remembered);
+ 
++    // LuxVelum's WaterDebugView: 4 shows what the reflection march resolved, 6 the sun and moon glitter alone.
++    const float debug = cLuxvelum.z;
++    [flatten] if (debug > 3.5 && debug < 4.5)
++        return float4(reflection, reflectWeight);
++    [flatten] if (debug > 5.5)
++        return float4(glitter.xxx, reflectWeight);
++
+     return float4(reflection * reflectWeight + glitter * cGlitterColour.rgb, reflectWeight);
+ }

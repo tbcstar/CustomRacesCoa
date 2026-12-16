@@ -1,0 +1,85 @@
+diff --git a/Engine/Source/Model2/M2Shared.cpp b/Engine/Source/Model2/M2Shared.cpp
+index 472c30d..512d1c9 100644
+--- a/Engine/Source/Model2/M2Shared.cpp
++++ b/Engine/Source/Model2/M2Shared.cpp
+@@ -2165,6 +2165,12 @@ void CM2Shared::LowPrioritySequenceFailedCallback(void* param) {
+ // OFFSET: 0x0083DA10
+ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
+     M2Sequence* sequence = &this->m_data->m_sequences[sequenceIndex];
++
++    // CoA port: a chain that never closes froze the walk and, cut short, streamed the wrong .anim (crash in FindKey).
++    if (!this->LowPrioritySequenceChainValid(sequenceIndex)) {
++        return nullptr;
++    }
++
+     CM2SequenceLoad* load = this->m_sequenceLoads.NewNode(2, 0, 0);
+ 
+     if (!load) {
+@@ -2177,7 +2183,8 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
+     M2Sequence* source = sequence;
+ 
+     // Custom models can have alias chains that never loop back (froze the game): bound every walk by the sequence count.
+-    for (uint32_t guard = 0; (source->m_flags & 0x40) && guard < this->m_data->m_sequences.m_count; guard++) {
++    for (uint32_t guard = 0; (source->m_flags & 0x40) && source->m_aliasNext < this->m_data->m_sequences.m_count
++        && guard < this->m_data->m_sequences.m_count; guard++) {
+         source = &this->m_data->m_sequences[source->m_aliasNext];
+     }
+ 
+@@ -2242,6 +2249,45 @@ CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
+     return load;
+ }
+ 
++// CoA port: alias links that never close froze the original loops; stopping them early streamed the wrong .anim.
++// Refuse such a sequence instead and name it once in Logs/M2Alias.log so the model can be repaired.
++bool CM2Shared::LowPrioritySequenceChainValid(uint16_t sequenceIndex) {
++    const uint32_t count = this->m_data->m_sequences.m_count;
++    bool valid = sequenceIndex < count;
++    uint32_t index = sequenceIndex;
++    uint32_t steps = 0;
++
++    while (valid && (this->m_data->m_sequences[index].m_flags & 0x40)) {   // alias: must lead to a real sequence
++        index = this->m_data->m_sequences[index].m_aliasNext;
++        valid = index < count && ++steps <= count;
++    }
++
++    if (valid) {                                                            // variation ring: must come back to the start
++        index = sequenceIndex;
++        steps = 0;
++
++        do {
++            index = this->m_data->m_sequences[index].m_aliasNext;
++            valid = index < count && ++steps <= count;
++        } while (valid && index != sequenceIndex);
++    }
++
++    if (!valid) {
++        static uint32_t logged = 0;
++
++        if (logged++ < 64) {
++            if (FILE* file = std::fopen("Logs/M2Alias.log", "ab")) {
++                const M2Sequence& seq = this->m_data->m_sequences[sequenceIndex < count ? sequenceIndex : 0];
++                std::fprintf(file, "broken alias chain: %s sequence index=%u id=%u variation=%u aliasNext=%u flags=0x%x count=%u\n",
++                    this->m_fileName, sequenceIndex, seq.m_id, seq.m_variationIndex, seq.m_aliasNext, seq.m_flags, count);
++                std::fclose(file);
++            }
++        }
++    }
++
++    return valid;
++}
++
+ // VERIFY: 554f14ce auto
+ // OFFSET: 0x0083DC90
+ void CM2Shared::Release() {
+diff --git a/Engine/Source/Model2/M2Shared.h b/Engine/Source/Model2/M2Shared.h
+index d465fd5..4b9af9d 100644
+--- a/Engine/Source/Model2/M2Shared.h
++++ b/Engine/Source/Model2/M2Shared.h
+@@ -100,6 +100,7 @@ class CM2Shared {
+     int32_t InitializeSkinProfile();
+     int32_t Load(SFileImpl* file, int32_t flags, CAaBox* boundingBox);
+     CM2SequenceLoad* LoadLowPrioritySequence(uint16_t sequenceIndex);
++    bool LowPrioritySequenceChainValid(uint16_t sequenceIndex);
+     int32_t LoadSkinProfile(uint32_t profile);
+     void Release();
+     int32_t SetIndices();
