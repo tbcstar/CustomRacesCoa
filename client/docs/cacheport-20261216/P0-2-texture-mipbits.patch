@@ -1,0 +1,63 @@
+diff --git a/Engine/Source/Services/Texture.cpp b/Engine/Source/Services/Texture.cpp
+index 5f57e2a..790fc45 100644
+--- a/Engine/Source/Services/Texture.cpp
++++ b/Engine/Source/Services/Texture.cpp
+@@ -88,6 +88,21 @@ static int32_t s_atlasEnable;
+ // STATIC: 0x00B49C90
+ static MipBits* s_mipBits;
+ 
++// CoA port: 1024x1024 was the largest the stock client decoded; retail palettized BLPs go to 2048 and overran it.
++static uint32_t s_mipBitsSize;
++
++static void EnsureMipBits(uint32_t width, uint32_t height) {
++    const uint32_t size = MippedImgCalcSize(PIXEL_ARGB8888, width, height);
++
++    if (size <= s_mipBitsSize) {
++        return;
++    }
++
++    SMemFree(s_mipBits, __FILE__, __LINE__, 0);
++    s_mipBits = static_cast<MipBits*>(SMemAlloc(size, __FILE__, __LINE__, 0));
++    s_mipBitsSize = size;
++}
++
+ // STATIC: 0x00B49C94
+ static int32_t s_pumping;
+ 
+@@ -721,6 +736,11 @@ int32_t TextureLoadBlpMips(char* fileName, char* extension, int32_t flags, MipBi
+         *pixelFormat = pixels;
+     }
+ 
++    if (*images && *images == s_mipBits) {
++        EnsureMipBits(imageWidth, imageHeight);
++        *images = s_mipBits;
++    }
++
+     if (!image.LockChain(pixels, *images, bestMip)) {
+         return 0;
+     }
+@@ -1818,6 +1838,8 @@ int32_t PumpBlpTextureAsync(CTexture* texture, void* data) {
+     EGxTexFormat gxTexFormat = GxTex_Argb8888;
+     TextureGetTextureFormats(pixelFormat, gxTexFormat, static_cast<PIXEL_FORMAT>(image.m_header.m_preferredFormat), image.m_header.m_alphaSize);
+ 
++    EnsureMipBits(width, height);
++
+     s_pumping = 1;
+ 
+     if (!image.LockChain2(texture->m_filename, pixelFormat, s_mipBits, texture->m_bestMip, 1)) {
+@@ -1915,6 +1937,7 @@ int32_t AsyncTextureStatus() {
+ // OFFSET: 0x004B7F80
+ void TextureInitialize() {
+     s_mipBits = static_cast<MipBits*>(SMemAlloc(MippedImgCalcSize(PIXEL_ARGB8888, 1024, 1024), __FILE__, __LINE__, 0));
++    s_mipBitsSize = MippedImgCalcSize(PIXEL_ARGB8888, 1024, 1024);
+     AsyncFileReadAddPollHandler(AsyncTextureHandler);
+     AsyncFileReadAddStatusHandler(AsyncTextureStatus);
+     s_currentTime = OsGetAsyncTimeMs();
+@@ -2068,6 +2091,7 @@ void TextureDestroy() {
+     s_gxTexCacheFree.Clear();
+     SMemFree(s_mipBits, __FILE__, __LINE__, 0);
+     s_mipBits = nullptr;
++    s_mipBitsSize = 0;
+ 
+     for (int32_t x = 0; x < 6; x++) {
+         for (int32_t y = 0; y < 6; y++) {

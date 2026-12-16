@@ -1,0 +1,63 @@
+diff --git a/Engine/Source/Services/Texture.cpp b/Engine/Source/Services/Texture.cpp
+index 610b443..5f57e2a 100644
+--- a/Engine/Source/Services/Texture.cpp
++++ b/Engine/Source/Services/Texture.cpp
+@@ -1221,6 +1221,13 @@ void FillInSolidTexture(const CImVector& color, CTexture* texture) {
+     SStrCopy(texture->m_filename, "SolidTexture", 260);
+ }
+ 
++// CoA port: a read larger than the 4 MB budget waited forever (retail's 11 MB skins) and left its model undrawable.
++// An oversized read may go whenever the budget is not already spent.
++static bool AsyncTextureOversizedReady(const CAsyncObject* object) {
++    // (a budget below zero, should anything still drive it there, counts as idle)
++    return object->m_size > 0x400000 && static_cast<int32_t>(s_asyncLoadBufferUsed) < 0x400000;
++}
++
+ // VERIFY: f77dd4dd manual
+ // OFFSET: 0x004B69E0
+ void AsyncTextureHandler() {
+@@ -1229,9 +1236,9 @@ void AsyncTextureHandler() {
+     for (CAsyncObject* object = s_asyncLoadList.Head(); !s_asyncLoadList.IsEnd(object); ) {
+         CAsyncObject* next = s_asyncLoadList.RawNext(object);
+ 
+-        if (available >= object->m_size) {
++        if (available >= object->m_size || AsyncTextureOversizedReady(object)) {
+             AsyncTextureProcess(object, 0);
+-            available -= object->m_size;
++            available = available >= object->m_size ? available - object->m_size : 0;
+         }
+ 
+         object = next;
+@@ -1240,9 +1247,9 @@ void AsyncTextureHandler() {
+     for (CAsyncObject* object = s_asyncTextureList.Head(); !s_asyncTextureList.IsEnd(object); ) {
+         CAsyncObject* next = s_asyncTextureList.RawNext(object);
+ 
+-        if (available >= object->m_size) {
++        if (available >= object->m_size || AsyncTextureOversizedReady(object)) {
+             AsyncTextureProcess(object, 0);
+-            available -= object->m_size;
++            available = available >= object->m_size ? available - object->m_size : 0;
+         }
+ 
+         object = next;
+@@ -2139,7 +2146,10 @@ CTexture::~CTexture() {
+             void* buffer = this->m_asyncObject->m_buffer;
+ 
+             if (AsyncFile::Cancel(this->m_asyncObject, AsyncTextureDestroyedCallback)) {
+-                s_asyncLoadBufferUsed -= this->m_asyncObject->m_size;
++                // CoA port: only a started read carried its buffer in the budget; one freed while queued drove it negative.
++                if (buffer) {
++                    s_asyncLoadBufferUsed -= this->m_asyncObject->m_size;
++                }
+                 SMemFree(buffer, __FILE__, __LINE__, 0);
+             }
+         }
+@@ -2263,7 +2273,7 @@ CTexture* CreateBlpAsync(char* extension, const char* fileName, uint32_t flags,
+ 
+     CAsyncObject* object = texture->m_asyncObject;
+ 
+-    if (0x400000 - s_asyncLoadBufferUsed < object->m_size) {
++    if (0x400000 - s_asyncLoadBufferUsed < object->m_size && !AsyncTextureOversizedReady(object)) {
+         s_asyncTextureList.LinkNode(object, 2, nullptr);
+     } else {
+         AsyncTextureProcess(object, 0);
