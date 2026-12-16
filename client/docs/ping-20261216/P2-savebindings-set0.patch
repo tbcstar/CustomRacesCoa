@@ -1,0 +1,17 @@
+diff --git a/WoW/Source/Ui/UIBindings_Scripts.cpp b/WoW/Source/Ui/UIBindings_Scripts.cpp
+index 03e2a15..f1ce875 100644
+--- a/WoW/Source/Ui/UIBindings_Scripts.cpp
++++ b/WoW/Source/Ui/UIBindings_Scripts.cpp
+@@ -105,6 +105,12 @@ static int32_t Script_IsModifiedClick(lua_State* L) {
+ static int32_t Script_SaveBindings(lua_State* L) {
+     int32_t set = static_cast<int32_t>(static_cast<int64_t>(lua_tonumber(L, 1)));
+ 
++    // PingManager/PingTutorial call SaveBindings(GetCurrentBindingSet()), and GetCurrentBindingSet returns the default
++    // save set 0 until something saved: accept 0 instead of raising, and write the account set for it.
++    if (set == 0) {
++        set = 1;
++    }
++
+     if (set != 1 && set != 2) {
+         luaL_error(L, "Usage: SaveBindings(1||2)");
+         return 0;

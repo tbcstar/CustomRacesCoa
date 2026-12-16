@@ -1,0 +1,1002 @@
+diff --git a/CoA/Source/CoA.cpp b/CoA/Source/CoA.cpp
+index 311a6f0..f08125d 100644
+--- a/CoA/Source/CoA.cpp
++++ b/CoA/Source/CoA.cpp
+@@ -254,6 +254,8 @@ static const CoA::Module s_modules[] = {
+     { "ClientGuardsClient", CoA::ClientGuardsClient::Init },
+     // CoA64 addition: the Graphics page's DLSS / Frame Generation / Reflex dropdowns (stage 5).
+     { "RenderOptionsUi", CoA::RenderOptionsUi::Init },
++    // CoA64 addition: C_Ping and the PING_* events the retail ping FrameXML (an MPQ overlay) needs.
++    { "Ping", CoA::Ping::Init },
+ };
+ 
+ // Runtime/CrashTrace.cpp (developer diagnostic, -extlog only).
+diff --git a/CoA/Source/Modules/Modules.h b/CoA/Source/Modules/Modules.h
+index c367bee..6cee34c 100644
+--- a/CoA/Source/Modules/Modules.h
++++ b/CoA/Source/Modules/Modules.h
+@@ -221,5 +221,6 @@ namespace CoA::CrashContextClient { void Init(); }
+ namespace CoA::InitHooksClient { void Init(); }
+ namespace CoA::QuestLogExtendedClient { void Init(); }
+ namespace CoA::ClientGuardsClient { void Init(); }
++namespace CoA::Ping { void Init(); }
+ 
+ #endif
+diff --git b/CoA/Source/Modules/Ping.cpp b/CoA/Source/Modules/Ping.cpp
+new file mode 100644
+index 0000000..57f03e8
+--- /dev/null
++++ b/CoA/Source/Modules/Ping.cpp
+@@ -0,0 +1,904 @@
++#include "CoA/Source/Modules/Ping.h"
++
++#include <cstdarg>
++#include <cstdio>
++#include <cstdint>
++#include <cstdlib>
++#include <ctime>
++#include <string>
++#include <windows.h>
++
++#include "CoA/Source/Modules/Modules.h"
++#include "CoA/Source/Runtime/ClientHooks.h"
++#include "CoA/Source/Runtime/ClientState.h"
++#include "CoA/Source/Runtime/CVars.h"
++#include "CoA/Source/Runtime/Events.h"
++#include "CoA/Source/Runtime/Lifecycle.h"
++#include "CoA/Source/Runtime/Log.h"
++#include "CoA/Source/Runtime/LuaReg.h"
++#include "CoA/Source/Runtime/Packet.h"
++#include "CoA/Source/Runtime/Packets.h"
++#include "CoA/Source/Runtime/Read.h"
++#include "Engine/Source/Base/Coordinate.h"
++#include "Engine/Source/Frame/CSimpleTop.h"
++#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
++#include "Engine/Source/lua-5.1/src/lauxlib.h"
++#include "Engine/Source/lua-5.1/src/lua.h"
++#include "Engine/Source/Os/TimeManager.h"
++#include "Engine/Source/Tempest/C3Vector.h"
++#include "Engine/Source/Tempest/C44Matrix.h"
++#include "WoW/Source/Object/Types.h"
++#include "WoW/Source/ObjectMgrClient/ObjectMgrClient.h"
++#include "WoW/Source/Object/ObjectClient/Object_C.h"
++#include "WoW/Source/Object/ObjectClient/Unit_C.h"
++#include "WoW/Source/Object/ObjectClient/UnitCombatLog_C.h"
++#include "WoW/Source/SoundInterface/SoundInterface2.h"
++#include "WoW/Source/Ui/NamePlateFrame.h"
++#include "WoW/Source/Ui/WorldFrame.h"
++#include "WoW/Source/UIUtil/Camera.h"
++
++// CoA64's client half of AscensionPing (the server side is src/server/coa/AscensionPing.cpp in azerothcore-wotlk-coa):
++// the C_Ping natives and the PING_* events that the retail Ping*.lua needs. The FrameXML files are an MPQ overlay;
++// this module is what makes them run.
++namespace {
++    CoA::Ping::ServerState s_state;
++    // The last send's cooldown window, in GetTime()*1000 units (OsGetAsyncTimeMs); zero until a ping is sent.
++    uint32_t s_cooldownStartMs;
++    uint32_t s_cooldownEndMs;
++    // The client's own ping ids: the server echoes them in SMSG_RESULT and in every relay, so they stay session-unique.
++    uint32_t s_nextPinId = 1;
++    // The CVars the retail Lua wants but 3.3.5 lacks: the default-binding marker and the tutorial's seen bitfield.
++    CVar* s_pingBindingCvar = nullptr;
++    CVar* s_helpTipBitfieldCvar = nullptr;
++
++    // The self-check's evidence, next to the other client logs: which C_Ping natives the world state carries and what
++    // the server answered. Also mirrored to -extlog's Extensions.log.
++    void Diag(const char* fmt, ...) {
++        char buf[1024];
++        va_list ap;
++        va_start(ap, fmt);
++        _vsnprintf(buf, sizeof(buf) - 1, fmt, ap);
++        va_end(ap);
++        buf[sizeof(buf) - 1] = 0;
++        CoA::Log::Printf("[Ping] %s", buf);
++        FILE* f = nullptr;
++
++        if (fopen_s(&f, "Logs\\Ping.log", "a") != 0 || !f) {
++            CreateDirectoryA("Logs", nullptr);
++            if (fopen_s(&f, "Logs\\Ping.log", "a") != 0) {
++                return;
++            }
++        }
++
++        if (f) {
++            const time_t now = time(nullptr);
++            const tm* t = localtime(&now);
++            fprintf(f, "%02d:%02d:%02d %s\n", t->tm_hour, t->tm_min, t->tm_sec, buf);
++            fclose(f);
++        }
++    }
++
++    // C_Ping.IsPingSystemEnabled(): PingManager:IsEnabled, i.e. the server told this session pings are on.
++    int IsPingSystemEnabled(lua_State* L) {
++        lua_pushboolean(L, s_state.received && s_state.enabled ? 1 : 0);
++        return 1;
++    }
++
++    // C_Ping.GetCooldownInfo(): PingManager:UpdateCooldown, compared against GetTime()*1000; nil once it is over.
++    int GetCooldownInfo(lua_State* L) {
++        if (s_cooldownEndMs == 0 || OsGetAsyncTimeMs() >= s_cooldownEndMs) {
++            lua_pushnil(L);
++            lua_pushnil(L);
++            return 2;
++        }
++
++        lua_pushnumber(L, s_cooldownStartMs);
++        lua_pushnumber(L, s_cooldownEndMs);
++        return 2;
++    }
++
++    // C_Ping.PlayPingSound(path): Script_PlaySoundFile's sound file path (Sound\Interface\Ping\ping_*.ogg).
++    int PlayPingSound(lua_State* L) {
++        if (!lua_isstring(L, 1)) {
++            luaL_error(L, "Usage: C_Ping.PlayPingSound(\"soundfile\")");
++            return 0;
++        }
++
++        SI2::PlaySoundFile(lua_tolstring(L, 1, nullptr), 4);
++        lua_pushnumber(L, 1.0);
++        return 1;
++    }
++
++    CGWorldFrame* ActiveWorldFrame() {
++        return CGWorldFrame::s_currentWorldFrame;
++    }
++
++    void PushGuid(lua_State* L, const WOWGUID& guid) {
++        char text[32];
++        GUIDToHexString(guid, text);
++        lua_pushstring(L, text);
++    }
++
++    // UnitGUID() strings ("0x00000000000F0001") and plain numbers both arrive here; 0 means "none".
++    bool ReadGuid(lua_State* L, int index, WOWGUID& guid) {
++        guid.m_guid = 0;
++
++        if (lua_isnumber(L, index)) {
++            guid.m_guid = static_cast<uint64_t>(lua_tonumber(L, index));
++            return guid.m_guid != 0;
++        }
++
++        const char* text = lua_tolstring(L, index, nullptr);
++
++        if (!text) {
++            return false;
++        }
++
++        char* end = nullptr;
++        const unsigned long long value = _strtoui64(text, &end, 0);
++
++        if (end == text || value == 0) {
++            return false;
++        }
++
++        guid.m_guid = value;
++        return true;
++    }
++
++    // The cursor in DDC, the same NDCToDDC pass CGWorldFrame::SetupDefaultAction does.
++    bool CursorDdc(C2Vector& ddc) {
++        CSimpleTop* top = CSimpleTop::s_instance;
++
++        if (!top) {
++            return false;
++        }
++
++        NDCToDDC(top->m_mousePosition.m_x, top->m_mousePosition.m_y, &ddc.x, &ddc.y);
++        return true;
++    }
++
++    // The terrain half of CGWorldFrame::HitTest; GetHitTestFilterFlags's low two bits are the terrain mask.
++    int32_t HitTestTerrain(CGWorldFrame* worldFrame, const C2Vector& ddc, HITTESTRESULT* hit) {
++        const uint32_t flags = worldFrame->GetHitTestFilterFlags(1) & 0x3;
++        C3Vector start = {};
++        C3Vector end = {};
++
++        if (!flags || !worldFrame->GetLineSegment(ddc.x, ddc.y, &start, &end)) {
++            return CGWorldFrame::HIT_NONE;
++        }
++
++        return worldFrame->HitTest(start, end, flags, hit);
++    }
++
++    // C_Ping.GetCursorWorldTarget(forcePoint) -> "unit", guid | "point", map, x, y, z, transport.
++    int GetCursorWorldTarget(lua_State* L) {
++        const bool forcePoint = lua_toboolean(L, 1) != 0;
++        CGWorldFrame* worldFrame = ActiveWorldFrame();
++        C2Vector ddc = {};
++
++        if (!worldFrame || !CursorDdc(ddc)) {
++            return 0;
++        }
++
++        // The engine's tracking pass gives the nameplate under the cursor precedence over the model hit test.
++        if (!forcePoint) {
++            CGUnit_C::SetNamePlateFocus(ddc);
++            CGNamePlateFrame* focus = CGNamePlateFrame::GetNamePlateFocus();
++
++            if (focus) {
++                lua_pushstring(L, "unit");
++                PushGuid(L, focus->m_guid);
++                return 2;
++            }
++        } else {
++            CGUnit_C::ClearNamePlateFocus();
++        }
++
++        HITTESTRESULT hit = {};
++        // A forced point wants the ground under the cursor, so the terrain-only pass goes first: over a unit the
++        // object pass would return the unit and leave the ground below it unsampled.
++        int32_t kind = forcePoint ? HitTestTerrain(worldFrame, ddc, &hit) : CGWorldFrame::HIT_NONE;
++
++        if (kind == CGWorldFrame::HIT_NONE) {
++            kind = worldFrame->HitTestPoint(ddc.x, ddc.y, 1, &hit);
++        }
++
++        if (kind == CGWorldFrame::HIT_OBJECT && forcePoint) {
++            kind = HitTestTerrain(worldFrame, ddc, &hit);
++        }
++
++        if (kind == CGWorldFrame::HIT_OBJECT) {
++            if (!ClntObjMgrObjectPtr(hit.m_guid, TYPE_UNIT, __FILE__, __LINE__)) {
++                return 0;
++            }
++
++            lua_pushstring(L, "unit");
++            PushGuid(L, hit.m_guid);
++            return 2;
++        }
++
++        if (kind != CGWorldFrame::HIT_GROUND && kind != CGWorldFrame::HIT_WORLD_OBJECT) {
++            return 0;
++        }
++
++        // A transport hit is already in the transport's own space, which is the space the server's InPingArea checks.
++        WOWGUID transport = {};
++
++        if (kind == CGWorldFrame::HIT_WORLD_OBJECT && hit.m_guid.m_guid != 0) {
++            CGObject_C* object = ClntObjMgrObjectPtr(hit.m_guid, TYPE_OBJECT, __FILE__, __LINE__);
++
++            if (object && object->IsTransport()) {
++                transport = hit.m_guid;
++            }
++        }
++
++        lua_pushstring(L, "point");
++        lua_pushnumber(L, static_cast<lua_Number>(ClntObjMgrGetMapID()));
++        lua_pushnumber(L, static_cast<lua_Number>(hit.m_point.x));
++        lua_pushnumber(L, static_cast<lua_Number>(hit.m_point.y));
++        lua_pushnumber(L, static_cast<lua_Number>(hit.m_point.z));
++        PushGuid(L, transport);
++        return 6;
++    }
++
++    // The retail Lua's coordinate space: the 1024-wide UI units GetCursorPosition reports, not raw DDC.
++    float DdcToUi(float ddc) {
++        return DDCToNDCWidth(ddc) * (CoordinateGetAspectCompensation() * 1024.0f);
++    }
++
++    // GetScreenCoordinates answers in DDC and leaves the position untouched behind the camera; the Lua needs a usable
++    // direction there, so the antipodal ray is projected instead and the caller clamps the pin to the screen edge.
++    bool ProjectToScreen(const C3Vector& world, float* x, float* y, bool* inFront) {
++        CGWorldFrame* worldFrame = ActiveWorldFrame();
++
++        if (!worldFrame || !worldFrame->m_camera) {
++            return false;
++        }
++
++        C3Vector screen = {};
++        uint32_t flags = 0;
++        const bool visible = worldFrame->GetScreenCoordinates(world, &screen, &flags);
++
++        if (visible || screen.z >= worldFrame->m_camera->m_nearZ) {
++            *x = DdcToUi(screen.x);
++            *y = DdcToUi(screen.y);
++            *inFront = true;
++            return true;
++        }
++
++        const CGCamera* camera = worldFrame->m_camera;
++        const C3Vector forward = camera->Forward();
++        const C3Vector right = camera->Right();
++        const C3Vector up = camera->Up();
++        const float dx = world.x - camera->m_position.x;
++        const float dy = world.y - camera->m_position.y;
++        const float dz = world.z - camera->m_position.z;
++        const float cx = dx * right.x + dy * right.y + dz * right.z;
++        const float cy = dx * up.x + dy * up.y + dz * up.z;
++        const float cz = dx * forward.x + dy * forward.y + dz * forward.z;
++        const float length = sqrtf(cx * cx + cy * cy + cz * cz);
++
++        if (length < 0.0001f) {
++            return false;
++        }
++
++        const float scale = 4096.0f / length;
++        const C3Vector antipode = {
++            camera->m_position.x - (right.x * cx + up.x * cy + forward.x * cz) * scale,
++            camera->m_position.y - (right.y * cx + up.y * cy + forward.y * cz) * scale,
++            camera->m_position.z - (right.z * cx + up.z * cy + forward.z * cz) * scale,
++        };
++        C3Vector mirrored = {};
++        uint32_t mirroredFlags = 0;
++
++        if (!worldFrame->GetScreenCoordinates(antipode, &mirrored, &mirroredFlags) &&
++            mirrored.z < camera->m_nearZ) {
++            return false;
++        }
++
++        *x = DdcToUi(mirrored.x);
++        *y = DdcToUi(mirrored.y);
++        *inFront = false;
++        return true;
++    }
++
++    int GetUnitScreenPosition(lua_State* L) {
++        WOWGUID guid = {};
++
++        if (!ReadGuid(L, 1, guid)) {
++            return 0;
++        }
++
++        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
++
++        if (!unit) {
++            return 0;
++        }
++
++        float x = 0.0f;
++        float y = 0.0f;
++        bool inFront = false;
++
++        if (!ProjectToScreen(unit->GetNamePosition(), &x, &y, &inFront)) {
++            return 0;
++        }
++
++        lua_pushnumber(L, x);
++        lua_pushnumber(L, y);
++        lua_pushboolean(L, inFront ? 1 : 0);
++        return 3;
++    }
++
++    int GetPointScreenPosition(lua_State* L) {
++        C3Vector point(static_cast<float>(luaL_checknumber(L, 1)), static_cast<float>(luaL_checknumber(L, 2)),
++                       static_cast<float>(luaL_checknumber(L, 3)));
++        WOWGUID transport = {};
++        ReadGuid(L, 4, transport);
++
++        if (transport.m_guid != 0) {
++            CGObject_C* object = ClntObjMgrObjectPtr(transport, TYPE_OBJECT, __FILE__, __LINE__);
++
++            if (!object) {
++                return 0;
++            }
++
++            point *= object->GetMatrix();
++        }
++
++        float x = 0.0f;
++        float y = 0.0f;
++        bool inFront = false;
++
++        if (!ProjectToScreen(point, &x, &y, &inFront)) {
++            return 0;
++        }
++
++        lua_pushnumber(L, x);
++        lua_pushnumber(L, y);
++        lua_pushboolean(L, inFront ? 1 : 0);
++        return 3;
++    }
++
++    // PingManager:SendPing treats a nil pin id as "call ShowResult(result or 1)", so a local refusal keeps the generic
++    // failure path instead of drawing a pin that never reaches the server.
++    int PushSendFailure(lua_State* L) {
++        lua_pushnil(L);
++        lua_pushnumber(L, static_cast<lua_Number>(static_cast<uint8_t>(CoA::Ping::Result::FailedGeneric)));
++        return 2;
++    }
++
++    // The server hands back the pin id it echoed, and refuses a send without one, so every send allocates the id first.
++    uint32_t NextPinId() {
++        return s_nextPinId++;
++    }
++
++    // PingManager reads GetCooldownInfo for the ping wheel; the server's window is the only source for it.
++    void MarkCooldown() {
++        if (!s_state.received) {
++            return;
++        }
++
++        const uint32_t now = OsGetAsyncTimeMs();
++        s_cooldownStartMs = now;
++        s_cooldownEndMs = now + s_state.cooldownMs;
++    }
++
++    // SendUnitPing(guid, pingType, resource, health, mana): CMSG_SEND unit payload, in the Lua order of PingManager.
++    int SendUnitPing(lua_State* L) {
++        WOWGUID target = {};
++
++        if (!ReadGuid(L, 1, target)) {
++            return PushSendFailure(L);
++        }
++
++        const uint32_t type = static_cast<uint32_t>(luaL_checknumber(L, 2));
++        const bool resource = lua_toboolean(L, 3) != 0;
++        const float health = static_cast<float>(lua_tonumber(L, 4));
++        const float mana = static_cast<float>(lua_tonumber(L, 5));
++        const uint32_t pinId = NextPinId();
++        CoA::Packet packet(CoA::Ping::SendOpcode);
++        packet.U8(CoA::Ping::Version).U8(static_cast<uint8_t>(CoA::Ping::Kind::Unit)).U8(static_cast<uint8_t>(type))
++              .U32(pinId).U64(target.m_guid).U8(resource ? 1 : 0).F32(health).F32(mana).Send();
++        MarkCooldown();
++        Diag("send unit pin=%u type=%u", pinId, type);
++        lua_pushnumber(L, static_cast<lua_Number>(pinId));
++        lua_pushnumber(L, static_cast<lua_Number>(static_cast<uint8_t>(CoA::Ping::Result::Success)));
++        return 2;
++    }
++
++    // SendPointPing(pingType, mapId, x, y, z, transport): the transport token may be nil for a world point, and the
++    // coordinates are the transport's local space when the token is set (that is what HitTest produced).
++    int SendPointPing(lua_State* L) {
++        const uint32_t type = static_cast<uint32_t>(luaL_checknumber(L, 1));
++        const uint32_t mapId = static_cast<uint32_t>(luaL_checknumber(L, 2));
++        const float x = static_cast<float>(luaL_checknumber(L, 3));
++        const float y = static_cast<float>(luaL_checknumber(L, 4));
++        const float z = static_cast<float>(luaL_checknumber(L, 5));
++        WOWGUID transport = {};
++
++        if (!ReadGuid(L, 6, transport)) {
++            transport.m_guid = 0;
++        }
++
++        const uint32_t pinId = NextPinId();
++        CoA::Packet packet(CoA::Ping::SendOpcode);
++        packet.U8(CoA::Ping::Version).U8(static_cast<uint8_t>(CoA::Ping::Kind::Point)).U8(static_cast<uint8_t>(type))
++              .U32(pinId).U32(mapId).F32(x).F32(y).F32(z).U64(transport.m_guid).Send();
++        MarkCooldown();
++        Diag("send point pin=%u type=%u map=%u", pinId, type, mapId);
++        lua_pushnumber(L, static_cast<lua_Number>(pinId));
++        lua_pushnumber(L, static_cast<lua_Number>(static_cast<uint8_t>(CoA::Ping::Result::Success)));
++        return 2;
++    }
++
++    // SendActionPing(pingType, spellId, itemId, categoryId, durationMs, remainingMs): PingManager passes category 0.
++    int SendActionPing(lua_State* L) {
++        const uint32_t type = static_cast<uint32_t>(luaL_checknumber(L, 1));
++        const uint32_t spellId = static_cast<uint32_t>(luaL_checknumber(L, 2));
++        const uint32_t itemId = static_cast<uint32_t>(luaL_checknumber(L, 3));
++        const uint32_t categoryId = static_cast<uint32_t>(luaL_checknumber(L, 4));
++        const int32_t durationMs = static_cast<int32_t>(luaL_checknumber(L, 5));
++        const int32_t remainingMs = static_cast<int32_t>(luaL_checknumber(L, 6));
++        const uint32_t pinId = NextPinId();
++        CoA::Packet packet(CoA::Ping::SendOpcode);
++        packet.U8(CoA::Ping::Version).U8(static_cast<uint8_t>(CoA::Ping::Kind::Action)).U8(static_cast<uint8_t>(type))
++              .U32(pinId).U32(spellId).U32(itemId).U32(categoryId)
++              .U32(static_cast<uint32_t>(durationMs)).U32(static_cast<uint32_t>(remainingMs)).Send();
++        MarkCooldown();
++        Diag("send action pin=%u type=%u spell=%u", pinId, type, spellId);
++        lua_pushnumber(L, static_cast<lua_Number>(pinId));
++        lua_pushnumber(L, static_cast<lua_Number>(static_cast<uint8_t>(CoA::Ping::Result::Success)));
++        return 2;
++    }
++
++    // SMSG_STATE: u8 version, u8 flags, u8 restrictTo, u8 burst, u16 windowMs, u16 cooldownMs, u16 maxPointDistance.
++    int32_t OnState(void*, uint32_t, uint32_t, CDataStore* msg) {
++        CoA::Ping::ServerState state = {};
++        const uint8_t version = CoA::Read::U8(msg);
++        const uint8_t flags = CoA::Read::U8(msg);
++        state.restrictTo = CoA::Read::U8(msg);
++        state.burst = CoA::Read::U8(msg);
++        state.windowMs = CoA::Read::U16(msg);
++        state.cooldownMs = CoA::Read::U16(msg);
++        state.maxPointDistance = CoA::Read::U16(msg);
++
++        if (version != CoA::Ping::Version || CoA::Read::Failed(msg)) {
++            CoA::Log::Printf("[Ping] state: unsupported (version %u, %u bytes left)", static_cast<uint32_t>(version),
++                             CoA::Read::Remaining(msg));
++            return 1;
++        }
++
++        state.received = true;
++        state.enabled = (flags & CoA::Ping::StateFlagEnabled) != 0;
++        s_state = state;
++        Diag("state: enabled=%u restrict=%u burst=%u window=%u cooldown=%u range=%u",
++             static_cast<uint32_t>(state.enabled ? 1 : 0), static_cast<uint32_t>(state.restrictTo),
++             static_cast<uint32_t>(state.burst), static_cast<uint32_t>(state.windowMs),
++             static_cast<uint32_t>(state.cooldownMs), static_cast<uint32_t>(state.maxPointDistance));
++        // PingManager:OnEvent resets every pin when the system is off and re-reads the state otherwise.
++        CoA::Events::Signal("PING_SYSTEM_STATE_CHANGED", "");
++        return 1;
++    }
++
++    // SMSG_RECEIVE: u8 version, u64 sender, u8 kind, u8 type, u32 pinId, u32 durationMs, then the kind's payload:
++    // unit target + resource + health + mana, or map + x + y + z + transport, plus the position for a unit ping;
++    // action spell + item + category + cooldown. PingManager:OnPingReceived takes exactly these in this order.
++    int32_t OnReceive(void*, uint32_t, uint32_t, CDataStore* msg) {
++        const uint8_t version = CoA::Read::U8(msg);
++        const uint64_t sender = CoA::Read::U64(msg);
++        const uint8_t kind = CoA::Read::U8(msg);
++        const uint8_t type = CoA::Read::U8(msg);
++        const uint32_t pinId = CoA::Read::U32(msg);
++        const uint32_t durationMs = CoA::Read::U32(msg);
++
++        if (version != CoA::Ping::Version) {
++            CoA::Log::Printf("[Ping] receive: unsupported version %u", static_cast<uint32_t>(version));
++            return 1;
++        }
++
++        char senderText[32] = {};
++        WOWGUID senderGuid = {};
++        senderGuid.m_guid = sender;
++        GUIDToHexString(senderGuid, senderText);
++        const uint32_t kindValue = static_cast<uint32_t>(kind);
++        const uint32_t typeValue = static_cast<uint32_t>(type);
++
++        switch (kind) {
++            case static_cast<uint8_t>(CoA::Ping::Kind::Unit): {
++                WOWGUID targetGuid = {};
++                targetGuid.m_guid = CoA::Read::U64(msg);
++                const uint8_t flags = CoA::Read::U8(msg);
++                const float health = CoA::Read::F32(msg);
++                const float mana = CoA::Read::F32(msg);
++                const uint32_t mapId = CoA::Read::U32(msg);
++                const float x = CoA::Read::F32(msg);
++                const float y = CoA::Read::F32(msg);
++                const float z = CoA::Read::F32(msg);
++
++                if (CoA::Read::Failed(msg)) {
++                    CoA::Log::Printf("[Ping] receive: short unit payload");
++                    return 1;
++                }
++
++                char targetText[32] = {};
++                GUIDToHexString(targetGuid, targetText);
++                // %s sender, %u kind, %u type, %u pin, %u duration, %s target, %b resource, %f health, %f mana,
++                // %u map, %f x/y/z.
++                CoA::Events::Signal("PING_RECEIVED", "%s%u%u%u%u%s%b%f%f%u%f%f%f", senderText, kindValue, typeValue,
++                                    pinId, durationMs, targetText, static_cast<int32_t>(flags & 0x1),
++                                    static_cast<double>(health), static_cast<double>(mana), mapId,
++                                    static_cast<double>(x), static_cast<double>(y), static_cast<double>(z));
++                Diag("received unit pin=%u type=%u", pinId, typeValue);
++                break;
++            }
++
++            case static_cast<uint8_t>(CoA::Ping::Kind::Point): {
++                const uint32_t mapId = CoA::Read::U32(msg);
++                const float x = CoA::Read::F32(msg);
++                const float y = CoA::Read::F32(msg);
++                const float z = CoA::Read::F32(msg);
++                WOWGUID transportGuid = {};
++                transportGuid.m_guid = CoA::Read::U64(msg);
++
++                if (CoA::Read::Failed(msg)) {
++                    CoA::Log::Printf("[Ping] receive: short point payload");
++                    return 1;
++                }
++
++                char transportText[32] = {};
++                GUIDToHexString(transportGuid, transportText);
++                // %s sender, %u kind, %u type, %u pin, %u duration, %u map, %f x/y/z, %s transport.
++                CoA::Events::Signal("PING_RECEIVED", "%s%u%u%u%u%u%f%f%f%s", senderText, kindValue, typeValue, pinId,
++                                    durationMs, mapId, static_cast<double>(x), static_cast<double>(y),
++                                    static_cast<double>(z), transportText);
++                Diag("received point pin=%u type=%u", pinId, typeValue);
++                break;
++            }
++
++            case static_cast<uint8_t>(CoA::Ping::Kind::Action): {
++                const uint32_t spellId = CoA::Read::U32(msg);
++                const uint32_t itemId = CoA::Read::U32(msg);
++                const uint32_t categoryId = CoA::Read::U32(msg);
++                const int32_t cooldownMs = CoA::Read::I32(msg);
++                const int32_t remainingMs = CoA::Read::I32(msg);
++
++                if (CoA::Read::Failed(msg)) {
++                    CoA::Log::Printf("[Ping] receive: short action payload");
++                    return 1;
++                }
++
++                // %s sender, %u kind, %u type, %u pin, %u duration, %u spell, %u item, %u category, %d cooldown,
++                // %d remaining.
++                CoA::Events::Signal("PING_RECEIVED", "%s%u%u%u%u%u%u%u%d%d", senderText, kindValue, typeValue, pinId,
++                                    durationMs, spellId, itemId, categoryId, cooldownMs, remainingMs);
++                Diag("received action pin=%u type=%u", pinId, typeValue);
++                break;
++            }
++
++            default:
++                CoA::Log::Printf("[Ping] receive: unknown kind %u", kindValue);
++                break;
++        }
++
++        return 1;
++    }
++
++    // SMSG_RESULT: u8 version, u32 pinId, u8 result (Result in Ping.h); PingManager:ShowResult draws from it.
++    int32_t OnResult(void*, uint32_t, uint32_t, CDataStore* msg) {
++        const uint8_t version = CoA::Read::U8(msg);
++        const uint32_t pinId = CoA::Read::U32(msg);
++        const uint8_t result = CoA::Read::U8(msg);
++
++        if (version != CoA::Ping::Version || CoA::Read::Failed(msg)) {
++            CoA::Log::Printf("[Ping] result: unsupported version %u", static_cast<uint32_t>(version));
++            return 1;
++        }
++
++        CoA::Events::Signal("PING_SYSTEM_ERROR", "%u%u", static_cast<uint32_t>(result), pinId);
++        Diag("result pin=%u result=%u", pinId, static_cast<uint32_t>(result));
++        return 1;
++    }
++
++    // SMSG_CANCEL: u8 version, u64 sender, u32 pinId; PingManager:CancelPins drops the pin without a result.
++    int32_t OnCancel(void*, uint32_t, uint32_t, CDataStore* msg) {
++        const uint8_t version = CoA::Read::U8(msg);
++        const uint64_t sender = CoA::Read::U64(msg);
++        const uint32_t pinId = CoA::Read::U32(msg);
++
++        if (version != CoA::Ping::Version || CoA::Read::Failed(msg)) {
++            CoA::Log::Printf("[Ping] cancel: unsupported version %u", static_cast<uint32_t>(version));
++            return 1;
++        }
++
++        char senderText[32] = {};
++        WOWGUID senderGuid = {};
++        senderGuid.m_guid = sender;
++        GUIDToHexString(senderGuid, senderText);
++        CoA::Events::Signal("PING_PIN_CANCELLED", "%s%u", senderText, pinId);
++        Diag("cancel pin=%u", pinId);
++        return 1;
++    }
++
++    // PingUI.xml and PingTutorial.xml run their OnLoad hooks in whichever Lua state loads FrameXML, and both hooks
++    // start with "if not C_Ping then return end". A state that loaded FrameXML before the natives existed therefore
++    // never registers the four events; rerun the hooks here, and only when they did not run. One fixed-format line:
++    // hooks: state=<world|none> result=<events|tutorial|events+tutorial|already|nocping|error> msg=<detail or ->.
++    //
++    // The Lua pass: the patch, the event/tutorial rerun and the binding report. Runs on every world entry and after
++    // /reload (UI reload rebuilds the Lua state), so a state never keeps a raw retail ApplyDefaultBinding.
++    const char kPingHooks[] =
++        "if C_Ping == nil then return 'nocping' end "
++        "if _G.CoAPingPatched then "
++        "if PingManager and PingManager.ApplyDefaultBinding then pcall(function() PingManager:ApplyDefaultBinding() end) end "
++        "return 'already' end "
++        "_G.CoAPingPatched = true "
++        "if C_CVar == nil then C_CVar = {} end "
++        "if C_CVar.GetBitfield == nil then C_CVar.GetBitfield = function(name, bit) "
++        "local value = tonumber(GetCVar(name)) or 0 "
++        "local weight = 2 ^ (bit or 0) "
++        "return math.floor(value / weight) % 2 == 1 end end "
++        "if C_CVar.SetBitfield == nil then C_CVar.SetBitfield = function(name, bit, on) "
++        "local value = tonumber(GetCVar(name)) or 0 "
++        "local weight = 2 ^ (bit or 0) "
++        "local has = math.floor(value / weight) % 2 == 1 "
++        "if on and not has then value = value + weight "
++        "elseif not on and has then value = value - weight end "
++        "if SetCVar then pcall(SetCVar, name, tostring(value)) end end end "
++        "local originalSave = SaveBindings "
++        "if originalSave and GetCurrentBindingSet then "
++        "SaveBindings = function(set) "
++        "if set == nil or set == 0 or set > 2 then set = 1 end "
++        "return originalSave(set) end end "
++        "local saveSet = function() "
++        "local set = 1 "
++        "if GetCurrentBindingSet then local current = GetCurrentBindingSet() "
++        "if current == 1 or current == 2 then set = current end end "
++        "pcall(SaveBindings, set) end "
++        "local function bindPing() "
++        "local allowed = { F8 = true, ['CTRL-G'] = true } "
++        "local owner = nil "
++        "if GetBindingKey then owner = GetBindingKey('TOGGLEPINGLISTENER') end "
++        "if owner and owner ~= '' and not allowed[owner] then SetBinding(owner, nil) end "
++        "local bound = nil "
++        "if GetBindingKey then bound = GetBindingKey('TOGGLEPINGLISTENER') end "
++        "if bound == nil or bound == '' then "
++        "local candidates = { 'F8', 'CTRL-G' } "
++        "for index = 1, 2 do "
++        "local candidate = candidates[index] "
++        "local action = '' "
++        "if GetBindingAction then action = GetBindingAction(candidate) or '' end "
++        "if action == '' or action == 'TOGGLEPINGLISTENER' then "
++        "SetBinding(candidate, 'TOGGLEPINGLISTENER') bound = candidate break end end end "
++        "if GetBindingKey and GetBindingKey('TOGGLEPINGLISTENER') then saveSet() end end "
++        "if PingManager and PingManager.ApplyDefaultBinding then "
++        "PingManager.ApplyDefaultBinding = function(self) bindPing() end "
++        "pcall(function() PingManager:ApplyDefaultBinding() end) end "
++        "if PingTutorial then "
++        "if PingTutorial.ShouldOffer then PingTutorial.ShouldOffer = function() return false end end "
++        "local tutorial = PingTutorial "
++        "pcall(function() if tutorial.MarkSeen then tutorial:MarkSeen() end end) end "
++        "local done = 'bind+' "
++        "if PingManager and PingEventFrame and PingManager.OnLoadEventFrame"
++        " and not PingEventFrame:IsEventRegistered('PING_RECEIVED') then "
++        "PingManager:OnLoadEventFrame(PingEventFrame) done = done .. 'events+' end "
++        "if PingTutorial and PingTutorialEventFrame and PingTutorial.OnLoad and not PingTutorial.eventFrame then "
++        "PingTutorial:OnLoad(PingTutorialEventFrame) done = done .. 'tutorial+' end "
++        "if SlashCmdList then SLASH_COAPING1 = '/coaping' SLASH_COAPING2 = '/pingtutorial' "
++        "SlashCmdList['COAPING'] = function() "
++        "if PingTutorial and PingTutorial.ShowPanel and PingTutorial.panel then "
++        "pcall(function() PingTutorial:ShowPanel() end) end end end "
++        "return done:sub(1, -2)";
++
++    const char kBinding[] = "if GetBindingKey == nil then return '-|-|0' end "
++                            "local key = GetBindingKey('TOGGLEPINGLISTENER') "
++                            "local action = '-' "
++                            "if GetBindingAction then local current = GetBindingAction('G') "
++                            "if current ~= nil and current ~= '' then action = current end end "
++                            "local set = 0 "
++                            "if GetCurrentBindingSet then set = GetCurrentBindingSet() end "
++                            "return tostring(key or '-') .. '|' .. action .. '|' .. tostring(set)";
++
++    void BindingCheck();
++
++    // The tutorial is neutralised before the events are rerun: PingTutorial's key step grabs the next key pressed and
++    // rebinds it to the ping action, which is how a player's TAB key was stolen.
++    void EnsurePingLua(const char* reason) {
++        lua_State* L = CoA::ClientState::MainLuaState();
++
++        if (!L) {
++            Diag("hooks: state=none result=no-lua-state msg=%s", reason);
++            return;
++        }
++
++        if (luaL_loadstring(L, kPingHooks) != 0 || lua_pcall(L, 0, 1, 0) != 0) {
++            const char* error = lua_tostring(L, -1);
++            Diag("hooks: state=world result=error msg=%s", error ? error : reason);
++            lua_pop(L, 1);
++            return;
++        }
++
++        const char* result = lua_tostring(L, -1);
++        Diag("hooks: state=world result=%s msg=%s", result ? result : "error", reason);
++        lua_pop(L, 1);
++        BindingCheck();
++    }
++
++    // /reload rebuilds the Lua state and loads FrameXML again; the pass has to run for that state too.
++    void OnUiReload() {
++        EnsurePingLua("reload");
++    }
++
++    // The tutorial rebind (PingTutorial:Bind) also calls SaveBindings(GetCurrentBindingSet()); SaveBindings accepts the
++    // client's default save set 0 itself (UIBindings_Scripts.cpp). This reports what the pass achieved, one fixed-format
++    // line: binding: toggle=<key|-> g=<action|-> set=<n>.
++    void BindingCheck() {
++        lua_State* L = CoA::ClientState::MainLuaState();
++
++        if (!L) {
++            Diag("binding: toggle=- g=- set=0");
++            return;
++        }
++
++        if (luaL_loadstring(L, kBinding) != 0 || lua_pcall(L, 0, 1, 0) != 0) {
++            lua_pop(L, 1);
++            Diag("binding: toggle=- g=- set=0");
++            return;
++        }
++
++        const char* value = lua_tostring(L, -1);
++        std::string text = value ? value : "-|-|0";
++        lua_pop(L, 1);
++        const std::string::size_type first = text.find('|');
++        const std::string::size_type second = first == std::string::npos ? std::string::npos : text.find('|', first + 1);
++        const std::string key = first == std::string::npos ? "-" : text.substr(0, first);
++        const std::string action = (first == std::string::npos || second == std::string::npos)
++                                       ? "-"
++                                       : text.substr(first + 1, second - first - 1);
++        const std::string set = second == std::string::npos ? "0" : text.substr(second + 1);
++        Diag("binding: toggle=%s g=%s set=%s", key.c_str(), action.c_str(), set.c_str());
++    }
++
++    // Only the first of a run and every change are written in full; a repeated line collapses to "selfcheck: ok" so a
++    // healthy client does not fill Logs\Ping.log on every login.
++    void SelfCheck() {
++        static const char* const kNative[] = {
++            "IsPingSystemEnabled",   "GetCooldownInfo",  "PlayPingSound",     "GetCursorWorldTarget",
++            "GetUnitScreenPosition", "GetPointScreenPosition", "SendUnitPing", "SendPointPing",
++            "SendActionPing",
++        };
++        const uint32_t nativeCount = static_cast<uint32_t>(sizeof(kNative) / sizeof(kNative[0]));
++        std::string line;
++        lua_State* L = CoA::ClientState::MainLuaState();
++
++        if (!L) {
++            line = "selfcheck: state=none ping=absent natives=0/" + std::to_string(nativeCount) + " missing=- enabled=no-lua-state";
++        } else {
++            const int top = lua_gettop(L);
++            lua_getfield(L, LUA_GLOBALSINDEX, "C_Ping");
++
++            if (lua_type(L, -1) != LUA_TTABLE) {
++                lua_settop(L, top);
++                line = "selfcheck: state=world ping=absent natives=0/" + std::to_string(nativeCount) + " missing=- enabled=no-table";
++            } else {
++                uint32_t present = 0;
++                std::string missing;
++
++                for (uint32_t i = 0; i < nativeCount; ++i) {
++                    lua_getfield(L, -1, kNative[i]);
++
++                    if (lua_isfunction(L, -1)) {
++                        ++present;
++                    } else {
++                        if (!missing.empty()) {
++                            missing += ",";
++                        }
++
++                        missing += kNative[i];
++                    }
++
++                    lua_pop(L, 1);
++                }
++
++                std::string enabled = "no-function";
++                lua_getfield(L, -1, "IsPingSystemEnabled");
++
++                if (lua_isfunction(L, -1)) {
++                    if (lua_pcall(L, 0, 1, 0) != 0) {
++                        enabled = "call-error";
++                    } else {
++                        enabled = lua_toboolean(L, -1) ? "1" : "0";
++                    }
++                }
++
++                lua_settop(L, top);
++                line = "selfcheck: state=world ping=present natives=" + std::to_string(present) + "/" + std::to_string(nativeCount) +
++                       " missing=" + (missing.empty() ? "-" : missing) + " enabled=" + enabled;
++            }
++        }
++
++        static std::string s_last;
++        if (line == s_last) {
++            Diag("selfcheck: ok");
++        } else {
++            Diag("%s", line.c_str());
++            s_last = line;
++        }
++    }
++
++    const CoA::Binding s_bindings[] = {
++        COA_NATIVE("C_Ping", "IsPingSystemEnabled", IsPingSystemEnabled),
++        COA_NATIVE("C_Ping", "GetCooldownInfo", GetCooldownInfo),
++        COA_NATIVE("C_Ping", "PlayPingSound", PlayPingSound),
++        COA_NATIVE("C_Ping", "GetCursorWorldTarget", GetCursorWorldTarget),
++        COA_NATIVE("C_Ping", "GetUnitScreenPosition", GetUnitScreenPosition),
++        COA_NATIVE("C_Ping", "GetPointScreenPosition", GetPointScreenPosition),
++        COA_NATIVE("C_Ping", "SendUnitPing", SendUnitPing),
++        COA_NATIVE("C_Ping", "SendPointPing", SendPointPing),
++        COA_NATIVE("C_Ping", "SendActionPing", SendActionPing),
++    };
++
++    // AscensionPing is told a session speaks the protocol so it stops treating the client as incapable
++    // (SessionRegistry::MarkCapable); every State, relay and cancellation only goes to a capable session.
++    void OnEnteredWorld() {
++        s_state = {};
++        CoA::Packet hello(CoA::Ping::HelloOpcode);
++        hello.U8(CoA::Ping::Version);
++        hello.Send();
++        CoA::Log::Printf("[Ping] hello sent (version %u)", static_cast<uint32_t>(CoA::Ping::Version));
++        SelfCheck();
++        EnsurePingLua("enter");
++    }
++}
++
++void CoA::Ping::Init() {
++    COA_PACKET(CoA::Ping::StateOpcode, OnState);
++    COA_PACKET(CoA::Ping::ReceiveOpcode, OnReceive);
++    COA_PACKET(CoA::Ping::ResultOpcode, OnResult);
++    COA_PACKET(CoA::Ping::CancelOpcode, OnCancel);
++    // PingManager:OnLoadEventFrame registers these four before anything else can arrive.
++    CoA::Events::Queue("PING_RECEIVED");
++    CoA::Events::Queue("PING_PIN_CANCELLED");
++    CoA::Events::Queue("PING_SYSTEM_ERROR");
++    CoA::Events::Queue("PING_SYSTEM_STATE_CHANGED");
++    // Registered so SetCVar/GetCVar on it behave like a stock option; 1 means the retail default-binding code
++    // stays inert and only this module's pass binds a key.
++    COA_CVAR("pingDefaultBindingApplied", nullptr, 1, "1", nullptr, 4, false, &s_pingBindingCvar, true);
++    // The tutorial reads and writes its "seen" bit through C_CVar.GetBitfield/SetBitfield on this CVar.
++    COA_CVAR("HelpTipBitfield", nullptr, 1, "0", nullptr, 4, false, &s_helpTipBitfieldCvar, true);
++    // Compile the two chunks now: a syntax slip shows up in the log at start-up, not at world entry.
++    if (lua_State* lua = CoA::ClientState::MainLuaState()) {
++        const char* first = nullptr;
++        const char* second = nullptr;
++        const int top = lua_gettop(lua);
++        if (luaL_loadstring(lua, kPingHooks) != 0) {
++            first = lua_tostring(lua, -1);
++        }
++        lua_settop(lua, top);
++        if (luaL_loadstring(lua, kBinding) != 0) {
++            second = lua_tostring(lua, -1);
++        }
++        lua_settop(lua, top);
++        if (first || second) {
++            CoA::Log::Printf("[Ping] lua syntax: hooks=%s binding=%s", first ? first : "ok", second ? second : "ok");
++        }
++    }
++    CoA::ClientHooks::afterEnterWorld.Add(OnEnteredWorld);
++    CoA::ClientHooks::afterUiReload.Add(OnUiReload);
++    CoA::Lifecycle::OnGlueScreen(CoA::Ping::Reset);
++    CoA::LuaReg::AddModule(s_bindings, sizeof(s_bindings) / sizeof(s_bindings[0]));
++}
++
++void CoA::Ping::Reset() {
++    s_state = {};
++    s_cooldownStartMs = 0;
++    s_cooldownEndMs = 0;
++    s_nextPinId = 1;
++}
++
++const CoA::Ping::ServerState& CoA::Ping::Status() {
++    return s_state;
++}
++
++bool CoA::Ping::Ready() {
++    return s_state.received && s_state.enabled && (s_cooldownEndMs == 0 || OsGetAsyncTimeMs() >= s_cooldownEndMs);
++}
+diff --git b/CoA/Source/Modules/Ping.h b/CoA/Source/Modules/Ping.h
+new file mode 100644
+index 0000000..e5cded3
+--- /dev/null
++++ b/CoA/Source/Modules/Ping.h
+@@ -0,0 +1,61 @@
++#ifndef COA_SOURCE_MODULES_PING_H
++#define COA_SOURCE_MODULES_PING_H
++
++#include <cstdint>
++
++// The client half of the retail group ping system. The server half is azerothcore-wotlk-coa
++// src/server/coa/AscensionPing.cpp (CoA.Ping.*); the opcodes and every payload below mirror it field for field,
++// and the ported FrameXML's Ping*.lua expects the natives and the four events declared here.
++namespace CoA::Ping {
++    // CMSG: the capability hello, a send, and the leader-side restriction.
++    constexpr uint32_t HelloOpcode = 0x8F8;
++    constexpr uint32_t SendOpcode = 0x8FA;
++    constexpr uint32_t RestrictOpcode = 0x8FD;
++    // SMSG: the session state, a relayed ping, the sender's result and a cancellation.
++    constexpr uint32_t StateOpcode = 0x8F9;
++    constexpr uint32_t ReceiveOpcode = 0x8FB;
++    constexpr uint32_t ResultOpcode = 0x8FC;
++    constexpr uint32_t CancelOpcode = 0x8FE;
++
++    // AscensionPing.h: Version, StateFlagEnabled, Kind, SubjectType and Result.
++    constexpr uint8_t Version = 1;
++    constexpr uint8_t StateFlagEnabled = 0x01;
++
++    enum class Kind : uint8_t {
++        Unit = 0,
++        Point = 1,
++        Action = 2,
++    };
++
++    enum class Result : uint8_t {
++        Success = 0,
++        FailedGeneric = 1,
++        FailedSpamming = 2,
++        FailedDisabledByLeader = 3,
++        FailedDisabledBySettings = 4,
++        FailedOutOfPingArea = 5,
++        FailedSquelched = 6,
++        FailedUnspecified = 7,
++        FailedSilent = 8,
++    };
++
++    // AscensionPing.h's State as the server sends it; received is false until the first State arrives.
++    struct ServerState {
++        bool received;
++        bool enabled;
++        uint8_t restrictTo;
++        uint8_t burst;
++        uint16_t windowMs;
++        uint16_t cooldownMs;
++        uint16_t maxPointDistance;
++    };
++
++    void Init();
++    // CGlueMgr::Resume: the next world is a new session, so the state is stale.
++    void Reset();
++    const ServerState& Status();
++    // Whether a ping can be sent now (enabled, and not inside the global cooldown).
++    bool Ready();
++}
++
++#endif
+\ No newline at end of file
