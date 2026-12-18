@@ -11,6 +11,7 @@
 #include "Engine/Source/Event/Event.h"
 #include "Engine/Source/Frame/CSimpleRender.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "Engine/Source/Gx/GxRigid.h"
 #include "Engine/Source/Model2/M2Cache.h"
 #include "Engine/Source/Model2/M2TreeWind.h"
 #include "WoW/Source/WorldClient/DetailDoodad.h"
@@ -396,11 +397,8 @@ static bool GammaCallback(CVar* var, const char* oldValue, const char* value, vo
 // VERIFY: 134f8295 manual
 // OFFSET: 0x00401A80
 static bool DesktopGammaCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
-    // WoWFix335 windowed-mode-gamma-fix: desktopGamma ignored, original applies the desktop ramp when set
-    // CoA: AscAttachLate.cpp (Extensions.dll patch 0x401A94) -- the DLL's je became jmp: the desktop ramp is never applied; nothing to change.
-    // CoA: AscAttachLate.cpp (Extensions.dll patch 0x401A94) -- the DLL's je became jmp: the desktop ramp is never applied; nothing to change.
-    // CoA: AscInitHooks.cpp:Detour401A80 (orig hook 0x401A80) -- the DLL passes "0" as the value; the value only feeds
-    // the SStrToInt below, whose result nothing uses: nothing to change (Ruling).
+    // WoWFix335: desktopGamma ignored -- AscAttachLate.cpp (0x401A94) makes the ramp apply a no-op, and
+    // AscInitHooks.cpp:Detour401A80's "0" only feeds SStrToInt below, whose result nothing reads (Ruling).
     SStrToInt(value);
 
     float gamma = s_gammaCvar ? s_gammaCvar->m_floatValue : 1.0f;
@@ -577,6 +575,12 @@ static bool BatchDoodadsCallback(CVar* var, const char* oldValue, const char* va
     return true;
 }
 
+// Not in the original binary: upstream b6b85a39's switch for instancing single-bone doodad batches.
+static bool M2RigidInstancingCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
+    GxRigid::enabled = SStrToInt(value) != 0;
+    return true;
+}
+
 // VERIFY: 1553be3a manual
 // OFFSET: 0x00402470
 static bool BatchParticlesCallback(CVar* var, const char* oldValue, const char* value, void* arg) {
@@ -746,6 +750,8 @@ uint32_t GetM2CvarFlags() {
     s_M2UseClipPlanesVar = CVar::Register("M2UseClipPlanes", "use clip planes for sorting transparent objects", 0, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_M2UseThreadsVar = CVar::Register("M2UseThreads", "multithread model animations", 0, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_M2BatchDoodadsVar = CVar::Register("M2BatchDoodads", "combine doodads to reduce batch count", 0, "1", BatchDoodadsCallback, CATEGORY_GRAPHICS, false, nullptr, false);
+    CVar* rigidInstancing = CVar::Register("M2RigidInstancing", "Vulkan hardware instancing for compatible single-bone doodad batches", 0, "0", M2RigidInstancingCallback, CATEGORY_GRAPHICS, false, nullptr, false);
+    GxRigid::enabled = rigidInstancing && rigidInstancing->m_intValue != 0;
     s_M2BatchParticlesVar = CVar::Register("M2BatchParticles", "combine particle emitters to reduce batch count", 0, "1", BatchParticlesCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_M2ForceAdditiveParticleSortVar = CVar::Register("M2ForceAdditiveParticleSort", "force all particles to sort as though they were additive", 0, "0", ForceAdditiveParticleSortCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     s_M2FasterVar = CVar::Register("M2Faster", "end user control of scene optimization mode - (0-3)", 0, "1", M2FasterChanged, CATEGORY_GRAPHICS, false, nullptr, false);

@@ -101,6 +101,7 @@
 #include "WoW/Source/WorldClient/HD/HdGrade.h"
 #include "WoW/Source/WorldClient/HD/HdTime.h"
 #include "WoW/Source/WorldClient/World.h"
+#include "WoW/Source/WorldClient/RigidLayer.h"
 #include <cfloat>
 #include <cmath>
 #include "WoW/Source/Ui/SpellBookFrame.h"
@@ -1821,6 +1822,7 @@ void CGWorldFrame::OnWorldRender() {
         TurnCosts::OpaquePass measureModels;
         Lumenveil::OpaqueBegin();
         scene->Draw(M2PASS_0);
+        RigidDepth::EndOpaque();
         Lumenveil::OpaqueDone();
     }
 

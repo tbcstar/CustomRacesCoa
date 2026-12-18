@@ -58,3 +58,15 @@ V3/V4/V5 与刚性剔除目视、录制线程回退、地平线/液体目视均�
 - 选项 C：丢弃本轮（工作树 74 项未提交改动回退，分组 revert 边界见 TECH-CHANGE）。
 
 验收结论：❌ 不通过
+
+## 人工闭合记录（2026-12-18，流水线收口之后实施，未再进流水线）
+
+D9–D13 按上面「闭合路径」实施：
+
+1. D9：`CGxDevice::ScenePresent()` 末尾锁存 `if (GxPerfEnabled()) GxPerfFrameEnd();`；Vulkan 与 OpenGL 两个后端的 `Draw` 调 `GxPerfCountBatch(batch)`。D3d / D3d9Ex 未接：这两个后端在本 64 位构建里不可达，且接入会把两处 15 行历史注释一并拖进注释预算改造，留作后续；
+2. D10：`WorldFrame.cpp` 不透明 pass 内、`Lumenveil::OpaqueDone()` 之前调 `RigidDepth::EndOpaque()`；
+3. D11：`Client_CVar.cpp` 注册 `M2RigidInstancing` 并驱动 `GxRigid::enabled`——**默认值取 0**，与上游 default 1 是有意偏离：没有实机画面证据前不默认打开，验收时可 `/console M2RigidInstancing 1` 打开；
+4. D12：`CWorldSceneRender.cpp` 在剔除阶段起点 `WorldDoodads::placements.clear()`，`scene->Animate` 前 `WorldDoodads::Prepare()`、之后清表；
+5. D13：`test_inventory.py` 期望值对齐 pin 文档（1351 / 538 / 350）。
+
+观测出口（D9 修好后才有非 0 值，都写在引擎 `vulkan.log`）：`vulkan: perf:` 行、`refused by full pools` 行、`texture sets/frame` 计数；`perf` 控制台命令只输出 Gx draws/tris 与 FrameBudget 分段。

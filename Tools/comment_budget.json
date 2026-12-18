@@ -288,7 +288,6 @@
   "WoW/Common/ComponentCore/RetailRace.cpp": 5,
   "WoW/Common/ComponentCore/RetailRace.h": 4,
   "WoW/Source/Client.cpp": 4,
-  "WoW/Source/Client_CVar.cpp": 5,
   "WoW/Source/DB/DBClient/DBClient.h": 11,
   "WoW/Source/DB/Types.h": 11,
   "WoW/Source/Game/GameClient/ComSatClient_Scripts.cpp": 3,

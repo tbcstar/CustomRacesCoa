@@ -16,6 +16,7 @@
 #include "Engine/Source/Gxu/GxuScene.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
 #include "Engine/Source/Model2/M2Scene.h"
+#include "Engine/Source/Model2/WorldDoodads.h"
 #include "Engine/Source/ShaderEffect/ShaderEffect.h"
 #include "Engine/Source/Tempest/CMath.h"
 #include "WoW/Source/LiquidSystem/Liquid.h"
@@ -112,6 +113,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time) {
     }
 
     stage.Set(FrameBudget::Cull);
+    WorldDoodads::placements.clear();
     CWorldOcclusion::ClearVolumes();
     CWorldScene::AddWorldOccluders();
 
@@ -205,8 +207,10 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time) {
         FrameBudget::Scope part(FrameBudget::Animate);
         scene->m_flags |= 0x1;
         scene->AdvanceTime(static_cast<uint32_t>(CMath::fint_(time * 1000.0f)));
+        WorldDoodads::Prepare();
         CoaHeapCheck("before M2 Animate");
         scene->Animate(cameraPos);
+        WorldDoodads::placements.clear();
         CoaHeapCheck("after M2 Animate");
         scene->m_flags &= ~0x1;
     }

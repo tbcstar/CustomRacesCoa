@@ -188,6 +188,11 @@ void CGxDevice::ScenePresent() {
     this->m_frameCount++;
     this->m_scrShotClick = 0;
     this->m_intF5C = 0;
+
+    // Not in the original binary: latch the finished frame so a reader never sees a half-counted one.
+    if (GxPerfEnabled()) {
+        GxPerfFrameEnd();
+    }
 }
 
 // VERIFY: 7c26f822 auto

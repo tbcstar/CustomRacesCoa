@@ -98,9 +98,9 @@ class RuntimePatchTest(unittest.TestCase):
 
 @unittest.skipUnless(os.path.exists(REFERENCE), 'reconstruction checkout not found')
 class RealReferenceTest(unittest.TestCase):
-    """Totals of the generated reference at the pinned commit 1b9ebca. The reconstruction README's own figures
+    """Totals of the generated reference at the pinned commit 140e1c5. The reconstruction README's own figures
     (1,277 / 530 / 400) count registrar entries only and fold byte patches into hooks; the doc lists everything
-    that has to be ported: 70 widget/metatable methods with no registrar entry, 533 SMSG handlers, 346 hook sites,
+    that has to be ported: 70 widget/metatable methods with no registrar entry, 538 SMSG handlers, 350 hook sites,
     and the 126 byte patches come from the AscAttach*.generated.inc tables."""
 
     @classmethod
@@ -108,13 +108,13 @@ class RealReferenceTest(unittest.TestCase):
         cls.inv = inventory.parse_reference(REFERENCE)
 
     def test_native_pairs(self):
-        self.assertEqual(len({(ns, name) for ns, name, _ in self.inv.natives}), 1346)
+        self.assertEqual(len({(ns, name) for ns, name, _ in self.inv.natives}), 1351)
 
     def test_packets(self):
-        self.assertEqual(len(self.inv.packets), 533)
+        self.assertEqual(len(self.inv.packets), 538)
 
     def test_hooks(self):
-        self.assertEqual(len(self.inv.hooks), 346)
+        self.assertEqual(len(self.inv.hooks), 350)
 
     def test_patches(self):
         self.assertEqual(len(inventory.parse_patches(RECON)), 126)
