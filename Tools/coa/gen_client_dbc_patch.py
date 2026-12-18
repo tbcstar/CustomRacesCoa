@@ -1,7 +1,7 @@
 """Generate CoA/Source/Modules/ClientDbcPatch.generated.inc from the reconstruction's client-DBC patch table.
 
 Usage:
-    python Tools/coa/gen_client_dbc_patch.py --recon F:/WorkDir/ascension-extensions-reconstruction
+    python Tools/coa/gen_client_dbc_patch.py --recon D:/DSH-source/ascension-extensions-reconstruction
 
 The reconstruction's AscClientDbcPatch.generated.inc (plus the specs its AscClientDbcPatch.cpp writes by hand) gives,
 per opcode, the client table (by its 32-bit container address), the 32-bit row size, the wire program and, per 32-bit

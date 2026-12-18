@@ -1,7 +1,7 @@
 """Compare what CoA64 registers against the Extensions.dll reconstruction's inventory.
 
 Usage:
-    python Tools/coa/inventory.py --recon F:/WorkDir/ascension-extensions-reconstruction --out CoA/inventory-report.md
+    python Tools/coa/inventory.py --recon D:/DSH-source/ascension-extensions-reconstruction --out CoA/inventory-report.md
 
 The reference side is parsed from the reconstruction's generated `docs/DLL_REFERENCE.md`. The CoA side is read
 from the registration macros in `CoA/Source` (`COA_NATIVE`, `COA_PACKET`, `COA_CVAR`, `COA_EVENT`), the

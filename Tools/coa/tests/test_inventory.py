@@ -6,7 +6,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import inventory  # noqa: E402
 
-RECON = os.environ.get('COA_RECON', 'F:/WorkDir/ascension-extensions-reconstruction')
+RECON = os.environ.get('COA_RECON', 'D:/DSH-source/ascension-extensions-reconstruction')
 REFERENCE = os.path.join(RECON, 'docs', 'DLL_REFERENCE.md')
 
 FIXTURE = """## Lua API index

@@ -3,7 +3,7 @@ the original and the patched bytes, both disassembled.
 
 Usage:
     python Tools/coa/patchsites.py --exe D:/WoW/Coa/Ascension.exe \
-        --table F:/WorkDir/ascension-extensions-reconstruction/src/Ascension/AscAttachPatches.generated.inc [--out file]
+        --table D:/DSH-source/ascension-extensions-reconstruction/src/Ascension/AscAttachPatches.generated.inc [--out file]
 
 Rows: `{0xADDR, size, {0xNN, ...}},` as the generated tables write them.
 """

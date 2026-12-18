@@ -1,7 +1,7 @@
 """Map 32-bit client addresses used by the Extensions.dll reconstruction to symbols in this source tree.
 
 Usage:
-    python Tools/coa/addrmap.py --decomp . --recon F:/WorkDir/ascension-extensions-reconstruction --out CoA/addrmap.tsv
+    python Tools/coa/addrmap.py --decomp . --recon D:/DSH-source/ascension-extensions-reconstruction --out CoA/addrmap.tsv
 
 Every function in the decomp carries `// OFFSET: 0xADDR` above it; that gives the address -> symbol index.
 Every client address literal in the reconstruction's sources is listed with where it is used and whether the

@@ -6,5 +6,5 @@ updated in the same commit.
 
 | Upstream | Location | Pinned commit |
 |---|---|---|
-| wowdecomp (3.3.5a 12340 decompilation) | `F:\WorkDir\WoWClients\wowdecomp` | `20f9120e` |
-| ascension-extensions-reconstruction (Extensions.dll) | `F:\WorkDir\ascension-extensions-reconstruction` | `ecdd916` (firstoni-dev `main`; also carries the fork-only parity commits up to `1b9ebca`) |
+| wowdecomp (3.3.5a 12340 decompilation) | `D:\DSH-source\wowdecomp` | `20f9120e` |
+| ascension-extensions-reconstruction (Extensions.dll) | `D:\DSH-source\ascension-extensions-reconstruction` | `140e1c5` (firstoni-dev `main`; also carries the fork-only parity commits up to `1b9ebca`. Upstream HEAD is `c3a947e`; since this pin the only behaviour change left unported is the `AscCAFilter` post-rebuild full filter, `95404c4`) |
