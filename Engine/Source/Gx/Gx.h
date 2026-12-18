@@ -149,4 +149,13 @@ uint32_t GxCalcTexelStrideInBytes(EGxTexFormat format, uint32_t width);
 uint32_t GxVertexAttribOffset(EGxVertexBufferFormat format, EGxVertexAttrib attrib);
 uint32_t GxVertexSize(EGxVertexBufferFormat format);
 
+// NOT IN BINARY: draw counters shared by every backend, so callers read one set of numbers.
+extern bool g_gxPerfEnabled;
+inline bool GxPerfEnabled() { return g_gxPerfEnabled; }
+void GxPerfSetEnabled(bool enabled);
+void GxPerfCountBatch(const CGxBatch* batch);
+void GxPerfFrameEnd();
+uint32_t GxPerfDrawCalls();
+uint32_t GxPerfTriangles();
+
 #endif

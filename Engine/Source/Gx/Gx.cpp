@@ -1,6 +1,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdlib>
+#include "Engine/Source/Base/FrameBudget.h"
 #include "Engine/Source/Gx/Buffer.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
 #include "Engine/Source/Gx/CGxPool.h"
@@ -298,6 +299,54 @@ void GxBufUnlock(CGxBuf* buf, uint32_t size) {
     buf->m_hasData = 1;
 }
 
+// NOT IN BINARY: performance counters. Frame totals accumulate while the frame draws; the last finished
+// frame is latched at present so a reader never sees a half-counted frame.
+bool g_gxPerfEnabled = false;
+static uint32_t s_perfFrameDrawCalls;
+static uint32_t s_perfFrameTriangles;
+static uint32_t s_perfLastDrawCalls;
+static uint32_t s_perfLastTriangles;
+
+void GxPerfSetEnabled(bool enabled) {
+    g_gxPerfEnabled = enabled;
+    s_perfFrameDrawCalls = 0;
+    s_perfFrameTriangles = 0;
+    s_perfLastDrawCalls = 0;
+    s_perfLastTriangles = 0;
+}
+
+// NOT IN BINARY: one submitted batch. Only triangle primitives add triangles; PrimCalcCount subtracts from
+// an unsigned count, so a degenerate batch must be rejected instead of underflowing the sum.
+void GxPerfCountBatch(const CGxBatch* batch) {
+    if (!g_gxPerfEnabled || !batch) {
+        return;
+    }
+
+    s_perfFrameDrawCalls++;
+
+    if (batch->m_primType == GxPrim_Triangles || batch->m_primType == GxPrim_TriangleStrip || batch->m_primType == GxPrim_TriangleFan) {
+        uint32_t count = g_theGxDevicePtr->PrimCalcCount(batch->m_primType, batch->m_count);
+
+        if (count < 0x10000000) {
+            s_perfFrameTriangles += count;
+        }
+    }
+}
+
+void GxPerfFrameEnd() {
+    s_perfLastDrawCalls = s_perfFrameDrawCalls;
+    s_perfLastTriangles = s_perfFrameTriangles;
+    s_perfFrameDrawCalls = 0;
+    s_perfFrameTriangles = 0;
+}
+
+uint32_t GxPerfDrawCalls() {
+    return s_perfLastDrawCalls;
+}
+
+uint32_t GxPerfTriangles() {
+    return s_perfLastTriangles;
+}
 // VERIFY: 13b86081 manual
 // OFFSET: 0x00482A40
 void GxDraw(CGxBatch* batch, int32_t count) {
@@ -401,9 +450,8 @@ int32_t GxTexCopy(CGxTex* dest, const C2iVector& destPos, const C2iVector& sourc
 // VERIFY: 1ff03c68 auto
 // OFFSET: 0x00681580
 int32_t GxTexReusable(CGxTex* texId) {
-    // CoA: AscGraphics.cpp:sub_10265d10 (orig hook 0x681580) -- replaced by "return 0" (Extensions.dll's
-    // ReplaceFunction): no texture is ever reused. The stock body was:
-    //   texId && texId->m_char5D && texId->m_depth == 0 && !generateMipMaps && !renderTarget && 2d && format <= Dxt5
+    // CoA: AscGraphics.cpp:sub_10265d10 (hook 0x681580) replaced by "return 0" via Extensions.dll
+    // ReplaceFunction: no texture is ever reused. Stock body was texId && m_char5D && depth==0 && ... && format <= Dxt5.
     (void)texId;
     return 0;
 }
@@ -411,9 +459,8 @@ int32_t GxTexReusable(CGxTex* texId) {
 // VERIFY: d90f6ed2 auto
 // OFFSET: 0x006815C0
 int32_t GxTexReusable(CGxTexParms& parms) {
-    // CoA: AscGraphics.cpp:sub_10265d10 (orig hook 0x6815C0) -- replaced by "return 0" (Extensions.dll's
-    // ReplaceFunction): no texture is ever created reusable. The stock body was:
-    //   parms.m_depth == 0 && !generateMipMaps && !renderTarget && 2d && format <= Dxt5
+    // CoA: AscGraphics.cpp:sub_10265d10 (hook 0x6815C0) replaced by "return 0" via Extensions.dll
+    // ReplaceFunction: no texture is created. Stock body was parms.m_depth==0 && ... && format <= Dxt5.
     (void)parms;
     return 0;
 }
@@ -1109,6 +1156,7 @@ void GxuFlushDrawList(EGxuDrawListCategory category, const C3Vector& viewPos) {
 // VERIFY: 456ff928 auto
 // OFFSET: 0x00682A00
 void GxScenePresent() {
+    FrameBudget::Scope presentBudget(FrameBudget::Present);
     C3Vector viewPos(0.0f, 0.0f, 0.0f);
     GxuFlushDrawList(GxuCat_2, viewPos);
     g_theGxDevicePtr->ScenePresent();

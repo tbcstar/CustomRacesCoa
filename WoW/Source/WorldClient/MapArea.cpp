@@ -1,4 +1,7 @@
 #include "MapArea.h"
+#if defined(_M_X64)
+#include <xmmintrin.h>
+#endif
 #include "WoW/Source/WorldClient/WorldConstants.h"
 #include <cstring>
 #include "Engine/Source/Services/AsyncFile.h"
@@ -10,6 +13,7 @@
 #include "WoW/Source/WorldClient/CMapBaseObjLink.h"
 #include "WoW/Source/WorldClient/Map.h"
 #include "WoW/Source/WorldClient/MapChunk.h"
+#include "WoW/Source/WorldClient/TerrainVisibility.h"
 #include "WoW/Source/WorldClient/MapRenderChunk.h"
 #include "WoW/Source/WorldClient/Types.h"
 #include "WoW/Source/WorldClient/World.h"
@@ -241,6 +245,7 @@ CMapChunk* CMapArea::PrepareChunk(int32_t chunkX, int32_t chunkY) {
 // VERIFY: b5606f47 manual
 // OFFSET: 0x007D6BF0
 void CMapArea::Update(int32_t addToScene, CiRect* chunkRect) {
+    const bool visible = addToScene && CWorldScene::InsideFrustumRect(chunkRect);
     for (int32_t chunkY = chunkRect->minY; chunkY <= chunkRect->maxY; chunkY++) {
         int32_t localY = chunkY & 0xF;
 
@@ -256,9 +261,17 @@ void CMapArea::Update(int32_t addToScene, CiRect* chunkRect) {
                     chunk = *slot;
                 }
 
-                if (addToScene && CWorldScene::InsideFrustumRect(chunkRect)) {
-                    CWorldScene::AddMapChunk(chunk);
-                    chunk->CullAndBucketChunk();
+                if (visible) {
+#if defined(_M_X64)
+                    // The next chunks in this row live in separate allocations.
+                    if (!TerrainVisibility::collecting && localX < 12 && chunkX + 4 <= chunkRect->maxX) {
+                        if (auto* ahead = slot[4]) {
+                            _mm_prefetch(reinterpret_cast<const char*>(&ahead->m_bbox), _MM_HINT_T0);
+                            _mm_prefetch(reinterpret_cast<const char*>(&ahead->m_liquidBounds), _MM_HINT_T0);
+                        }
+                    }
+#endif
+                    TerrainVisibility::Submit(chunk, TerrainVisibility::Cell(chunkX, chunkY));
                 }
             } else {
                 CMapChunk* chunk = this->m_mapChunks[16 * localY + localX];

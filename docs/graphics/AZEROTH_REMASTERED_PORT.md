@@ -206,3 +206,46 @@ backend's internals (frame, depth copies, `pipelines::ForgetBound`), our backend
 (`VulkanShadersRetail`, Retail model and mount fixes, unit outline, loot beam), and about 277 shared files differ. A spike
 (a CMake option building `wxl/` and `hd/` instead of `Vulkan/`, Stock only) would size it; it is only worth it for the
 donor's performance work (depth pyramid, doodad batching).
+
+## Shader comment detail (moved out of the sources)
+
+`Tools/comment_budget.mjs` caps inline comment runs at 2 lines, so the long headers of `HD/HdTerrain.cpp` and
+`HD/HdMapObj.cpp` continue here.
+
+**MapObj vertex (vs_3_0).** Family table, UNIFIED / REFL / SPECULAR / COMP: `MapObjDiffuse_T1` 0/0/0/0,
+`MapObjDiffuse_T1_Refl` 0/1/0/0, `MapObjSpecular_T1` 0/0/1/0, `MapObjUDiffuse_T1` 1/0/0/0,
+`MapObjUDiffuse_T1_Refl` 1/1/0/0, `MapObjUSpecular_T1` 1/0/1/0, `MapObjUDiffuse_Comp` 1/0/0/1; the permutation is
+P = LIT + 2*(LIGHTS + 15*SHADOW) (`CMapObj::SelectWorldShaders`; LIGHTS 5..14 repeat 0..4). c49.z = 0 gives exactly
+the 3.3.5 result (COLOR1 = 0 where 3.3.5 writes none). c49.z = 1 (exterior-lit batches, SetLighting 1 or 2) lights the
+building like Forever: ambient from a sky / horizon / ground hemisphere with a 0.7 .. 1.1 wrap of the sun, and the sun
+out separately in COLOR1.rgb so the pixel shader can cut it fully in shadow instead of darkening everything to 70%.
+MOCV keeps the 3.3.5 rule of each path: classic multiplies the light by it, unified adds it.
+
+**MapObj pixel (ps_3_0).** P = SHADOW + 4*PCF + 8*ALPHA_TEST (`CShaderEffect::SelectShadowShader`). KIND 0
+`MapObjDiffuse` (alpha = texture * vertex alpha); 1 `MapObjSpecular` / `MapObjMetal` / `MapObjOpaque`
+(byte-identical in 3.3.5; alpha = vertex alpha); 2 `MapObjEnv` (+ texture alpha * environment texture); 3
+`MapObjEnvMetal` (+ texture alpha * texture * environment texture); 4 `MapObjComposite` (two textures blended by
+COLOR1.w). SHADOW 0 none, 1 player shadow, 2 player + 3 sun bands, 3 near cascade + 3 sun bands; PCF 1 = hardware depth
+compare (D24) instead of the R32F manual compare; ALPHA_TEST 1 = discard below c2.w. c16.x = 0 -> 3.3.5 (the shadow
+darkens the whole light to 70%); c16.x = 1 -> the sun is cut fully and the ambient alone stays:
+light = saturate(COLOR0 + COLOR1*S); c16.y = 1 = test view (only the sun after the shadow).
+
+**Terrain vertex (vs_3_0).** P = 64*POINT_LIGHTS + 16*(LAYERS-1) + 8*SPECULAR + 4*VERTEX_COLOR + 2*ENV_LAYER0 +
+SHADOW. c49.z = 0 -> exactly 3.3.5 (TEXCOORD7 = 0); c49.z = 1 -> Forever ground lighting: a sky / horizon / ground
+hemisphere ambient with a 0.7 .. 1.1 sun wrap, the sun itself going out in TEXCOORD7. HD lights: HD_POS = (position -
+camera, normal.x) and TEXCOORD0.w = normal.y (a ground normal points up, so the pixel shader rebuilds z); to fit the 10
+pixel inputs the fog moves to TEXCOORD7.w and the Forever / test-view flags to pixel c16. c53.w = 1 leaves the 3.3.5
+per-vertex point lights out of the ambient (the pixel shader does them). No FOG output: vs_3_0 has 11 o# besides PSIZE
+and SHADOW with LAYERS 3 or 4 needed 12 with it (error X5622), and a vs_3_0 ever runs only with a ps_3_0, which never
+gets fixed-function fog.
+
+**Terrain pixel (ps_3_0), Terrain1 / Terrain3[_pcf].** `Terrain1` (SHADOW_MODE 0): perm = 16*UNLIT_MASK +
+8*BIG_ALPHA + 2*(LAYERS-1) + ENV_LAYER0. `Terrain3[_pcf]` (SHADOW_MODE 1..3): perm = 48*UNLIT_MASK +
+24*BIG_ALPHA + 8*(SHADOW_MODE-1) + 2*(LAYERS-1) + ENV_LAYER0; PCF 1 selects the hardware depth compare variant, 0 the
+R32F manual one. TEXCOORD7.rgb = the sun's light, .w = the fog; c16.x = 1 (Forever) cuts the sun fully by the shadow
+and leaves COLOR0 alone, c16.x = 0 with rgb = 0 gives exactly 3.3.5. hdLights: c16.z = n adds n point lights (c17..,
+4 registers each) per pixel from HD_POS and TEXCOORD0.w the way Forever's lightbufferomni.bls does, in linear space:
+colour = albedo * (light^2.2 + buffer)^(1/2.2); c16.z = 0 leaves the result unchanged. cHdLight registers
+(`HdLights.h`): 0 xyz = position - camera (world, yards), w = 1 legacy falloff 1/(0.7 d + 0.03 d^2); 1 rgb = colour A
+(near), w = attenuation start (windowed falloff); 2 rgb = colour B (far), w = 1/(end - start); 3 x,y = blend
+t = saturate(d*x + y), z = cut radius, w = 1/cut fade width.

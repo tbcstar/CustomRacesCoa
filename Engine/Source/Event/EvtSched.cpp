@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include "Engine/Source/Base/FrameBudget.h"
 #include "Engine/Source/Base/Prop.h"
 #include "Engine/Source/Event/EvtContext.h"
 #include "Engine/Source/Event/EvtInput.h"
@@ -634,7 +635,11 @@ int32_t SchedulerThreadProcProcess(uint32_t hThread, int32_t* watchdogStarted) {
         SynthesizePoll(context);
         IEvtQueueDispatchAll(context);
         SynthesizeIdle(context, currTime, elapsedSec);
-        SynthesizePaint(context);
+        {
+            FrameBudget::Scope paintBudget(FrameBudget::Paint);
+
+            SynthesizePaint(context);
+        }
     }
 
     if (hThread == Event::s_mainThread) {

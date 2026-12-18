@@ -1,8 +1,10 @@
 // The uniform ring: the per-frame-slot buffers the translated interface's constant slices are
 // written into, one set-1 descriptor per chunk, a dynamic offset per draw.
 #include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/Pipelines/Internal.hpp"
+#include "Engine/Source/Base/TurnCosts.h"
 
 #include <cstring>
+#include <new>
 
 namespace
 {
@@ -12,6 +14,7 @@ namespace
     /// with the larger slice class as the range; the per-draw dynamic offset selects the slice.
     bool CreateChunk(SlotSets& ss)
     {
+        TurnCosts::Scope timer(TurnCosts::Uniform);
         if (ss.regsCount >= kMaxRegsChunks) return false;
         const loader::Device& d = *s.dapi;
         memory::Buffer& b = ss.regs[ss.regsCount];
@@ -25,8 +28,8 @@ namespace
             }
             return false;
         }
-        // Zeroed once: a row the engine never wrote reads as D3D's initial zero.
-        std::memset(b.block.mapped, 0, kRegsChunkBytes);
+        // Every shader-visible byte is initialized on first use. Avoid
+        // zeroing 4 MiB of mapped memory in the middle of a camera turn.
 
         VkDescriptorSetAllocateInfo alloc = {};
         alloc.sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
@@ -90,22 +93,30 @@ namespace gxvk::vk::pipelines::detail
 
         if (ss.regsSerial != serial)
         {
+            if (ss.regsUsed > ss.peakUsed) ss.peakUsed = ss.regsUsed;
             ss.regsSerial     = serial;
             ss.regsUsed       = 0;
-            ss.regsCursor     = 0;
+            ss.normal = ss.xl = {};
             ss.lastSliceBytes = 0;
             ss.lastSliceSet   = VK_NULL_HANDLE;
         }
 
-        // CoA: no staging copy. The vertex file (8-16 KB) counts as unchanged while its generation is, so only the
-        // small head (and the extended pixel rows) is compared; a new slice is written once, straight into the ring.
-        const bool same = ss.lastSliceSet != VK_NULL_HANDLE && ss.lastSliceBytes == bytes
-            && draw.vertexRegsGen != 0 && ss.lastVertexGen == draw.vertexRegsGen && ss.lastVertexRows == rows
-            && std::memcmp(ss.lastSlice, draw.pixelRegs, kPixelRows * 16) == 0
-            && std::memcmp(ss.lastSlice + kPixelRows * 16, draw.misc, 16) == 0
-            && (!extra || std::memcmp(ss.lastSlice + kSliceExtraOffset, draw.pixelExtra, extra * 16) == 0);
-
-        if (same)
+        // Compared against the last slice straight from the register files, then written once: building it in a stack
+        // buffer first made this 5% of the whole client over Suramar.
+        uint8_t* const last = ss.lastSlice;
+        const uint32_t vertexEnd = kSliceHeadBytes + rows * 16;
+        const bool tracked = rows == kVertexRowsXL && draw.versions;
+        const unsigned firstSegment = s.finePalette ? 0u : 2u;
+        const uint32_t prefix = tracked ? PaletteVersions::starts[firstSegment] : rows;
+        const auto& versions = ss.lastStamp;
+        const bool sameTail = !tracked || (versions.owner == draw.versions &&
+            std::memcmp(versions.versions.value, draw.versions->value, sizeof versions.versions.value) == 0);
+        if (ss.lastSliceSet != VK_NULL_HANDLE && ss.lastSliceBytes == bytes
+            && std::memcmp(last, draw.pixelRegs, kPixelRows * 16) == 0
+            && std::memcmp(last + kPixelRows * 16, draw.misc, 16) == 0
+            && sameTail && versions.owner == (tracked ? draw.versions : nullptr)
+            && std::memcmp(last + kSliceHeadBytes, draw.vertexRegs, prefix * 16) == 0
+            && (!extra || std::memcmp(last + kSliceExtraOffset, draw.pixelExtra, extra * 16) == 0))
         {
             set    = ss.lastSliceSet;
             offset = ss.lastSliceOffset;
@@ -113,29 +124,54 @@ namespace gxvk::vk::pipelines::detail
             return true;
         }
 
-        // The slice at the next aligned offset of the current chunk; the next chunk when it does
-        // not fit (the descriptor's range must stay inside the buffer, so the larger class bounds
-        // the fit whatever the slice's own size).
+        ss.lastSliceSet = VK_NULL_HANDLE; // stale until this slice is placed
+        std::memcpy(last, draw.pixelRegs, kPixelRows * 16);
+        std::memcpy(last + kPixelRows * 16, draw.misc, 16);
+        std::memcpy(last + kSliceHeadBytes, draw.vertexRegs, prefix * 16);
+        ss.lastStamp.owner = tracked ? draw.versions : nullptr;
+        if (tracked) ss.lastStamp.versions = *draw.versions;
+        if (extra)
+        {
+            // The unused vertex rows stay zero: the shader may read them.
+            std::memset(last + vertexEnd, 0, kSliceExtraOffset - vertexEnd);
+            std::memcpy(last + kSliceExtraOffset, draw.pixelExtra, extra * 16);
+        }
+        const uint8_t* const slice = last;
+
+        // The slice at the next aligned offset of the current chunk, or the next chunk when it does not fit
+        // (the descriptor's range must stay inside the buffer, so the larger class bounds the fit).
+        auto& cursor = tracked ? ss.xl : ss.normal;
         while (true)
         {
-            if (ss.regsUsed > 0)
+            if (cursor.chunk)
             {
-                const uint32_t at = (ss.regsCursor + s.regsAlign - 1) / s.regsAlign * s.regsAlign;
+                const uint32_t at = (cursor.next + s.regsAlign - 1) / s.regsAlign * s.regsAlign;
                 if (at + kSliceBytesMax <= kRegsChunkBytes)
                 {
-                    memory::Buffer& b = ss.regs[ss.regsUsed - 1];
-                    uint8_t* dst = static_cast<uint8_t*>(b.block.mapped) + at;
-                    std::memcpy(dst, draw.pixelRegs, kPixelRows * 16);
-                    std::memcpy(dst + kPixelRows * 16, draw.misc, 16);
-                    std::memcpy(dst + kSliceHeadBytes, draw.vertexRegs, rows * 16);
-                    if (extra)
-                    {
-                        std::memset(dst + kSliceHeadBytes + rows * 16, 0, kSliceExtraOffset - kSliceHeadBytes - rows * 16);
-                        std::memcpy(dst + kSliceExtraOffset, draw.pixelExtra, extra * 16);
+                    const unsigned index = cursor.chunk - 1;
+                    memory::Buffer& b = ss.regs[index];
+                    auto* dst = static_cast<uint8_t*>(b.block.mapped) + at;
+                    if (tracked) {
+                        const auto head = kSliceHeadBytes + prefix * 16;
+                        std::memcpy(dst, slice, head);
+                        auto* table = ss.stamps[index];
+                        auto* stamp = table ? &table[at / kSliceBytesXL] : nullptr;
+                        for (unsigned i = firstSegment; i < PaletteVersions::segments; ++i) {
+                            const unsigned first = PaletteVersions::starts[i];
+                            const unsigned length = (PaletteVersions::starts[i+1] - first) * 16;
+                            if (stamp && stamp->owner == draw.versions &&
+                                stamp->versions.value[i] == draw.versions->value[i])
+                                s.stats.regsSaved += length;
+                            else
+                                std::memcpy(dst + kSliceHeadBytes + first * 16, draw.vertexRegs + first * 4, length);
+                        }
+                        if (stamp) *stamp = ss.lastStamp;
+                    } else {
+                        std::memcpy(dst, slice, bytes);
                     }
                     memory::FlushHost(b.block);
-                    ss.regsCursor = at + bytes;
-                    set    = ss.regsSet[ss.regsUsed - 1];
+                    cursor.next = at + bytes;
+                    set    = ss.regsSet[index];
                     offset = at;
                     break;
                 }
@@ -147,17 +183,17 @@ namespace gxvk::vk::pipelines::detail
                 ++s.stats.regsFull;
                 return false;
             }
-            ++ss.regsUsed;
-            ss.regsCursor = 0;
+            auto& table = ss.stamps[ss.regsUsed];
+            if (tracked && !table)
+                table = new (std::nothrow) SlotSets::Stamp[kRegsChunkBytes / kSliceBytesXL];
+            if (!tracked && table) {
+                delete[] table;
+                table = nullptr;
+            }
+            cursor.chunk = ++ss.regsUsed;
+            cursor.next = 0;
         }
 
-        // only the parts the comparison above reads
-        std::memcpy(ss.lastSlice, draw.pixelRegs, kPixelRows * 16);
-        std::memcpy(ss.lastSlice + kPixelRows * 16, draw.misc, 16);
-        if (extra)
-            std::memcpy(ss.lastSlice + kSliceExtraOffset, draw.pixelExtra, extra * 16);
-        ss.lastVertexGen   = draw.vertexRegsGen;
-        ss.lastVertexRows  = rows;
         ss.lastSliceBytes  = bytes;
         ss.lastSliceSet    = set;
         ss.lastSliceOffset = offset;
@@ -171,11 +207,31 @@ namespace gxvk::vk::pipelines::detail
     {
         for (uint32_t i = 0; i < ss.regsCount; ++i)
         {
+            delete[] ss.stamps[i];
+            ss.stamps[i] = nullptr;
             memory::DestroyBuffer(ss.regs[i]);
             ss.regsSet[i] = VK_NULL_HANDLE;
         }
+        ss.peakUsed = 0;
+        ss.reserveFailed = false;
         ss.regsCount  = 0;
         ss.regsUsed   = 0;
-        ss.regsCursor = 0;
+        ss.normal = ss.xl = {};
+    }
+}
+
+namespace gxvk::vk::pipelines
+{
+    void ReserveUniforms(uint32_t slot)
+    {
+        using namespace detail;
+        if (!s.ready || slot >= frame::kFramesInFlight) return;
+        auto& ss = s.slots[slot];
+        // Dense views can more than double uniform use on the first turn: grow one 4 MiB chunk per restored
+        // frame within the same 48-chunk ceiling; smaller scenes keep the existing reserve policy.
+        const auto spare = ss.peakUsed >= 12 ? 24u : 12u;
+        if (ss.reserveFailed || ss.peakUsed < 8 || ss.regsCount >= 48 ||
+            ss.regsCount >= ss.peakUsed + spare) return;
+        if (!CreateChunk(ss)) ss.reserveFailed = true;
     }
 }

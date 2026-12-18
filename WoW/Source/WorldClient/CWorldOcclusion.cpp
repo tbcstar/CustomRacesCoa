@@ -1,4 +1,5 @@
 #include "CWorldOcclusion.h"
+#include "TerrainProjection.h"
 #include <malloc.h>
 #include <cmath>
 #include <cstring>
@@ -342,8 +343,19 @@ void CWorldOcclusion::UpdateBufferChunk(const C3Vector* verts, const float* heig
     }
 
     C3Vector* projected = s_clipBufferVerts;
-
-    for (int32_t i = 0; i < count; i++) {
+    int32_t columns[9];
+    int32_t start = 0;
+#if defined(_M_X64) || defined(__SSE2__)
+    // Nine vertices form eight segments. Reuse the shared endpoint columns.
+    if (count == 9 && !holes) {
+        TerrainProjection::EdgeFirstEight(verts, heights, indices, *offset, CWorldScene::s_clipBufferMatrix,
+                                          projected, columns);
+        start = 8;
+        projected += start;
+        indices += start;
+    }
+#endif
+    for (int32_t i = start; i < count; i++) {
         projected->x = verts[*indices].x + offset->x;
         projected->y = verts[*indices].y + offset->y;
         projected->z = heights[*indices] + offset->z;
@@ -354,12 +366,13 @@ void CWorldOcclusion::UpdateBufferChunk(const C3Vector* verts, const float* heig
         indices++;
         projected[-1].x = projected[-1].x * inv;
         projected[-1].y = inv * projected[-1].y;
+        columns[i] = CMath::fint_(projected[-1].x * CBSCALE - 0.5f);
     }
 
     if (holes) {
         for (int32_t i = 0; i < count - 1; i++) {
-            int32_t x0 = CMath::fint_(s_clipBufferVerts[i].x * CBSCALE - 0.5f) + 192;
-            int32_t x1 = CMath::fint_(s_clipBufferVerts[i + 1].x * CBSCALE - 0.5f) + 192;
+            int32_t x0 = columns[i] + 192;
+            int32_t x1 = columns[i + 1] + 192;
 
             if (x1 < x0) {
                 int32_t swap = x0;
@@ -394,8 +407,8 @@ void CWorldOcclusion::UpdateBufferChunk(const C3Vector* verts, const float* heig
         }
 
         float height = p1.y <= p0.y ? p1.y : p0.y;
-        int32_t x0 = CMath::fint_(p0.x * CBSCALE - 0.5f) + 192;
-        int32_t x1 = CMath::fint_(p1.x * CBSCALE - 0.5f) + 192;
+        int32_t x0 = columns[i] + 192;
+        int32_t x1 = columns[i + 1] + 192;
 
         if (x1 < x0) {
             int32_t swap = x0;
@@ -544,28 +557,35 @@ uint32_t CWorldOcclusion::QueryBuffer(CAaBox* box, uint8_t flags) {
     float maxY = -3.4028235e38f;
     const C3Vector* corners[2] = { &box->b, &box->t };
 
-    for (uint32_t i = 0; i < 8; i++) {
-        C3Vector corner(corners[aabbCornerSelectX[i]]->x, corners[aabbCornerSelectY[i]]->y, corners[aabbCornerSelectZ[i]]->z);
-        corner = corner * CWorldScene::s_clipBufferMatrix;
+#if defined(_M_X64) || defined(__SSE2__)
+    if (!(flags & 0x8)) {
+        if (!TerrainProjection::Bounds(*box, CWorldScene::s_clipBufferMatrix, minX, maxX, maxY)) return 0;
+    } else
+#endif
+    {
+        for (uint32_t i = 0; i < 8; i++) {
+            C3Vector corner(corners[aabbCornerSelectX[i]]->x, corners[aabbCornerSelectY[i]]->y, corners[aabbCornerSelectZ[i]]->z);
+            corner = corner * CWorldScene::s_clipBufferMatrix;
 
-        if (!(flags & 0x8) && corner.z < 50.0f) {
-            return 0;
-        }
+            if (!(flags & 0x8) && corner.z < 50.0f) {
+                return 0;
+            }
 
-        float scale = 1.0f / corner.z;
-        float x = corner.x * scale;
-        float y = scale * corner.y;
+            float scale = 1.0f / corner.z;
+            float x = corner.x * scale;
+            float y = scale * corner.y;
 
-        if (minX > x) {
-            minX = x;
-        }
+            if (minX > x) {
+                minX = x;
+            }
 
-        if (maxX < x) {
-            maxX = x;
-        }
+            if (maxX < x) {
+                maxX = x;
+            }
 
-        if (maxY < y) {
-            maxY = y;
+            if (maxY < y) {
+                maxY = y;
+            }
         }
     }
 

@@ -32,6 +32,7 @@
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
 #include "Engine/Source/Gx/CGxPool.h"
 #include "Engine/Source/Gx/Gx.h"
+#include "Engine/Source/Gx/GxRigid.h"
 #include "Engine/Source/Model2/M2Cache.h"
 #include "Engine/Source/Model2/M2ModelLight.h"
 #include "Engine/Source/Model2/M2Scene.h"
@@ -110,9 +111,8 @@ void ClearSkinParents(CM2Model* model) {
     }
 }
 
-// Retail collection boot / leg pieces (attachment 55-57 right, 59-61 left) are modelled in place on the skeleton. A skeleton whose own socket
-// is missing or elsewhere gets the piece seated on the foot (47/48), knee (7/8) or hip (9/10) bone, offset zero, on the skinned parent of
-// the socket's helper bone. RetailRace.cpp does this once per fit; this repeats it at draw time for instances created after that.
+// Retail collection pieces (55-57 right, 59-61 left) are seated on the foot/knee/hip bone of the socket's skinned parent, offset zero;
+// RetailRace.cpp fits them once, this repeats it for instances created later.
 bool ResolveCollectionFrame(CM2Model* child, CM2Model* parent, AttachmentFrame& frame) {
     const uint32_t own = child->m_attachmentId;
     if (own < 55 || own > 61 || own == 58 || !child->m_shared || !child->m_shared->m_fileName || !parent->m_shared || !parent->m_shared->m_data) return false;
@@ -185,6 +185,8 @@ bool SameSkinPivot(const C3Vector& a, const C3Vector& b) {
 }
 
 void CopySkinParentPose(CM2Model* child) {
+    // Every model calls this each frame; the global lock must only serialize real children.
+    if (!child->m_attachParent || child->m_attachmentIndex != 0xffff || !(child->m_fFlags & 0x40000)) return;
     std::lock_guard<std::mutex> lock(s_skinParentMutex);
     const auto found = s_skinParents.find(child);
     if (found == s_skinParents.end()) return;
@@ -620,7 +622,10 @@ void CM2Model::UnlinkFromCallbackList() {
 int32_t CM2Model::IsBatchDoodadCompatible(M2Batch* batch) {
     uint32_t cacheFlags = M2GetCacheFlags();
 
-    if ((cacheFlags & 0x20) && (this->m_fFlags & 0x10) && (this->m_shared->m_data->m_bones.m_count > 1 || !(cacheFlags & 0x40)) && (batch->m_flags & 0x10)) {
+    // The rigid path needs the same sorted lists without the user's batching option.
+    const bool groups = GxRigid::WantsGroups((cacheFlags & 0x20) != 0, GxRigid::enabled, GxRigid::enabled && g_theGxDevicePtr && g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan);
+
+    if (groups && (this->m_fFlags & 0x10) && (this->m_shared->m_data->m_bones.m_count > 1 || !(cacheFlags & 0x40)) && (batch->m_flags & 0x10)) {
         CM2Lighting* lighting = this->m_currentLighting;
 
         if (!lighting || !lighting->m_lightCount) {
@@ -1880,9 +1885,7 @@ void CM2Model::SetSecondaryBoneSequence(uint16_t sequenceIndex, uint16_t boneInd
 // VERIFY: ddf01210 manual
 // OFFSET: 0x00826E60
 void CM2Model::PickRandomSequenceVariation(uint32_t* variation, uint16_t* sequenceIndex) {
-    // CoA: AscItemCollections.cpp:sub_102ccf50 (orig hook 0x826E60) -- after it the DLL remembers the sequence index the
-    // human male model picks (DAT_10be35e4); the override flag that would replay it (DAT_10be35e3) is never set, so
-    // nothing observable happens and nothing is done here.
+    // CoA: sub_102ccf50 (0x826E60) remembers the human male's sequence in DAT_10be35e4, but the replay flag DAT_10be35e3 is never set: no-op.
     *variation = 0;
 
     uint32_t count = 0;
@@ -2127,9 +2130,8 @@ uint32_t CM2Model::FindBoneIndexByKey(uint32_t boneId) {
     M2Data* data = this->m_shared->m_data;
 
     if (boneId >= data->m_boneIndicesById.m_count || data->m_boneIndicesById[boneId] >= data->m_bones.m_count) {
-        // CoA: stock 3.3.5 skeletons carry no key bones above shoulders/spine/head, so body sliders fall back to
-        // the same-place bone: root (54), chest (48 = waist/spine), neck (50 = head's parent), hips (51 = spine's
-        // parent). Key-bone lookup stops around id 26, but the bones carry their key id: look there first.
+        // CoA: 3.3.5 skeletons carry no key bones above shoulder/spine/head, so sliders fall back to root (54),
+        // chest (48), neck (50), hips (51). Key-bone lookup stops near id 26, but the bones carry their key id.
         for (uint32_t i = 0; i < data->m_bones.m_count; i++) {
             if (data->m_bones[i].m_boneId == boneId) {
                 return i;
@@ -3744,7 +3746,8 @@ void M2AnimateTrack<fixed16, float>(CM2Model* model, M2ModelBone* bone, const M2
 
 // VERIFY: 45a65fad auto
 // OFFSET: 0x0082B0A0
-// CoA: some custom race models carry NaN position keys (the Centaur's sit animation); NaN bones stretch the whole mesh over the screen.
+
+// CoA: the Centaur's sit animation carries NaN position keys, which stretch the whole mesh over the screen.
 static inline bool M2FiniteVector(const C3Vector& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z) && fabsf(v.x) < 1000.0f && fabsf(v.y) < 1000.0f && fabsf(v.z) < 1000.0f; }
 
 // Logs (first 60) which model/sequence/bone produced a bad value: Logs/AnimBad.log
@@ -5546,8 +5549,8 @@ void CM2Model::GetCollisionFacets(const CAaBox& box, const C44Matrix& transform,
 
 // VERIFY: d48ec2da manual
 // OFFSET: 0x0082F0F0
-// CoA: a model whose animation arrays are unusable (data not loaded yet / out of range, seen with many custom race models at once)
-// kept its last pose for the frame instead of killing the client. The first few are logged by file name (Logs/AnimSkip.log).
+
+// CoA: unusable animation arrays keep the last pose instead of killing the client (Logs/AnimSkip.log).
 void CM2Model::AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C3Vector& emissive, float alpha, float alpha2) {
     __try {
         this->AnimateMTUnsafe(view, diffuse, emissive, alpha, alpha2);
@@ -8596,9 +8599,8 @@ bool CM2Model::SetSkinParent(CM2Model* parent) {
     for (uint32_t i = 0; i < childBones.m_count; ++i) {
         const uint16_t ancestor = childBones[i].m_parentIndex;
         if (ancestor != 0xffff && ancestor >= childBones.m_count) return false;
-        // Collection skeletons prune intermediate body joints and carry their own unused pivots.
-        // Vertices remain in the body's bind space: copying the body's final skin matrices must
-        // use its pivots and include the omitted joints, rather than re-evaluate the child rig.
+        // Vertices stay in the body's bind space: copy the body's final skin matrices (its pivots, omitted
+        // joints included) rather than re-evaluating the pruned child rig.
         if (ancestor != 0xffff) {
             const uint16_t expected = binding.bones[ancestor];
             uint16_t actual = parentBones[binding.bones[i]].m_parentIndex;
@@ -8670,4 +8672,3 @@ bool CM2Model::SetAttachmentFrame(uint32_t bone, const C3Vector& position, float
     this->m_fFlags |= 0x8000;
     return true;
 }
-

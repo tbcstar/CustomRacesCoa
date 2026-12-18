@@ -5,7 +5,9 @@
 #include <cstring>
 #include <typeinfo>
 #include "Engine/Source/Base/Coordinate.h"
+#include "Engine/Source/Base/FrameBudget.h"
 #include "Engine/Source/Base/Status.h"
+#include "Engine/Source/Base/TurnCosts.h"
 #include "Engine/Source/ConsoleBase/ConsoleVar.h"
 #include "Engine/Source/Event/CKeyEvent.h"
 #include "Engine/Source/Event/CMouseEvent.h"
@@ -1704,6 +1706,7 @@ void CGWorldFrame::UpdateObject(CGObject_C* object, uint32_t flags) {
 // VERIFY: 2ea40d3b manual
 // OFFSET: 0x004F8EA0
 void CGWorldFrame::OnWorldRender() {
+    FrameBudget::Scope stage(FrameBudget::Setup);
     CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
     g_theGxDevicePtr->CapsWindowSize(window);
 
@@ -1785,6 +1788,7 @@ void CGWorldFrame::OnWorldRender() {
     const bool lumenveilNames = Visuals::Current() == Visuals::Lumenveil;
     PlayerNameDeferRendering(lumenveilNames);
     CWorld::Render(this->m_camera->m_position, this->m_elapsedSec);
+    stage.Set(FrameBudget::PostScene);
     CMap::RenderFootprints();
     ClntObjMgrEnumVisibleObjects(UnitPostAnimateProc, this);
     CGUnit_C::NamePlateSetResortAll(false);
@@ -1811,9 +1815,16 @@ void CGWorldFrame::OnWorldRender() {
     scene->SetFloat18(-CWorld::s_unk_CD7758);
     scene->m_passMask = CWorld::m_M2PassMask;
     // Not in the original binary: Lumenveil takes the world's camera and viewport as the opaque models leave them.
-    Lumenveil::OpaqueBegin();
-    scene->Draw(M2PASS_0);
-    Lumenveil::OpaqueDone();
+    stage.Set(FrameBudget::Opaque);
+
+    {
+        TurnCosts::OpaquePass measureModels;
+        Lumenveil::OpaqueBegin();
+        scene->Draw(M2PASS_0);
+        Lumenveil::OpaqueDone();
+    }
+
+    stage.Set(FrameBudget::Effects);
     HD::CaptureCamera();
     // Not in the original binary: Azeroth Remastered's ambient occlusion on the opaque world (visuals 2 only).
     HD::AO::World();
@@ -1836,6 +1847,8 @@ void CGWorldFrame::OnWorldRender() {
     if (g_renderPipelineHook && g_renderPipelineHook->opaqueDone) {
         g_renderPipelineHook->opaqueDone();
     }
+
+    stage.Set(FrameBudget::Transparent);
 
     if (World::SceneCamLiquidStatus(nullptr)) {
         CWorldScene::RenderBarriers(this->m_elapsedSec);
@@ -1862,6 +1875,7 @@ void CGWorldFrame::OnWorldRender() {
     // Not in the original binary: Azeroth Remastered's volumetric fog over the world, its liquids and weather, before
     // the spells and particles (visuals 2 only).
     HD::Fog::World();
+    stage.Set(FrameBudget::Spells);
     SpellVisualsTick();
     SpellVisualsRender();
     CGUnit_C::RenderMissileTrajectoryTargetingTexture();
@@ -1881,6 +1895,7 @@ void CGWorldFrame::OnWorldRender() {
         GxMasterEnableSet(GxMasterEnable_PolygonFill, 1);
     }
 
+    stage.Set(FrameBudget::Composite);
     g_theGxDevicePtr->RsPop();
 
     // CoA64: render pipeline -- copy the world target back to the back buffer before world text and chat bubbles.

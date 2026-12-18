@@ -32,25 +32,11 @@
 #include "WoW/Source/WorldClient/HD/HdShaderSwap.h"
 
 namespace {
-    // Terrain vertex shader. Source of truth: the 3.3.5 shader rewritten from its bytecode (Shaders\Vertex\vs_3_0\
-    // Terrain.bls), checked numerically against it for all 128 permutations, plus the Forever lighting path.
+    // Terrain vertex shader: the 3.3.5 Terrain.bls rewritten from its bytecode and checked numerically against it for
+    // all 128 permutations, plus the Forever lighting path.
     const char kVertexShader[] = R"HLSL(
-// Waystone HD terrain vertex shader (vs_3_0). Replaces Shaders\Vertex\vs_3_0\Terrain.bls permutation P:
-//   P = 64*POINT_LIGHTS + 16*(LAYERS-1) + 8*SPECULAR + 4*VERTEX_COLOR + 2*ENV_LAYER0 + SHADOW
-// With c49.z = 0 it computes exactly what the 3.3.5 shader does (TEXCOORD7 = 0).
-// With c49.z = 1 it lights the ground like WoW Forever's terrain shader: the ambient comes from a sky / horizon /
-// ground hemisphere and is shaded by a soft wrap of the sun (0.7 .. 1.1); the sun itself goes out separately in
-// TEXCOORD7 so the pixel shader can cut it fully in shadow instead of darkening everything to 70%.
-// HD lights (hdLights): the pixel shader lights the ground with the point lights itself, per pixel (WoW Forever's
-// light buffer maths). For that this shader also writes the camera-relative world position and the world normal:
-// HD_POS = (position - camera, normal.x), TEXCOORD0.w = normal.y (a ground normal always points up, so the pixel
-// shader rebuilds z). To fit in the pixel shader's 10 inputs our pixel shader reads the fog from TEXCOORD7.w, not
-// FOG, and the Forever / test-view flags of TEXCOORD7.w move to pixel
-// constant c16. With c53.w = 1 the 3.3.5 per-vertex point lights are left out of the Forever ambient (the pixel
-// shader does them); with c53.w = 0 nothing else changes.
-// HD: no FOG output. vs_3_0 has 11 o# registers besides PSIZE, and SHADOW with LAYERS 3 or 4 needed 12 with it
-// (error X5622). A vs_3_0 shader only ever runs with a ps_3_0 one, which never gets fixed-function fog, and our
-// pixel shader reads the fog from TEXCOORD7.w, so FOG was read by nobody.
+// Waystone HD terrain vertex shader (vs_3_0) for Terrain.bls; permutation P, the HD_POS / TEXCOORD7.w plumbing and
+// the missing FOG output (error X5622) are in docs/graphics/AZEROTH_REMASTERED_PORT.md.
 #ifndef LAYERS
 #define LAYERS 1
 #endif
@@ -175,9 +161,8 @@ void main(
     oHdPos = float4(iPos - cHdCamera.xyz, nw.x);
     oDirect = float4(0.0, 0.0, 0.0, fog);
     [branch] if (cHdLight.z > 0.5) {
-        // HD: Forever. Ambient: horizon colour for a wall, sky colour for flat ground facing up, ground colour for an
-        // overhang; the client's ambient is the sky colour (Forever's when hdForeverLight is 1, so horizon and ground
-        // are then Forever's own colours). Then a wrap of the sun over it, and the sun on its own.
+        // HD: Forever — hemisphere ambient (sky / horizon / ground by the normal), a wrap of the sun over it,
+        // and the sun on its own.
         float3 nn = normalize(n);
         float up = dot(normalize(cWorldView[2].xyz), nn);
         float nl = dot(cSunDir.xyz, nn);
@@ -246,16 +231,8 @@ void main(
 
     // Terrain pixel shaders Terrain1 (32), Terrain3 and Terrain3_pcf (96 each), same method (224 permutations checked).
     const char kPixelShader[] = R"HLSL(
-// Waystone HD terrain pixel shader (ps_3_0). Replaces
-//   Terrain1      (SHADOW_MODE 0)    perm = 16*UNLIT_MASK + 8*BIG_ALPHA + 2*(LAYERS-1) + ENV_LAYER0
-//   Terrain3[_pcf](SHADOW_MODE 1..3) perm = 48*UNLIT_MASK + 24*BIG_ALPHA + 8*(SHADOW_MODE-1) + 2*(LAYERS-1) + ENV_LAYER0
-// PCF = 1 selects the Terrain3_pcf variant (hardware depth compare); 0 the R32F manual compare.
-// TEXCOORD7 comes from the HD vertex shader: rgb = the sun's light, w = the fog. With c16.x = 1 (Forever lighting) the sun is
-// cut fully by the shadow and the ambient (COLOR0) is left alone. c16.x = 0 (and rgb = 0) gives the 3.3.5 result exactly.
-// HD lights (hdLights): with c16.z = n > 0 the pixel shader adds n point lights (c17.., 4 registers each) the way WoW
-// Forever's light buffer does (lightbufferomni.bls), per pixel, from HD_POS = (position - camera, normal.x) and
-// TEXCOORD0.w = normal.y. Forever adds its light buffer in linear space: colour = albedo * (light^2.2 + buffer)^(1/2.2).
-// c16.z = 0 leaves the result exactly as without the lights.
+// Waystone HD terrain pixel shader (ps_3_0) for Terrain1 / Terrain3[_pcf]; the permutation encodings, the
+// TEXCOORD7 / HD_POS contract and the hdLights maths are in docs/graphics/AZEROTH_REMASTERED_PORT.md.
 #ifndef LAYERS
 #define LAYERS 1
 #endif
@@ -290,10 +267,8 @@ float4 cPcfOffset[8] : register(c3);  // xy = PCF tap offsets in shadow-map UV (
 float4 cHdPs         : register(c16); // HD: x = 1 Forever lighting, y = 1 test view (sun after shadow), z = point light count
                                       // (0..4), w = 1 lights test view (only the point lights)
 float4 cHdLight[16]  : register(c17); // HD lights, 4 registers each (HdLights.h):
-                                      //  0: xyz = position - camera (world, yards), w = 1 legacy falloff 1/(0.7 d + 0.03 d^2)
-                                      //  1: rgb = colour A (near), w = attenuation start         (windowed falloff)
-                                      //  2: rgb = colour B (far),  w = 1 / (attenuation end - start)
-                                      //  3: x, y = colour blend t = saturate(d * x + y), z = cut radius, w = 1 / cut fade width
+                                      // position, colour A / B with their falloff window, and the cut radius / fade width
+                                      // (per register: HdLights.h).
 
 #if ENV_LAYER0
 samplerCUBE sLayer0  : register(s0);
@@ -662,10 +637,8 @@ void main(
         return true;
     }
 
-    // The horizon / sky and ground / sky ratios (per channel) of Forever's ambients where the camera is: the zone light,
-    // then the nearby area lights blended in by distance, nearest last (the fog's walk). The shader multiplies the
-    // client's ambient (the sky colour) by them. A light Forever has no setting for counts as horizon = ground = sky;
-    // one Forever does not have at all is skipped (this server's own lights, HD::ForeverHasLight).
+    // The horizon / sky and ground / sky ratios (per channel) of Forever's ambients where the camera is: the zone
+    // light then the nearby area lights by distance (the fog's walk); lights Forever lacks are skipped.
     void CurrentHemisphere(float* horizon, float* ground) {
         float amb[3][3] = { { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f } };
         const DayNight::DNInfo& info = DayNight::g_dnInfo;
@@ -779,9 +752,8 @@ void main(
         macros[n].Definition = nullptr;
     }
 
-    // Compile threads: every permutation, all or nothing, spread over the cores (352 take about a minute on one; the
-    // compiler is thread-safe). The translated modules are made from this same system d3dcompiler_47's output
-    // (Tools/HdMaterials), so the md5s match on this machine.
+    // Compile threads: every permutation, spread over the cores (352 take about a minute on one; the compiler is
+    // thread-safe). The translated modules come from this same d3dcompiler_47, so the md5s match (Tools/HdMaterials).
     void CompileAll() {
         ULONGLONG start = GetTickCount64();
         HMODULE module = LoadLibraryA("d3dcompiler_47.dll");
@@ -838,6 +810,14 @@ void main(
 
     void ShowState(int32_t state) {
         if (!s_info) return;
+        // Avoid formatting unchanged diagnostics on every shader selection.
+        // Compilation publishes its message with the final state transition.
+        static int32_t lastState = -1, lastInUse = -1, lastStatus = -1;
+        const int32_t status = s_unknown;
+        if (state == lastState && s_inUse == lastInUse && status == lastStatus) return;
+        lastState = state;
+        lastInUse = s_inUse;
+        lastStatus = status;
         char text[300];
         if (state == StateCompiling) snprintf(text, sizeof(text), "compiling (Blizzard shaders until done)");
         else if (state == StateIdle) snprintf(text, sizeof(text), "not started");

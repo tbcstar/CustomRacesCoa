@@ -1,8 +1,11 @@
 #include <cstdint>
 #include "Client.h"
 #include "Engine/Source/Base/CDataStore.h"
+#include "Engine/Source/Base/FrameBudget.h"
+#include "Engine/Source/Base/TurnCosts.h"
 #include "Engine/Source/ConsoleBase/ConsoleVar.h"
 #include "Engine/Source/ConsoleBase/IConsole.h"
+#include "Engine/Source/Gx/Gx.h"
 #include "Engine/Source/Os/TimeManager.h"
 #include "Engine/Source/Storm/H/storm.h"
 #include "Engine/Source/Tempest/C3Vector.h"
@@ -30,6 +33,29 @@ int32_t CCommand_ReloadUI(const char* command, const char* arguments) {
 // VERIFY: d6492c90 auto
 // OFFSET: 0x008C8DE0
 int32_t CCommand_Perf(const char* command, const char* arguments) {
+    // No cvar drives the counters here, so the command doubles as their switch.
+    if (!GxPerfEnabled()) {
+        GxPerfSetEnabled(true);
+        ConsolePrintf("perf: draw counters enabled (numbers start next frame)");
+    }
+
+    const FrameBudget::Sample budget = FrameBudget::timeline.Peek(FrameBudget::Clock::now());
+    ConsolePrintf("perf: draws=%u tris=%u exclusive=%.2f ms", GxPerfDrawCalls(), GxPerfTriangles(), budget.Total());
+
+    for (int i = 0; i < FrameBudget::Count; ++i) {
+        if (budget.ms[i] >= 0.5) {
+            ConsolePrintf("  %-11s %7.2f ms", FrameBudget::names[i], budget.ms[i]);
+        }
+    }
+
+    // Read-only: the ten-second WorldPerf window owns the reset of these totals.
+    for (int i = 0; i < TurnCosts::Count; ++i) {
+        const uint64_t packed = TurnCosts::totals[i].load(std::memory_order_relaxed);
+        if (packed) {
+            ConsolePrintf("  %-11s %7.2f ms %6u calls", TurnCosts::names[i], double(uint32_t(packed)) / 1000.0, unsigned(packed >> 32));
+        }
+    }
+
     return 1;
 }
 

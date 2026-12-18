@@ -16,6 +16,14 @@
 #include "Engine/Source/Storm/H/storm.h"
 #include "WoW/Source/ConsoleDevice/ConsoleDevice.h"
 
+// Terrain streaming cvars live here until WorldParam.h carries the matching
+// members: the header is shared, the registration is not.
+namespace WorldParamDetail {
+    CVar* distance;
+    CVar* cap;
+    CVar* fogScale;
+}
+
 // STATIC: 0x00D1C414
 static uint32_t s_mapObjLightLOD;
 
@@ -222,8 +230,8 @@ bool CWorldParam::HorizonFarClipScaleCallback(CVar* var, const char* oldValue, c
 
     if (scale < 3.0f) {
         scale = 3.0f;
-    } else if (scale > 6.0f) {
-        scale = 6.0f;
+    } else if (scale > 12.0f) {
+        scale = 12.0f;
     }
 
     World::SetHorizonFarClipScale(scale);
@@ -654,6 +662,11 @@ void CWorldParam::Initialize() {
     CWorldParam::cvar_extShadowQuality = CVar::Register("extShadowQuality", "Quality of exterior shadows (0-5)", 1, "0", CWorldParam::ExtShadowQualityCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_projectedTextures = CVar::Register("projectedTextures", "Projected Textures", 1, "0", CWorldParam::ProjectedTexturesCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_gxTextureCacheSize = CVar::Register("gxTextureCacheSize", "GX Texture Cache Size", 1, "0", CWorldParam::GxTextureCacheSizeCallback, CATEGORY_GRAPHICS, false, nullptr, false);
+    WorldParamDetail::cap = CVar::Register("terrainDetailCap", "Limit terrain streaming to detail distance plus 25% prefetch where horizon data exists", 0, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    // Full-detail terrain and its doodads load only this far; the horizon (WDL) draws the
+    // rest. Full detail at 10000 yards was 100k chunks a frame.
+    WorldParamDetail::distance = CVar::Register("terrainDetailDistance", "How far full-detail terrain loads, in yards (the horizon draws beyond it)", 1, "2000", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    WorldParamDetail::fogScale = CVar::Register("fogDistanceScale", "Scale of the distance fog relative to the view distance (0 disables distance fog)", 1, "1.0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CVar::Register("spellEffectLevel", "Video Option: Spell Effects", 1, "9", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 
     AddConsoleDeviceDefaultCallback(CWorldParam::SetDefaults);

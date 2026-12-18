@@ -1,14 +1,4 @@
-// The Vulkan backend's shaders: the engine's CGxShader objects stay the base's (the hash tables, the
-// .bls code loaded from the MPQs, the reference counts); a shader becomes valid when this backend
-// can draw its bytes -- with a program of its own for the interface's "UI" vertex shader and "UI" /
-// "Desaturate" pixel shaders, or with the translated module the manifest lists for the MD5 of its
-// code (Tools/VulkanShaders). Every other shader stays invalid, so the engine takes its
-// fixed-function paths for it, which the backend's fixed-function programs render; an unknown
-// shader is named once in the log and never retried.
-//
-// The engine asks CGxShader::Valid() before it sets a shader (IShaderCreate on first ask), and the
-// interface and the shader effects set shaders without asking; a shader not yet created is created
-// at the draw, as CGxDeviceD3d::IBindPixelShader does.
+// The Vulkan backend's shaders: the engine's CGxShader objects stay the base's; a shader becomes valid when this backend can draw its bytes (its own UI/Desaturate programs, or the translated module the manifest lists for the MD5 of its code), and every other shader stays invalid and takes the fixed-function path. The engine asks Valid() before setting a shader; the interface sets shaders without asking, so one not yet created is created at the draw, as CGxDeviceD3d::IBindPixelShader does.
 #include <cstdint>
 #include <cstring>
 #include <new>
@@ -28,9 +18,8 @@ namespace {
     using gxvk::log::Info;
     using gxvk::log::Warn;
 
-    // The backend's program for a shader; CGxShader::m_apiSpecific points at one of these for every
-    // valid shader: a static one for the shaders the backend owns, one of a table indexed by manifest
-    // record for the translated ones.
+    // The backend's program for a shader; CGxShader::m_apiSpecific points at one of these: a static one
+    // for the shaders the backend owns, one of a table indexed by manifest record for translated ones.
     struct Program {
         pipelines::VertexProgram   vertex;
         pipelines::FragmentProgram fragment;
@@ -59,9 +48,8 @@ namespace {
     };
     Stats g_stats;
 
-    // The hash key is the name ShaderCreate was given, with ":n" for the n-th of several
-    // permutations: the "UI" vertex shader is created with two ("UI:0", "UI:1" -- the second is
-    // the stereo one, which this device never enables).
+    // The hash key is the name ShaderCreate was given, with ":n" for the n-th of several permutations
+    // (the UI vertex shader has two; the second is the stereo one, which this device never enables).
     Program* OwnProgramOf(const CGxShader* shader) {
         const char* name = shader->m_key.m_str;
 
@@ -160,10 +148,8 @@ void CGxDeviceVulkan::ShaderCreate(CGxShader** shaders, EGxShTarget target, cons
     }
 }
 
-// Mirrors CGxDeviceD3d::IShaderCreateVertex / IShaderCreatePixel (0x006AA0D0 / 0x006AA070), with
-// "CreateVertexShader succeeded" replaced by "this backend has a program for it": one of its own
-// by name, else the translated module of the code's md5. Loaded either way, so the engine does not
-// ask again.
+// Mirrors CGxDeviceD3d::IShaderCreateVertex / IShaderCreatePixel (0x006AA0D0 / 0x006AA070), with Create
+// succeeded replaced by this backend has a program for it: one of its own by name, else the translated module of the code's md5.
 void CGxDeviceVulkan::IShaderCreate(CGxShader* shader) {
     shader->m_valid = 0;
 
@@ -279,13 +265,13 @@ void CGxDeviceVulkan::IShaderFolder(char* folder, size_t size) {
     SStrPrintf(folder, static_cast<int32_t>(size), "%s\\VulkanShaders", exe);
 }
 
-// Mirrors CGxDeviceD3d::IShaderConstantsFlush (0x006A9FE0): the shadow constants' dirty ranges
-// become the device's registers (index 1 of s_shadowConstants is the vertex file, 0 the pixel one,
-// as ShaderConstantsSet files them), and the ranges are reset.
+// Mirrors CGxDeviceD3d::IShaderConstantsFlush (0x006A9FE0): the shadow constants' dirty ranges become
+// the device's registers (index 1 of s_shadowConstants is the vertex file, 0 the pixel one), then reset.
 void CGxDeviceVulkan::IShaderConstantsFlush() {
     ShadowConstants& vs = CGxDevice::s_shadowConstants[1];
 
     if (vs.dirtyMin <= vs.dirtyMax && vs.dirtyMax < ShadowConstants::Count) {
+        gxvk::vk::pipelines::g_paletteVersions.Dirty(vs.dirtyMin, vs.dirtyMax);
         memcpy(&this->m_vertexRegs[vs.dirtyMin * 4], &vs.constants[vs.dirtyMin * 4], (vs.dirtyMax - vs.dirtyMin + 1) * 4 * sizeof(float));
         this->m_vertexRegsGen++;
         g_stats.flushes++;
@@ -305,23 +291,7 @@ void CGxDeviceVulkan::IShaderConstantsFlush() {
     ps.dirtyMax = 0;
 }
 
-// The programs of a draw from GxRs_VertexShader and GxRs_PixelShader, and the pairing D3D would
-// make of them:
-//
-//   both translated           the two records (the pipeline checks the pixel module's reads against
-//                             the vertex module's outputs)
-//   translated vertex, no     the record's generated companion when it has one (the weather), else
-//   pixel shader              the fixed-function pixel stage of the translated interface -- D3D runs
-//                             its fixed-function stage 0 after any vertex shader
-//   translated pixel, no      the fixed-function vertex stage of the translated interface, with the
-//   vertex shader             device's matrices
-//   an own program beside a   the own one is replaced by the interface's fixed stage (the UI vertex
-//   translated one            shader's registers transposed into the matrix the stage reads)
-//   neither translated        the backend's own programs (the fixed function, the UI)
-//
-// The UI vertex program reads its registers c0..c3 from the vertex register file; a fixed-function
-// vertex program the device's World * View * ProjNative.
-//
+// The programs of a draw from GxRs_VertexShader and GxRs_PixelShader, and the pairing D3D would make: both translated -- the two records (the pixel module's reads against the vertex module's outputs); a translated vertex with no pixel shader -- the record's companion (the weather) else the interface's fixed-function pixel stage; a translated pixel with no vertex shader -- the interface's fixed-function vertex stage with the device's matrices; an own program beside a translated one -- replaced by the fixed stage; neither -- the backend's own programs.
 // @return uint32 samplerMask : the texture stages the draw must resolve (bit s = GxRs_Texture0 + s)
 uint32_t CGxDeviceVulkan::IShaderPrograms(pipelines::Draw& draw) {
     const Program* vs = Bound(this, this->m_appRenderStates[GxRs_VertexShader].m_value.m_data.p);

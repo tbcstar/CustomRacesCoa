@@ -413,3 +413,6 @@ CMakeSettings.json
 
 .superpowers/
 !ThirdParty/xvidcore/lib/x64/
+
+# dsh-openwolf agent workspace cache
+.dshwolf/

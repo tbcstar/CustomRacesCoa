@@ -1,5 +1,7 @@
+#include "Engine/Source/Gx/RigidDepth.h"
 #include "Engine/Source/Model2/EsteriaHooks.h"
 #include <cstdint>
+#include "Engine/Source/Base/TurnCosts.h"
 #include <cstdio>
 #include <cstring>
 #include <malloc.h>
@@ -386,8 +388,9 @@ static void ConvertTextureComboEntry(TextureComboList* list, int32_t adjust, uin
 
 // VERIFY: 59c9e83f manual
 // OFFSET: 0x008360A0
-int32_t CM2Shared::SetIndices() {
+int32_t CM2Shared::SetIndices(bool bind) {
     if (!this->m_indexPool) {
+        TurnCosts::Scope timer(TurnCosts::Mesh);
         this->m_indexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Index, GxPoolUsage_Dynamic, sizeof(uint16_t) * this->m_instances * this->m_skinData->m_indices.m_count, GxPoolHintBit_Unk1, this->m_fileNameWithoutPath);
         this->m_indexBuf = g_theGxDevicePtr->BufCreate(this->m_indexPool, sizeof(uint16_t), this->m_instances * this->m_skinData->m_indices.m_count, 0);
 
@@ -397,6 +400,7 @@ int32_t CM2Shared::SetIndices() {
     }
 
     if (!this->m_indexBuf->m_hasData || !this->m_indexBuf->m_valid) {
+        TurnCosts::Scope fill(TurnCosts::MeshFill);
         uint16_t* indices = reinterpret_cast<uint16_t*>(g_theGxDevicePtr->BufLock(this->m_indexBuf));
 
         if (!indices) {
@@ -437,15 +441,16 @@ int32_t CM2Shared::SetIndices() {
         buf->m_hasData = 1;
     }
 
-    g_theGxDevicePtr->PrimIndexPtr(this->m_indexBuf);
 
+    if (bind) g_theGxDevicePtr->PrimIndexPtr(this->m_indexBuf);
     return 1;
 }
 
 // VERIFY: fe5131e0 manual
 // OFFSET: 0x008362B0
-int32_t CM2Shared::SetVertices(uint32_t texCoordIndex) {
+int32_t CM2Shared::SetVertices(uint32_t texCoordIndex, bool bind) {
     if (!this->m_vertexPool) {
+        TurnCosts::Scope timer(TurnCosts::Mesh);
         this->m_vertexPool = g_theGxDevicePtr->PoolCreate(GxPoolTarget_Vertex, GxPoolUsage_Static, sizeof(M2Vertex) * this->m_instances * this->m_skinData->m_vertices.m_count, GxPoolHintBit_Unk1, this->m_fileNameWithoutPath);
         this->m_vertexBuf = g_theGxDevicePtr->BufCreate(this->m_vertexPool, sizeof(M2Vertex), this->m_instances * this->m_skinData->m_vertices.m_count, 0);
 
@@ -481,12 +486,13 @@ int32_t CM2Shared::SetVertices(uint32_t texCoordIndex) {
             buf->m_hasData = 1;
         }
 
-        GxPrimVertexPtr(this->m_vertexBuf, GxVBF_PNT2);
+        if (bind) GxPrimVertexPtr(this->m_vertexBuf, GxVBF_PNT2);
 
         return 1;
     }
 
     if (!this->m_vertexBuf->m_hasData || !this->m_vertexBuf->m_valid) {
+        TurnCosts::Scope fill(TurnCosts::MeshFill);
         M2Vertex* vertices = reinterpret_cast<M2Vertex*>(g_theGxDevicePtr->BufLock(this->m_vertexBuf));
 
         if (!vertices) {
@@ -513,7 +519,7 @@ int32_t CM2Shared::SetVertices(uint32_t texCoordIndex) {
         buf->m_hasData = 1;
     }
 
-    GxPrimVertexPtr(this->m_vertexBuf, GxVBF_PBNT2);
+    if (bind) GxPrimVertexPtr(this->m_vertexBuf, GxVBF_PBNT2);
 
     return 1;
 }
@@ -1247,6 +1253,10 @@ void CM2Shared::SubstituteSpecializedShaders() {
 int32_t CM2Shared::InitializeSkinProfile() {
     M2SkinProfile* skinData = this->m_skinData;
 
+    // Bounds are indexed by the previous profile's sections; drop them with it.
+    delete[] this->m_rigidBounds;
+    this->m_rigidBounds = nullptr;
+
     this->m_maxInstances = skinData->m_indices.m_count ? 0x10000 / skinData->m_indices.m_count : 1;
 
     for (uint32_t i = 0; i < skinData->m_skinSections.m_count; i++) {
@@ -1289,9 +1299,8 @@ int32_t CM2Shared::InitializeSkinProfile() {
         memset(this->m_effects, 0, sizeof(CShaderEffect*) * this->m_skinData->m_batches.m_count);
     }
 
-    // Retail's adapter has already resolved shader IDs and texture table runs.
-    // Legacy specialization packs pairs into one word and cannot preserve a
-    // three-layer material, so it must not process these native batches again.
+    // Retail's adapter already resolved shader IDs and texture runs; legacy packs pairs
+    // into one word and cannot preserve a three-layer material, so native batches stay as is.
 #if defined(WOWDECOMP_RETAIL_ASSETS)
     if (!Retail::SourceForPath(this->m_fileName).Handles(this->m_fileName))
 #endif
@@ -1888,9 +1897,7 @@ int32_t CM2Shared::Initialize() {
 
 // INLINED
 int32_t CM2Shared::FinishLoading() {
-    // CoA: AscLargeAlloc.cpp:Hook83CF00 (orig hook 0x83CF00) -- the DLL keeps the file name as its current M2 while this
-    // runs and reports "M2: <name> (Size: N MB)" past 2 000 000 counted bytes; nothing ever counts any, so no report is
-    // ever written and the name is never read: nothing to port (Ruling).
+    // CoA: AscLargeAlloc.cpp:Hook83CF00 (0x83CF00) reports past 2 000 000 counted bytes, which nothing ever counts: nothing to port (Ruling).
     if (this->m_flags & 1) {
         return 1;
     }
@@ -2044,6 +2051,9 @@ CM2Shared::~CM2Shared() {
     }
 
     this->DestroyBuffers();
+
+    delete[] this->m_rigidBounds;
+    this->m_rigidBounds = nullptr;
 
     if (this->m_skinSections) {
         SMemFree(this->m_skinSections, __FILE__, __LINE__, 0);

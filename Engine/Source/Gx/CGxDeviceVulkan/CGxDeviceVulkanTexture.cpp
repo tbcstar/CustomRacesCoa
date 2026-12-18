@@ -1,32 +1,7 @@
-// The Vulkan backend's textures: a CGxTex gets a record behind CGxTex::m_apiSpecificData holding its
-// VkImage, created and filled by the engine's own update protocol, and destroyed by frame serial.
-//
-// The protocol is CGxDeviceD3d::ITexMarkAsUpdated (0x006A3070): a pending texture (m_needsUpdate)
-// with the context up is created (ITexCreate) when flagged for creation or without an API object,
-// then filled (ITexUpload) when it has a user callback, then the base clears the pending rectangle.
-// ITexUpload runs the callback as D3D does -- Lock once; Latch per face per mip level, the level's
-// texels at the callback's pitch; Unlock once -- and where D3D locks a surface level and blits the
-// bytes into it, the bytes of the update rectangle (shifted by the mip level, DXT-aligned, clamped,
-// as D3D's rect arithmetic) go through the frame's staging ring into the image level, as one batch
-// of copies per protocol run.
-//
-// The image's format is the texture's DATA format (what the callback delivers), so no conversion is
-// needed: BC kept when the device has textureCompressionBC, decoded to RGBA8 when Vulkan 1.0 has no
-// byte-identical format (Argb4444) or the device cannot sample the format. A render target gets an
-// image of its storage format with COLOR_ATTACHMENT usage, born transparent black, which the frame
-// draws into when the engine binds it (CGxDeviceVulkanTarget.cpp). D24X8 depth textures get no image.
-//
-// THE TRANSFER RULE: a fill of an image that nothing in this frame's main command buffer has named
-// yet (no draw sampled it, no fill was recorded inline) is recorded into the frame's PRE-PASS buffer,
-// submitted ahead of the main one, so every draw of the frame sees the new texels. A fill of an
-// image a draw of this frame already sampled is recorded INLINE: the render pass is ended, the copy
-// recorded, the pass resumed at the next draw. The glyph cache updated while text is drawn is the
-// case the inline path exists for.
-//
-// GENERATED MIPS (CGxTexFlags::m_generateMipMaps, D3D9's AUTOGENMIPMAP): such a texture gets its
-// full chain; the protocol's single level is uploaded as level 0 and the rest derived by a blit
-// chain recorded under the same rule. A format that cannot be blitted keeps one level.
+// The Vulkan backend's textures: a CGxTex gets a record behind CGxTex::m_apiSpecificData holding its VkImage, created and filled by the engine's own update protocol (CGxDeviceD3d::ITexMarkAsUpdated, 0x006A3070), and destroyed by frame serial.
+// THE TRANSFER RULE: a fill of an image nothing in this frame's main buffer has named yet goes into the frame's PRE-PASS buffer, submitted ahead of it; a fill of an image a draw already sampled is recorded INLINE (the pass ends, the copy is recorded, the pass resumes). Generated mips derive from level 0 by a blit chain under the same rule.
 #include <cstdint>
+#include "Engine/Source/Base/TurnCosts.h"
 #include <cstring>
 #include <new>
 #include "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.h"
@@ -190,9 +165,8 @@ namespace {
         return bits & 0x3E1Fu;
     }
 
-    // CGxDeviceD3d::ITexUpload's rectangle of one mip level: the update rect shifted by the level,
-    // at least one texel wide and high, aligned out to the 4x4 block grid for a DXT format, clamped
-    // to the level. False for an empty result.
+    // CGxDeviceD3d::ITexUpload's rectangle of one mip level: the update rect shifted by the level, at
+    // least one texel, aligned out to the 4x4 block grid for a DXT format, clamped; false when empty.
     bool ComputeRegion(const CGxTex* tex, uint32_t mip, uint32_t levelW, uint32_t levelH, const texformat::Info& info, Region& out) {
         if (levelW == 0 || levelH == 0) {
             return false;
@@ -284,9 +258,8 @@ namespace {
         b.src = VK_NULL_HANDLE;
     }
 
-    // The region's rows into the staging ring. False when reading them faulted: the texels the texture's callback
-    // handed over end before the region does (seen while a character swap streams the world in; ITexUpload logs the
-    // texture). The upload is then skipped instead of crashing the client.
+    // The region's rows into the staging ring; false when reading them faulted (the callback's texels end
+    // before the region does), so the upload is skipped instead of crashing the client.
     bool CopyRows(uint8_t* out, const uint8_t* rows, uint64_t rowBytes, uint32_t rowPitch, uint32_t rowCount) {
         __try {
             if (rowBytes == rowPitch) {
@@ -359,9 +332,8 @@ namespace {
     }
 }
 
-// Mirrors CGxDeviceD3d::ITexMarkAsUpdated (0x006A3070), with the image record as the API object.
-// Without the draw path the texture stays pending, as D3D leaves it without a context, and is made
-// at its first bind once the path is up.
+// Mirrors CGxDeviceD3d::ITexMarkAsUpdated (0x006A3070), with the image record as the API object;
+// without the draw path the texture stays pending, as D3D leaves it, and is made at its first bind.
 void CGxDeviceVulkan::ITexMarkAsUpdated(CGxTex* texId) {
     if (!texId->m_needsUpdate || !this->m_context || !this->m_drawPath) {
         return;
@@ -389,9 +361,7 @@ void CGxDeviceVulkan::ITexMarkAsUpdated(CGxTex* texId) {
 }
 
 // Mirrors CGxDeviceD3d::ITexCreate (0x006A2C00): the image for the size and level range
-// ITexWHDStartEnd gives, in the data format the callback delivers. The record exists whether or not
-// an image could be made, so the engine's TexIsReadyNow holds and a texture without an image draws
-// untextured rather than being retried every bind.
+// ITexWHDStartEnd gives, in the data format the callback delivers; a texture without an image draws untextured.
 void CGxDeviceVulkan::ITexCreate(CGxTex* texId) {
     TexRec*& slot = RecOf(texId);
     DropRec(slot);
@@ -487,9 +457,8 @@ void CGxDeviceVulkan::ITexCreate(CGxTex* texId) {
         g_stats.decoded++;
     }
 
-    // Born with known contents in every level and face, through the pre-pass (nothing of this frame
-    // named a new image): a level the engine never uploads samples as a colour, not as VRAM. A render
-    // target is born transparent black, so a target sampled before anything drew into it adds nothing.
+    // Born with known contents in every level and face through the pre-pass, so a level the engine never
+    // uploads samples as a colour, not as VRAM; a render target is born transparent black.
     static const float kTargetBorn[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     VkCommandBuffer pre = frame::PrePass();
 
@@ -500,11 +469,10 @@ void CGxDeviceVulkan::ITexCreate(CGxTex* texId) {
     g_stats.images++;
 }
 
-// Mirrors CGxDeviceD3d::ITexUpload (0x006A2D80): the callback protocol, with the texels of each
-// level's update rectangle staged and recorded into the image instead of blitted into a locked
-// surface. A generated chain takes level 0 alone from the callback, as D3D's AUTOGENMIPMAP texture
-// can only be locked at level 0, and derives the rest.
+// Mirrors CGxDeviceD3d::ITexUpload (0x006A2D80): the callback protocol, with each level's update rect
+// staged and recorded into the image instead of a locked surface; a generated chain takes level 0 alone.
 void CGxDeviceVulkan::ITexUpload(CGxTex* texId) {
+    TurnCosts::Scope timer(TurnCosts::Upload);
     TexRec& r = *RecOf(texId);
     g_stats.uploads++;
 
@@ -597,10 +565,8 @@ void CGxDeviceVulkan::ITexUpload(CGxTex* texId) {
     }
 }
 
-// Mirrors CGxDeviceD3d::ITexForceRecreation (0x006A2AA0): every texture with an image (every
-// render target, with `all` every texture) loses it -- retired by the last frame that named it --
-// and is marked for creation and a whole update, its callback told the texels were dropped
-// (GxTex_3); the next bind makes it again. Then the engine's texture-recreation callbacks.
+// Mirrors CGxDeviceD3d::ITexForceRecreation (0x006A2AA0): every texture with an image (with `all`
+// every texture) loses it, retired by the last frame that named it, and is marked for recreation.
 void CGxDeviceVulkan::ITexForceRecreation(int32_t all) {
     for (CGxTex* texId = this->m_textures.Head(); texId; texId = this->m_textures.Next(texId)) {
         if (!texId->m_apiSpecificData || !(all || texId->m_flags.m_renderTarget)) {
@@ -641,10 +607,8 @@ void CGxDeviceVulkan::TexDestroy(CGxTex* texId) {
     CGxDevice::TexDestroy(texId);
 }
 
-// One texture stage of a draw: the bind-time update CGxDeviceD3d::ISetTexture (0x006A4900)
-// performs, then the image and sampler key into the draw's stage, the image stamped with this
-// frame. False when the texture has no image, or is the target the draw lands on (an image cannot
-// be sampled while it is the attachment): the stage stays unbound.
+// One texture stage of a draw: the bind-time update CGxDeviceD3d::ISetTexture (0x006A4900) performs,
+// then the image and sampler key stamped with this frame; false when untextured or the draw's own target.
 int32_t CGxDeviceVulkan::ITexResolve(CGxTex* texId, uint32_t stage, pipelines::Draw& draw) {
     if (!texId || stage >= pipelines::kTextureStages) {
         return 0;
@@ -698,9 +662,8 @@ void CGxDeviceVulkan::ITexTouch(CGxTex* texId) {
     }
 }
 
-// Every texture's record and image, destroyed at once: the device is idle (the caller waited for
-// it) or gone. The textures themselves stay the engine's, flagged for creation should a device
-// come up again.
+// Every texture's record and image, destroyed at once: the device is idle or gone. The textures stay
+// the engine's, flagged for creation should a device come up again.
 void CGxDeviceVulkan::IReleaseTextures() {
     for (CGxTex* texId = this->m_textures.Head(); texId; texId = this->m_textures.Next(texId)) {
         TexRec* r = RecOf(texId);

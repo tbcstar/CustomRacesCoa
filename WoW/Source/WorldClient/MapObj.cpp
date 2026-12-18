@@ -1,4 +1,5 @@
 #include "MapObj.h"
+#include "OpaqueBatchRun.h"
 #include "WoW/Source/WorldClient/HD/HdMapObj.h"
 #include "CoA/Source/Modules/Graphics.h"
 #include "WoW/Source/WorldClient/WorldConstants.h"
@@ -999,9 +1000,8 @@ void CMapObj::UnifiedRender(CMapObjGroup* group, uint32_t index) {
 
         GxTexSetWrap(gxTex0, static_cast<EGxTexWrapMode>((material.m_flags & 0x40) == 0), static_cast<EGxTexWrapMode>((material.m_flags & 0x80) == 0));
 
-        // 12340 indexes s_unifiedShaders unchecked, and s_classicShaders follows it (0x00D1C3D4, 0x00D1C3F0): the
-        // shaders 7 to 12 of later clients' WMOs draw with the classic effects. Past them it reads a null effect,
-        // then unrelated globals.
+        // 12340 indexes s_unifiedShaders unchecked, and s_classicShaders follows it (0x00D1C3D4, 0x00D1C3F0):
+        // the shaders 7 to 12 of later clients' WMOs draw with the classic effects, past them a null effect.
         CShaderEffect* effect = CMapObj::s_unifiedShaders[0];
 
         if (shader < 7) {
@@ -1049,6 +1049,14 @@ void CMapObj::UnifiedRender(CMapObjGroup* group, uint32_t index) {
             draw.m_count = batch.m_indexCount;
             draw.m_minIndex = batch.m_vertexStart;
             draw.m_maxIndex = batch.m_vertexEnd;
+            ++WmoRun::submitted;
+            if (WmoRun::enabled && !material.m_blendMode && i >= group->m_transparencyBatchesCount &&
+                g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan) {
+                const uint32_t start = i;
+                const uint32_t end = group->m_batchListCount;
+                WmoRun::Extend(draw, group->m_batchList, i, end, index == 0, &CMapObj::CullBatch);
+                WmoRun::merged += i - start;
+            }
             g_theGxDevicePtr->Draw(&draw, 1);
             continue;
         }
@@ -1463,6 +1471,14 @@ void CMapObj::ExteriorRender(CMapObjGroup* group, uint32_t index) {
         draw.m_count = batch.m_indexCount;
         draw.m_minIndex = batch.m_vertexStart;
         draw.m_maxIndex = batch.m_vertexEnd;
+        ++WmoRun::submitted;
+        if (WmoRun::enabled && !material.m_blendMode && i >= group->m_transparencyBatchesCount &&
+            g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan) {
+            const uint32_t start = i;
+            const uint32_t end = group->m_extBatchCount;
+            WmoRun::Extend(draw, group->m_batchList, i, end, index == 0, &CMapObj::CullBatch);
+            WmoRun::merged += i - start;
+        }
         g_theGxDevicePtr->Draw(&draw, 1);
     }
 
@@ -1582,6 +1598,16 @@ void CMapObj::InteriorRender(CMapObjGroup* group, uint32_t index) {
             draw.m_count = batch.m_indexCount;
             draw.m_minIndex = batch.m_vertexStart;
             draw.m_maxIndex = batch.m_vertexEnd;
+            ++WmoRun::submitted;
+            if (WmoRun::enabled && !material.m_blendMode && i >= group->m_transparencyBatchesCount &&
+                g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan) {
+                const uint32_t start = i;
+                const uint32_t split = group->m_transparencyBatchesCount + group->m_intBatchCount;
+                const uint32_t count = static_cast<uint32_t>(group->m_batchListCount);
+                const uint32_t end = interiorBatch && split < count ? split : count;
+                WmoRun::Extend(draw, group->m_batchList, i, end, index == 0, &CMapObj::CullBatch);
+                WmoRun::merged += i - start;
+            }
             g_theGxDevicePtr->Draw(&draw, 1);
             continue;
         }

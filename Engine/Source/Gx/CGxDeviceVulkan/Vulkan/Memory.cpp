@@ -1,6 +1,8 @@
 // Device memory: the memory-type choice, a sub-allocator over a few large blocks, and buffers.
 #include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/Memory/Internal.hpp"
 
+#include "Engine/Source/Gx/GxTerrainBudget.h"
+
 using namespace gxvk::vk::memory::detail;
 
 namespace gxvk::vk::memory
@@ -32,9 +34,8 @@ namespace gxvk::vk::memory
 
         LogTable();
 
-        // Resolved against "any resource" here, for the log and for the decline. Each Allocate()
-        // resolves again against its own memoryTypeBits, because a resource is allowed to exclude
-        // the type that suits most others, and the answer for it may then differ.
+        // Resolved against any resource here, for the log and the decline; each Allocate() resolves again
+        // against its own memoryTypeBits, since a resource may exclude the type that suits most others.
         bool ok = true;
         const Where wheres[] = { Where::DeviceLocal, Where::HostVisible, Where::Stream };
         for (Where w : wheres)
@@ -62,6 +63,14 @@ namespace gxvk::vk::memory
             return false;
         }
 
+        GxTerrainBudget::discreteHeapBytes = 0;
+        if (props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
+            for (uint32_t i = 0; i < s.props.memoryHeapCount; ++i) {
+                const auto& heap = s.props.memoryHeaps[i];
+                if ((heap.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) && heap.size > GxTerrainBudget::discreteHeapBytes)
+                    GxTerrainBudget::discreteHeapBytes = heap.size;
+            }
+        }
         s.ready = true;
         return true;
     }
@@ -69,6 +78,7 @@ namespace gxvk::vk::memory
     void Shutdown()
     {
         if (!s.ready) return;
+        GxTerrainBudget::discreteHeapBytes = 0;
         DestroyBuffer(s.staging);
         const loader::Device& d = *s.dapi;
         uint32_t live = 0;
@@ -103,19 +113,7 @@ namespace gxvk::vk::memory
             return false;
         }
 
-        // Alignment. req.alignment is the offset the resource must be bound at, and it is not a
-        // suggestion: a buffer bound at a misaligned offset is invalid usage that most drivers
-        // accept silently, after which the GPU reads from the rounded-down address.
-        //
-        // bufferImageGranularity. Allocate() is not told whether the caller is binding a buffer or
-        // an image, so no two sub-allocations may ever share a granularity page: every start is
-        // aligned to the granularity and every size padded to it. Then a linear buffer and an
-        // optimal-tiling image can never be neighbours within one page, whichever the caller made.
-        // On NVIDIA the granularity is 1 and this costs nothing; where it is larger it costs at most
-        // one page of slack per allocation.
-        //
-        // nonCoherentAtomSize is not folded in: FlushHost() rounds its own range to the atom and
-        // clamps to the block, so it needs no help from placement.
+        // Alignment: req.alignment is where the resource must be bound and is not a suggestion (a misaligned buffer is invalid usage most drivers accept silently). bufferImageGranularity: Allocate() is not told whether a buffer or an image is bound, so every start is aligned to the granularity and every size padded to it, and a linear buffer and an optimal image can never share a page. nonCoherentAtomSize is not folded in: FlushHost() rounds its own range.
         const VkDeviceSize align  = req.alignment > s.granularity ? req.alignment : s.granularity;
         const VkDeviceSize padded = RoundUp(req.size, s.granularity);
 
@@ -203,9 +201,8 @@ namespace gxvk::vk::memory
     {
         if (!s.ready) return;
         ++s.tick;
-        // A block that has stayed empty for kReturnAfterTicks presents goes back to the driver,
-        // except the kSpareBlocks lowest-indexed empty ones per (type, class). A dedicated block
-        // never waits here (Free() releases it the moment it empties).
+        // A block empty for kReturnAfterTicks presents goes back to the driver, except the kSpareBlocks
+        // lowest-indexed empty ones per (type, class); a dedicated block never waits (Free() releases it).
         for (uint32_t i = 0; i < kMaxSlots; ++i)
         {
             const Slot& slot = s.slots[i];
@@ -345,10 +342,8 @@ namespace gxvk::vk::memory
         if (slot.memory != block.memory || !slot.base) return true;
         if (slot.flags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) return true;
 
-        // The range rules for a non-coherent flush: offset a multiple of nonCoherentAtomSize, and
-        // size either a multiple of it or reaching exactly the end of the allocation. Round out to
-        // the atom, and use VK_WHOLE_SIZE when rounding would pass the end -- a block's capacity
-        // need not itself be a multiple of the atom.
+        // The range rules for a non-coherent flush: offset a multiple of nonCoherentAtomSize, size a multiple
+        // of it or reaching the allocation's end; use VK_WHOLE_SIZE when rounding would pass the end.
         const VkDeviceSize start = RoundDown(block.offset, s.atom);
         const VkDeviceSize end   = RoundUp(block.offset + block.size, s.atom);
 

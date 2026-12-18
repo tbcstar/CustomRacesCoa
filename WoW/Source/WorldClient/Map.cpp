@@ -6,6 +6,9 @@
 #include "CoA/Source/Modules/CameraClient.h"
 #include "WoW/Source/WorldClient/WorldLightingConstants.h"
 #include "WoW/Source/WorldClient/WorldConstants.h"
+#include "WoW/Source/WorldClient/TerrainStreamRadius.h"
+#include "WoW/Source/WorldClient/TerrainVisibility.h"
+#include "Engine/Source/Base/TurnCosts.h"
 #include "Engine/Source/ShaderEffect/ShadowCache.h"
 #if defined(_MSC_VER)
 #include <malloc.h>
@@ -1956,21 +1959,17 @@ void CMap::ProcessDetailDoodadUpdateList() {
 // VERIFY: 21d0bf10 auto
 // OFFSET: 0x007B5500
 void CMap::ProcessRenderChunkUpdateList() {
-    CMapRenderChunk* renderChunk = CMap::s_mapRenderChunkUpdateList.Head();
-
-    while (renderChunk) {
-        renderChunk->m_lastUpdateTime = FrameTime::s_tickTimeSec + renderChunk->m_lastUpdateTime;
-        CMapRenderChunk* next = CMap::s_mapRenderChunkUpdateList.Next(renderChunk);
-
-        if (renderChunk->m_lastUpdateTime > 2.0f) {
-            renderChunk->FreeBuf();
-        }
-
-        if (!renderChunk->m_chunkBuf) {
-            renderChunk->m_renderChunkLink.Unlink();
-        }
-
-        renderChunk = next;
+    // Give a turn back to a recently seen view time to reuse its geometry.
+    // The fixed buffer pool still bounds residency. Under pressure, age normally.
+    const float keepSeconds = World::s_farClip >= 3500.f && g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan &&
+        CMapRenderChunk::s_chunkBufBlockFreeList.Head() ? 30.f : 2.f;
+    if (FrameTime::s_tickTimeSec > 0.f)
+        TerrainVisibility::resourceClock += FrameTime::s_tickTimeSec;
+    while (auto* renderChunk = CMap::s_mapRenderChunkUpdateList.Head()) {
+        if (renderChunk->m_chunkBuf &&
+            !TerrainVisibility::Expired(renderChunk->m_lastUpdateTime, keepSeconds)) break;
+        renderChunk->FreeBuf();
+        renderChunk->m_renderChunkLink.Unlink();
     }
 }
 
@@ -2023,6 +2022,10 @@ void CMap::PrepareMapDoodadDefs() {
 // VERIFY: d6c4755a manual
 // OFFSET: 0x007B5950
 void CMap::PreUpdateAreas(bool addToScene) {
+    const auto horizonOnly = [](int x, int y) {
+        return g_terrainDetailWindow.UseHorizon(x, y, CMap::s_lowDetail.m_areas[64 * y + x] != nullptr);
+    };
+    g_horizonOnlyTiles = 0;
     int32_t maxY = CWorld::gbChunkRect.maxY >> 4;
     int32_t minX = CWorld::gbChunkRect.minX >> 4;
     int32_t minY = CWorld::gbChunkRect.minY >> 4;
@@ -2034,6 +2037,8 @@ void CMap::PreUpdateAreas(bool addToScene) {
     std::vector<CMapAreaEntry> entryStorage(64 * 64);
     CMapAreaEntry* entries = entryStorage.data();
 
+    TerrainVisibility::Begin(addToScene && !CMap::bPreload && !CMap::s_isStreamingMode &&
+        World::s_farClip >= 3500.f && g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan);
     CMap::ClearChunkSortList();
     CMap::ProcessChunkLiquidUpdateList();
     CMap::ProcessRenderChunkUpdateList();
@@ -2046,13 +2051,15 @@ void CMap::PreUpdateAreas(bool addToScene) {
         CMapArea* area = static_cast<CMapArea*>(link->m_owner);
         CMapBaseObjLink* next = CMap::s_unk_ADFBEC.Next(link);
 
-        if (area->m_index.x >= minX && area->m_index.x <= maxX && area->m_index.y >= minY && area->m_index.y <= maxY) {
+        if (area->m_index.x >= minX && area->m_index.x <= maxX && area->m_index.y >= minY && area->m_index.y <= maxY &&
+            !horizonOnly(area->m_index.x, area->m_index.y)) {
             C2Vector pos(World::s_currentWorldPos.x, World::s_currentWorldPos.y);
             entries[entryCount].m_dist = NTempest::DistanceSquared(area->m_bounds, pos);
             entries[entryCount].m_area = area;
             entryCount++;
         } else if (!area->m_asyncObject || !area->m_asyncObject->m_isCurrent) {
             CMap::FreeBaseObjLink(link);
+            TurnCosts::Scope timer(TurnCosts::TilePurge);
             CMap::PurgeArea(area);
         }
 
@@ -2063,7 +2070,12 @@ void CMap::PreUpdateAreas(bool addToScene) {
         for (int32_t x = minX < 0 ? 0 : minX; x <= maxX && x < 64; x++) {
             int32_t index = 64 * y + x;
 
-            if ((CMap::m_areaInfo[index].m_flags & 1) && !CMap::m_areaTable[index]) {
+            if (!(CMap::m_areaInfo[index].m_flags & 1)) continue;
+            if (horizonOnly(x, y)) {
+                ++g_horizonOnlyTiles;
+                continue;
+            }
+            if (!CMap::m_areaTable[index]) {
                 CMapArea* area = CMap::PrepareArea(x, y);
                 C2Vector pos(World::s_currentWorldPos.x, World::s_currentWorldPos.y);
                 entries[entryCount].m_area = area;
@@ -2072,6 +2084,9 @@ void CMap::PreUpdateAreas(bool addToScene) {
             }
         }
     }
+
+    extern uint32_t g_perfAreasInRange; // World.cpp WorldPerfTick
+    g_perfAreasInRange = static_cast<uint32_t>(entryCount);
 
     if (entryCount) {
         qsort(entries, entryCount, sizeof(CMapAreaEntry), CompareAreaEntries);
@@ -2085,6 +2100,7 @@ void CMap::PreUpdateAreas(bool addToScene) {
         CMapArea* area = entries[i].m_area;
 
         if (!area->m_fileBuffer) {
+            TurnCosts::Scope timer(TurnCosts::TileLoad);
             CMap::LoadArea(area);
         }
 
@@ -2098,6 +2114,7 @@ void CMap::PreUpdateAreas(bool addToScene) {
         rect.maxY = 16 * area->m_index.y + 15;
 
         if (rect.minX <= CWorld::chunkRect.maxX && rect.minY <= CWorld::chunkRect.maxY && rect.maxX >= CWorld::chunkRect.minX && rect.maxY >= CWorld::chunkRect.minY && waitForLoad && area->m_asyncObject) {
+            TurnCosts::Scope timer(TurnCosts::TileWait);
             AsyncFileReadWait(area->m_asyncObject);
         }
 
@@ -2114,6 +2131,7 @@ void CMap::PreUpdateAreas(bool addToScene) {
         }
     }
 
+    TerrainVisibility::FinishGround();
     if (CMap::s_isStreamingMode) {
         AsyncFile::EnterQueueLock();
 
@@ -2331,19 +2349,35 @@ void CMap::PrepareMapObjDefs(bool addToScene) {
 // OFFSET: 0x007B6B00
 void CMap::PrepareUpdate(bool addToScene) {
     if (CWorld::status.m_chunksChanged) {
+        TurnCosts::Scope timer(TurnCosts::Purge);
         CMap::PurgeMaps();
     }
 
     CMap::bspRecurseCount = 0;
     CMap::mapGetFacetsCount = 0;
     CMap::oldSelectLightParm = 0;
-    CMapChunkLiquidBuf::Update(FrameTime::s_tickTimeSec);
-    CMapObj::PrepareUpdate();
-    CMapRenderChunk::PurgeChunkBufBlocks();
-    CMap::PreUpdateAreas(addToScene);
-    CMap::PrepareMapObjDefs(addToScene);
-    CMap::PrepareMapDoodadDefs();
-    CMap::PrepareEntitys(addToScene);
+    {
+        TurnCosts::Scope timer(TurnCosts::MapObjects);
+        CMapChunkLiquidBuf::Update(FrameTime::s_tickTimeSec);
+        CMapObj::PrepareUpdate();
+        CMapRenderChunk::PurgeChunkBufBlocks();
+    }
+    {
+        TurnCosts::Scope timer(TurnCosts::Areas);
+        CMap::PreUpdateAreas(addToScene);
+    }
+    {
+        TurnCosts::Scope timer(TurnCosts::Definitions);
+        CMap::PrepareMapObjDefs(addToScene);
+    }
+    {
+        TurnCosts::Scope timer(TurnCosts::Props);
+        CMap::PrepareMapDoodadDefs();
+    }
+    {
+        TurnCosts::Scope timer(TurnCosts::Entities);
+        CMap::PrepareEntitys(addToScene);
+    }
 
     if (!CMap::bPreload) {
         return;

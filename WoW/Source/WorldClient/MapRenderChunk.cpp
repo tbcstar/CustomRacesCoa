@@ -1,4 +1,6 @@
 #include "MapRenderChunk.h"
+#include "TerrainHorizon.h"
+#include "Engine/Source/Gx/GxTerrainBudget.h"
 #include "WoW/Source/WorldClient/HD/HdTerrain.h"
 #include "CoA/Source/Modules/Graphics.h"
 #include "CoA/Source/Modules/TerrainScaleClient.h"
@@ -598,6 +600,8 @@ void CMapRenderChunk::UpdatePools() {
 
     int32_t radius = 1 - static_cast<int32_t>(World::s_farClip * -OO_COORD_TO_CHUNK);
     uint32_t count = (2 * radius * radius + 1) & ~1u;
+    count += GxTerrainBudget::ExtraCells(g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan,
+                                         World::s_farClip, GxTerrainBudget::discreteHeapBytes);
 
     CMapRenderChunk::s_pnEstimateVertex = 145 * count;
     CMapRenderChunk::s_pnEstimateIndex = 768 * count;
@@ -778,6 +782,17 @@ void CMapRenderChunk::RenderSolidVertexPixelShader() {
 // OFFSET: 0x007D3F70
 void CMapRenderChunk::RenderPrep() {
     if (!this->m_chunkBuf) {
+        if (!TerrainHorizon::warming) {
+            ++TerrainHorizon::cold;
+            if (const auto* c = this->m_mapChunks[0]) {
+                const auto d = c->m_sphere.c - CWorldScene::s_activeWorldView;
+                if (d.x*d.x + d.y*d.y > 2400.f * 2400.f) {
+                    ++TerrainHorizon::distantCold;
+                    if (c->m_header->m_holes || TerrainHorizon::MissingSurface(c->m_cOffset.x, c->m_cOffset.y))
+                        ++TerrainHorizon::fallbackCold;
+                }
+            }
+        }
         this->m_chunkBuf = CMapRenderChunk::AllocBuf(this->m_unkFlags & 0x3, this);
     }
 
@@ -1893,6 +1908,7 @@ void CMapRenderChunk::AllocShadowTexture() {
 // VERIFY: fad6a25c manual
 // OFFSET: 0x007B9F90
 void CMapRenderChunk::AllocShaderTexture() {
+    if (!TerrainHorizon::warming) ++TerrainHorizon::blends;
     if (this->m_terrainBlendTexture) {
         HandleClose(reinterpret_cast<HOBJECT>(this->m_terrainBlendTexture));
     }

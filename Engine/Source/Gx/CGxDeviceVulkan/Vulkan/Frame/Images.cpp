@@ -15,6 +15,8 @@ namespace gxvk::vk::frame::detail
         if (!s.dapi || !s.device) return;
         const loader::Device& d = *s.dapi;
         present::Drop();
+        memory::DestroyBuffer(s.layer);
+        s.layerImage = VK_NULL_HANDLE;
         if (s.scene.handle != VK_NULL_HANDLE)
         {
             DropFramebuffersOf(s.scene.handle, false);
@@ -42,9 +44,8 @@ namespace gxvk::vk::frame::detail
         const loader::Device& d = *h.dapi;
         if (s.imageCount || s.scene.handle != VK_NULL_HANDLE)
         {
-            // Earlier frames may still be presenting from these images or drawing into the scene.
-            // Only the submitted frames' retirements are collected: the open frame may have named
-            // a retired resource in commands not yet submitted.
+            // Earlier frames may still be presenting from these images or drawing into the scene, so only the
+            // submitted frames' retirements are collected (the open frame may have named a retired resource).
             d.DeviceWaitIdle(s.device);
             s.completed = s.submitted;
             CollectRetired(false);
@@ -100,10 +101,8 @@ namespace gxvk::vk::frame::detail
         s.format     = h.format;
         s.swapGen    = context::SwapchainGeneration();
 
-        // The scene: the engine's back buffer, an offscreen image of the swapchain's size that every
-        // draw lands on and the present pass shows. Born UNDEFINED: its first pass clears it. Without
-        // it (the textures are not up: the draw path failed) nothing is drawn or presented, and the
-        // next frame tries again.
+        // The scene: the engine's back buffer, an offscreen image of the swapchain's size that every draw
+        // lands on and the present pass shows, born UNDEFINED; without it nothing is drawn and the frame retries.
         if (!texture::CreateTarget(h.extent.width, h.extent.height, 1, false, kSceneFormat, s.scene))
         {
             if (!s.loggedNoScene)
@@ -142,10 +141,8 @@ namespace gxvk::vk::frame::detail
             ++s.stats.noImage;
             return false;
         }
-        // A bounded wait: a surface in a fullscreen handoff (the window minimised or restored by
-        // the system) may hold the acquire; the frame then goes on without an image and tries
-        // again next time. OUT_OF_DATE is a rebuild; SURFACE_LOST a rebuild of the surface as well.
-        // The semaphore stays unsignalled on every failure, so the slot keeps it.
+        // A bounded wait: a surface in a fullscreen handoff may hold the acquire, and the frame then goes on
+        // without an image; OUT_OF_DATE rebuilds, SURFACE_LOST rebuilds the surface too.
         uint32_t image = 0;
         VkResult r = s.dapi->AcquireNextImageKHR(s.device, h->swapchain, kAcquireTimeoutNs, slot.imageAvailable, VK_NULL_HANDLE, &image);
         if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR || r == VK_TIMEOUT || r == VK_NOT_READY)

@@ -1,4 +1,12 @@
 #include "Engine/Source/Os/OsMemory.h"
+#include "Engine/Source/Base/FrameBudget.h"
+#include "RigidLayer.h"
+#include "Engine/Source/Gx/GxRigid.h"
+#include "Engine/Source/Gx/GxRecording.h"
+#include "WoW/Source/WorldClient/TerrainStreamRadius.h"
+#include "GroundProbe.h"
+#include <chrono>
+#include <cstring>
 #include <cfloat>
 #include "CoA/Source/Modules/Graphics.h"
 #include "CWorldSceneRender.h"
@@ -71,6 +79,7 @@ void CWorldScene::RenderCollisionDebug() {
 // VERIFY: cd492c82 manual
 // OFFSET: 0x0079A870
 void CWorldScene::Render(const C3Vector& cameraPos, float time) {
+    FrameBudget::Scope stage(FrameBudget::Setup);
     if (!CWorldScene::s_viewerMapObjDef) {
         CWorldScene::ComputeExteriorSortDistances();
     }
@@ -80,6 +89,8 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time) {
     g_theGxDevicePtr->XformPush(GxXform_World);
 
     CWorldScene::s_unused_CD8774 = 0;
+    GroundDepth::Begin(g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan &&
+        !CWorldScene::s_viewerMapObjDef && World::s_farClip >= 3500.f);
     CWorldScene::s_chunksRendered = 0;
     CWorldScene::nDoodadsRendered = 0;
     CWorldScene::s_unused_CD8624 = 0;
@@ -100,6 +111,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time) {
         CWorldScene::s_clipBuffer[i] = -1000000.0f;
     }
 
+    stage.Set(FrameBudget::Cull);
     CWorldOcclusion::ClearVolumes();
     CWorldScene::AddWorldOccluders();
 
@@ -155,6 +167,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time) {
     CWorldScene::CullMapObjDefGroup();
     CWorldScene::UpdateSortedModels();
     CWorldScene::sortTable.m_pendingExteriorGroupList.UnlinkAll();
+    stage.Set(FrameBudget::Clear);
 
     DayNight::DNInfo* info = DayNight::GetInfo();
     CImVector clearColor;
@@ -189,6 +202,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time) {
     CM2Scene* scene = World::s_m2Scene;
 
     if (scene) {
+        FrameBudget::Scope part(FrameBudget::Animate);
         scene->m_flags |= 0x1;
         scene->AdvanceTime(static_cast<uint32_t>(CMath::fint_(time * 1000.0f)));
         CoaHeapCheck("before M2 Animate");
@@ -198,12 +212,108 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time) {
     }
 
     CGUnit_C::UpdateMissileTrajectoryTargeting();
-    CShadowQuery::Update();
+    {
+        FrameBudget::Scope part(FrameBudget::Shadows);
+        CShadowQuery::Update();
+    }
     CShaderEffect::UpdateProjMatrix();
     CWorldScene::ApplyFogState();
-    CWorldScene::RenderChunks();
-    CWorldScene::RenderMapObjDefGroups();
-    CWorldScene::RenderHorizon();
+    stage.Set(FrameBudget::Setup);
+    // Reuse the opaque outdoor layer only; a moved camera or live lighting,
+    // animation or streaming latency blocks it.
+    using Clock = std::chrono::steady_clock;
+    static Clock::time_point refreshed;
+    static bool valid = false;
+    static unsigned age = 0;
+    static C44Matrix previousView, previousProjection;
+    static C3Vector previousEye;
+    static CBoundingBox previousViewport;
+    static int32_t previousMap = -1;
+    static uint32_t previousChunks = 0;
+    static uint64_t previousFlags = 0;
+    static bool stable = false;
+    const auto& viewStack = g_theGxDevicePtr->m_xforms[GxXform_View];
+    const auto& view = viewStack.m_mtx[viewStack.m_level];
+    const auto& projection = g_theGxDevicePtr->m_projection;
+    const auto& viewport = g_theGxDevicePtr->m_viewport;
+    const bool eligible = GxRecording::reuseWorld && g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan &&
+        !s_viewerMapObjDef && !s_liquidTypeId && !s_highlightedObjectGuid.m_guid &&
+        !(CWorld::enables & (Enable_ShowNormals | Enable_Portals)) &&
+        (CWorld::enables & Enable_MapObjs) && (CWorld::enables & Enable_Chunks) &&
+        s_chunksRendered >= 1024 && CMap::enableTerrainShaderVertex;
+    GroundDepth::View survey{};
+    if (GroundDepth::collecting && eligible) {
+        const auto transform = view * g_theGxDevicePtr->m_projNative;
+        static_assert(sizeof transform == sizeof survey.m);
+        std::memcpy(survey.m, &transform, sizeof transform);
+        survey.left = viewport.m_x.m_l;
+        survey.right = viewport.m_x.m_h;
+        survey.top = 1.f - viewport.m_y.m_h;
+        survey.bottom = 1.f - viewport.m_y.m_l;
+        survey.minZ = viewport.m_z.m_l;
+        survey.maxZ = viewport.m_z.m_h;
+    }
+    const bool same = eligible && stable && previousMap == s_mapId && previousChunks == s_chunksRendered &&
+        previousFlags == CWorld::enables &&
+        !std::memcmp(&previousEye, &s_activeWorldView, sizeof previousEye) &&
+        !std::memcmp(&previousView, &view, sizeof view) &&
+        !std::memcmp(&previousProjection, &projection, sizeof projection) &&
+        !std::memcmp(&previousViewport, &viewport, sizeof viewport);
+    GxRecording::cameraChanged = eligible && stable && previousMap == s_mapId &&
+        (std::memcmp(&previousEye, &s_activeWorldView, sizeof previousEye) ||
+         std::memcmp(&previousView, &view, sizeof view) ||
+         std::memcmp(&previousProjection, &projection, sizeof projection));
+    GxRecording::restored = same && valid && age < 5 &&
+        Clock::now() - refreshed < std::chrono::milliseconds(150) && GxRecording::WorldLayer(true);
+    RigidDepth::Start(GxRecording::restored);
+    g_previousWorldRestored = GxRecording::restored;
+    stable = eligible;
+    if (eligible && !same) {
+        previousMap = s_mapId;
+        previousFlags = CWorld::enables;
+        previousChunks = s_chunksRendered;
+        previousEye = s_activeWorldView;
+        previousView = view;
+        previousProjection = projection;
+        previousViewport = viewport;
+    }
+    if (GxRecording::restored) {
+        ++age;
+        ++GxRecording::reused;
+    } else {
+        valid = false;
+    }
+
+    {
+        FrameBudget::Scope part(FrameBudget::Terrain);
+        if (GxRecording::restored) CWorldScene::RenderChunks();
+        else GxRecording::terrain.Run(g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan, GxRecording::sceneMode,
+            [] { CWorldScene::RenderChunks(); });
+    }
+    {
+        FrameBudget::Scope part(FrameBudget::Buildings);
+        if (GxRecording::restored) CWorldScene::RenderMapObjDefGroups();
+        else GxRecording::buildings.Run(g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan, GxRecording::mode,
+            [] { CWorldScene::RenderMapObjDefGroups(); });
+    }
+    stage.Set(FrameBudget::Depth);
+    if (GroundDepth::collecting && eligible) GroundDepth::Capture(survey,
+        {s_activeWorldView.x, s_activeWorldView.y, s_activeWorldView.z});
+    GroundDepth::collecting = false;
+    if (same && !GxRecording::restored && GxRecording::WorldLayer(false)) {
+        valid = true;
+        refreshed = Clock::now();
+        age = 0;
+        ++GxRecording::captures;
+    }
+    if (valid && GxRigid::enabled && World::s_farClip >= 3500.f)
+        RigidDepth::Layer(GxRecording::restored);
+    {
+        FrameBudget::Scope part(FrameBudget::Horizon);
+        CWorldScene::RenderHorizon();
+    }
+    GxRecording::restored = false;
+    stage.Set(FrameBudget::Sky);
 
     if (CWorldScene::s_unk_ADF570.m_maxViewDepth >= 0.0f) {
         if (CWorldScene::s_exteriorPortalViews.Count()) {
@@ -225,12 +335,18 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time) {
         }
     }
 
-    CWorldScene::RenderEntitys();
-    Liquid::UpdateProceduralTextures();
-    CWorldScene::PrepareLiquidInstances();
+    stage.Set(FrameBudget::Liquids);
+    {
+        FrameBudget::Scope part(FrameBudget::Units);
+        CWorldScene::RenderEntitys();
+    }
+    {
+        Liquid::UpdateProceduralTextures();
+        CWorldScene::PrepareLiquidInstances();
 
-    if ((CWorld::enables & 0x1000000) && CWorldScene::s_liquidRenderer) {
-        CWorldScene::s_liquidRenderer->Flush(CWorldScene::s_activeWorldView, 0);
+        if ((CWorld::enables & 0x1000000) && CWorldScene::s_liquidRenderer) {
+            CWorldScene::s_liquidRenderer->Flush(CWorldScene::s_activeWorldView, 0);
+        }
     }
 
     CAaBox weatherBounds;

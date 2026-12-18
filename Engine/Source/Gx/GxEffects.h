@@ -6,33 +6,8 @@
 
 class CGxTex;
 
-// Not in the original 3.3.5a binary. Full-screen post passes over the world for effects the engine's own Gx
-// pipeline cannot express (float targets, many samplers, a constant file, the world's depth as a texture):
-// Lumenveil's fog, lights and water. A backend that has them returns a device from GxEffects::Get(); the others
-// return null and the effects stay off. Vulkan is the only one so far.
-//
-// The passes run between the world's draws, on the render thread, while the world's own target is bound: a pass
-// with no target draws onto that target, CopyColor and CopyDepth copy it.
-//
-// A program is a SPIR-V fragment module drawn over a full-screen triangle, with this interface:
-//
-//   layout(location = 0) in vec2 uv;                          // 0,0 the top left of the viewport, 1,1 the bottom right
-//   layout(set = 0, binding = 0..15) uniform sampler2D tN;    // or sampler3D: the pass's textures by slot
-//   layout(set = 0, binding = 16) uniform Constants { vec4 c[kMaxConstantRows]; };
-//   layout(location = 0) out vec4 colour;
-//
-// gl_FragCoord is in target pixels, its centre at +0.5 (D3D9's VPOS is at the integer; subtract 0.5).
-//
-// A pass may instead draw points: a vertex program run `points` times (its index in gl_VertexIndex, no vertex
-// buffer) that writes gl_Position and gl_PointSize, with the same textures and constants as the fragment program.
-//
-// A Compute is a SPIR-V compute module run over `groups` work groups, with the same textures and constants plus:
-//
-//   layout(set = 0, binding = 17..24, rgba16f) uniform image2D iN;   // the compute's storage textures by slot
-//   layout(push_constant) uniform Push { ... };                      // up to kMaxPushBytes
-//
-// Each storage texture is read and written in place (imageLoad / imageStore); the compute must not use an empty
-// image slot. Every write of an earlier pass or compute is visible to it, and its writes to the passes after it.
+// Full-screen / point / compute pass API; Get() is null on backends without it (Vulkan only so far).
+// The shader interface (bindings 0-15/16-24, uv, gl_FragCoord, points) is in docs/2026-12-18-gx-effects-interface.md.
 namespace GxEffects {
 
 constexpr uint32_t kMaxTextures = 16;
@@ -137,9 +112,8 @@ class Device {
     virtual bool Draw(const Pass& pass) = 0;
     virtual bool Dispatch(const Compute& compute) = 0;
 
-    // The world's current target: its size, and copies of its colour and depth. CopyColor copies a rectangle of
-    // it (a zero width: all of it) onto the whole destination, scaling with a linear or point filter (D3D9's
-    // StretchRect); CopyDepth needs a Format::Depth texture of exactly the target's size.
+    // The world's current target: its size, and copies of its colour and depth. CopyColor scales a rectangle (a
+    // zero width: all of it) like D3D9's StretchRect; CopyDepth needs Format::Depth at the exact target size.
     virtual bool TargetSize(uint32_t& width, uint32_t& height) = 0;
     virtual bool CopyColor(Texture* destination, int32_t x = 0, int32_t y = 0, uint32_t width = 0, uint32_t height = 0, bool linear = true) = 0;
     virtual bool CopyDepth(Texture* destination) = 0;
@@ -148,9 +122,8 @@ class Device {
     // lie. For tests and rare probes only.
     virtual bool Read(Texture* texture, uint32_t x, uint32_t y, uint32_t width, uint32_t height, void* out) = 0;
 
-    // The same without the wait, for a target of any format: BeginRead records the copy and returns a handle (null
-    // when it cannot); PollRead gives the texels (width * height * the format's bytes) and frees the handle once the
-    // GPU has run that frame, a frame or two later, and is false until then; CancelRead drops a handle unread.
+    // The same without the wait, for a target of any format: BeginRead returns a handle (null if it cannot),
+    // PollRead gives the texels once the GPU ran that frame (false until then) and frees it, CancelRead drops it.
     virtual Readback* BeginRead(Texture* texture, uint32_t x, uint32_t y, uint32_t width, uint32_t height) = 0;
     virtual bool PollRead(Readback* read, void* out) = 0;
     virtual void CancelRead(Readback* read) = 0;
@@ -161,10 +134,8 @@ class Device {
     virtual void ShaderFolder(char* folder, size_t size) = 0;
 };
 
-// Stage `stage` of the engine's own draws (the client's shaders sampling GxRs_Texture0 + stage) reads `texture` instead
-// of the stage's texture, with a point or linear filter and clamped or repeated edges, until it is cleared (null). For
-// the HD materials that read a pass's result (the water reads the world's depth and image). The draw's shader must sample
-// the stage; the texture must not be a target of the draw. mips: filter between its mip levels (trilinear).
+// Stage `stage` of the engine's own draws samples `texture` until cleared (null): the HD materials that read a pass's
+// result. `linear`/`wrap` are filter/edges; `mips` is trilinear between its levels. The texture must not be its target.
 void SetDrawTexture(uint32_t stage, Texture* texture, bool linear = false, bool wrap = false, bool mips = false);
 
 // While on, the engine's draws write depth whatever their own state says (Lumenveil turns it on through the liquid

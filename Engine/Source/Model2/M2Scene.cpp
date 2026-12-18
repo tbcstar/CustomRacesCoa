@@ -1,16 +1,22 @@
 #include "Engine/Source/Os/OsMemory.h"
 #include "Engine/Source/Model2/EsteriaHooks.h"
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <new>
+#include <vector>
 #include <xmmintrin.h>
 #include <windows.h>
 #include <cstdio>
 #include "Engine/Source/Model2/M2Scene.h"
 #include "Engine/Source/Base/ObjectAlloc.h"
+#include "Engine/Source/Base/TurnCosts.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
+#include "Engine/Source/Gx/GxRigid.h"
+#include "Engine/Source/Model2/ModelPreparation.h"
+#include "Engine/Source/Model2/WorldDoodads.h"
 #include "Engine/Source/Model2/M2Cache.h"
 #include "Engine/Source/Model2/M2Light.h"
 #include "Engine/Source/Model2/M2Model.h"
@@ -39,7 +45,8 @@ uint32_t CM2Scene::s_optFlags = 0xFFFFFFFF;
 static const float s_lightGridScale = 0.05f;
 
 // STATIC: 0x00D40DA0
-static uint32_t s_doodadHash[251];
+// Sized per frame from the group count; the fixed 251 slots overflowed on dense doodad sets.
+static std::vector<uint32_t> s_doodadHash;
 
 // CoA: set by CoA::AttachFixesClient (the SMSG 0x65C marker path).
 const char* (*g_m2DuplicateModelHook)();
@@ -207,22 +214,20 @@ void CM2Scene::SetProjectTextureCallback(void (*callback)(const CAaBox&, const C
 // VERIFY: 48d6ecf1 manual
 // OFFSET: 0x0081CC50
 static uint32_t __stdcall HashDoodadElement(const M2Element* element) {
-    const CM2Model* model = element->m_model;
-    const CM2Lighting* lighting = model->m_currentLighting;
-    uint32_t colorIndex = element->m_batch->m_colorIndex;
+    // Hash stable group identity. The old raw lighting offsets read different
+    // fields on x64. SortDoodad still verifies exact material and lighting equality.
+    const uintptr_t mesh = reinterpret_cast<uintptr_t>(element->m_model->m_shared);
+    uint32_t hash = static_cast<uint32_t>(mesh >> 4) ^ (element->m_index * 0x9E3779B1u);
+    const CM2Lighting* lighting = element->m_model->m_currentLighting;
 
-    const uint32_t* light = reinterpret_cast<const uint32_t*>(lighting);
-    uint32_t hash = light[23] + 19 * (light[22] + 19 * (light[21] + 19 * (light[26] + 19 * (light[25] + 19 * (19 * (light[48] + 19 * (light[47] + 19 * (19 * (light[43] + 19 * (light[42] + 19 * (element->m_index + 19 * static_cast<uint32_t>(reinterpret_cast<uintptr_t>(model->m_shared))))) + light[46]))) + light[24])))));
-
-    if (colorIndex < model->m_shared->m_data->m_colors.m_count) {
-        const uint32_t* color = reinterpret_cast<const uint32_t*>(&model->m_colors[colorIndex].m_colorTrack.m_currentValue);
-        hash = color[2] + 19 * (color[1] + 19 * (19 * hash + color[0]));
+    for (unsigned i = 0; i < lighting->m_lightCount && i < 4; ++i) {
+        const uintptr_t key = reinterpret_cast<uintptr_t>(lighting->m_lights[i]);
+        hash = (hash ^ static_cast<uint32_t>(key >> 4)) * 0x9e3779b1u;
     }
 
-    const uint32_t* diffuse = reinterpret_cast<const uint32_t*>(&model->m_diffuseColor);
-    const uint32_t* emissive = reinterpret_cast<const uint32_t*>(&model->m_emissiveColor);
-
-    return reinterpret_cast<const uint32_t*>(&model->unk_01B8)[0] + 19 * (emissive[2] + 19 * (emissive[1] + 19 * (19 * (diffuse[2] + 19 * (diffuse[1] + 19 * (19 * hash + diffuse[0]))) + emissive[0])));
+    hash ^= hash >> 16;
+    hash *= 0x85ebca6bu;
+    return hash ^ (hash >> 13);
 }
 
 // VERIFY: 3a0615ca auto
@@ -966,6 +971,43 @@ int32_t CM2Scene::SortDoodad(uint32_t a, uint32_t b, const void* param) {
     const CM2Lighting* lightingA = modelA->m_currentLighting;
     const CM2Lighting* lightingB = modelB->m_currentLighting;
 
+    // Equality check only (the probe shares a slot, SortDoodadProxy does the ordering).
+    // Replacements and shader permutations must never borrow the first model's draw state.
+    if (elementA->m_batch != elementB->m_batch || elementA->m_skinSection != elementB->m_skinSection ||
+        elementA->m_effect != elementB->m_effect || elementA->m_alpha != elementB->m_alpha ||
+        elementA->m_vertexPermute != elementB->m_vertexPermute || elementA->m_pixelPermute != elementB->m_pixelPermute ||
+        elementA->m_shadowValue != elementB->m_shadowValue) {
+        return 1;
+    }
+
+    const M2Batch* sharedBatch = elementA->m_batch;
+    const M2Data* sharedData = modelA->m_shared->m_data;
+
+    for (uint32_t i = 0; i < sharedBatch->m_textureCount; ++i) {
+        const uint32_t combo = sharedBatch->m_textureComboIndex + i;
+
+        if (combo >= sharedData->m_textureCombos.m_count) {
+            return 1;
+        }
+
+        const uint32_t texture = sharedData->m_textureCombos[combo];
+
+        if (texture >= sharedData->m_textures.m_count || !modelA->m_textures || !modelB->m_textures ||
+            modelA->m_textures[texture] != modelB->m_textures[texture]) {
+            return 1;
+        }
+    }
+
+    if (!GxRigid::SameLights(*lightingA, *lightingB)) {
+        return 1;
+    }
+
+    if (lightingA != lightingB && (lightingA->m_flags != lightingB->m_flags ||
+        lightingA->m_fogDensity != lightingB->m_fogDensity || lightingA->m_fogScale != lightingB->m_fogScale ||
+        lightingA->m_sunDir != lightingB->m_sunDir || lightingA->m_sunSpecular != lightingB->m_sunSpecular)) {
+        return 1;
+    }
+
     if (lightingA != lightingB) {
         if (lightingB->m_fogStart > lightingA->m_fogStart) {
             return -1;
@@ -1702,6 +1744,19 @@ CM2Scene::~CM2Scene() {
     delete[] this->m_hitVerts;
 }
 
+// Keep Storm construction, ordering and indices. Reuse the high-water
+// allocation on subsequent frames without changing small UI scenes.
+static M2Element* NewDrawElement(TSGrowableArray<M2Element>& elements) {
+    if (elements.m_count == elements.m_alloc) {
+        if (const auto extra = WorldDoodads::DrawListIncrement(elements.m_count)) {
+            TurnCosts::Scope growth(TurnCosts::ListGrowth);
+            elements.Reserve(extra, 0);
+        }
+    }
+
+    return elements.New();
+}
+
 // VERIFY: 7bb79c57 manual
 // OFFSET: 0x00821930
 M2Element* CM2Scene::AddParticleElement(CParticleEmitter2* emitter, CM2Model* model, float depth, float alpha, int32_t split, uint32_t& index, uint32_t& additiveCount) {
@@ -1709,7 +1764,7 @@ M2Element* CM2Scene::AddParticleElement(CParticleEmitter2* emitter, CM2Model* mo
         return nullptr;
     }
 
-    M2Element* element = this->m_elements.New();
+    M2Element* element = NewDrawElement(this->m_elements);
 
     if (!element) {
         return nullptr;
@@ -1872,6 +1927,12 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
         int32_t optimized = optGeo != nullptr;
         int32_t depthSort = (this->m_cache->m_flags & 1) && !(model->m_flags & 1) && (model->m_fFlags & 0x40);
         uint32_t batchCount = optGeo ? optGeo->m_batchCount : skinData->m_batches.m_count;
+        // Legacy m_maxInstances describes duplicated 16-bit geometry. A Vulkan
+        // instance uses only the first mesh, so the placement list is what decides.
+        const bool worldRigid = GxRigid::enabled && !optimized && lighting->m_lightCount <= 4 &&
+            !(model->m_fFlags & 0x2000) && !model->m_attachParent && CShaderEffect::s_enableShaders &&
+            (this->m_cache->m_flags & 8) && g_theGxDevicePtr->DeviceApi() == GxApi_Vulkan &&
+            WorldDoodads::Contains(model);
 
         for (uint32_t i = 0; i < batchCount; i++) {
             M2Batch* batch;
@@ -1909,9 +1970,8 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
 
             M2Material* material = &data->m_materials[batch->m_materialIndex];
             int32_t projected = (batch->m_flags & 4) && this->m_projectTextureCallback;
-            // x64: the original indexes m_materials[index - layer] with 32-bit wrap-around, which for a layer past the index
-            // lands layer materials before this one; as a u32 index on x64 it reads 16 GB away. Pointer arithmetic keeps
-            // the original address.
+            // x64: m_materials[index - layer] wraps in 32 bits and lands before this material;
+            // pointer arithmetic keeps the original address instead of a 16 GB read.
             M2Material* baseMaterial = batch->m_materialLayer ? material - batch->m_materialLayer : material;
             int32_t transparent = baseMaterial->m_blendMode > M2BLEND_ALPHA_KEY || alpha < 0.99998999f;
             CShaderEffect* effect = optimized ? model->m_optGeo->m_effects[i] : model->m_shared->m_effects[i];
@@ -1920,7 +1980,7 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
                 continue;
             }
 
-            M2Element* element = this->m_elements.New();
+            M2Element* element = NewDrawElement(this->m_elements);
 
             if (!element) {
                 return 0;
@@ -1928,10 +1988,29 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
 
             if (projected) {
                 element->m_type = 1;
+            } else if (worldRigid && !transparent && alpha == 1.0f &&
+                       (batch->m_flags & 0x10) && !batch->m_materialLayer &&
+                       material->m_blendMode <= M2BLEND_ALPHA_KEY && !(material->m_flags & 0x18) &&
+                       section->m_boneCount == 1 && section->m_boneInfluences == 1 &&
+                       !data->m_textureTransforms.m_count && batch->m_textureCount <= 2) {
+                element->m_type = 2;
+                ++GxRigid::coverage.nativeCandidates;
+                if (lighting->m_lightCount) {
+                    ++GxRigid::coverage.litCandidates;
+                }
             } else if (!model->IsBatchDoodadCompatible(batch) || transparent) {
                 element->m_type = 0;
             } else {
                 element->m_type = 2;
+            }
+
+            if (GxRigid::enabled && !projected && !transparent) {
+                ++GxRigid::coverage.opaque;
+                GxRigid::coverage.modelFlag += (model->m_fFlags & 0x10) != 0;
+                GxRigid::coverage.batchFlag += (batch->m_flags & 0x10) != 0;
+                GxRigid::coverage.rigidSection += section->m_boneCount == 1 && section->m_boneInfluences == 1;
+                GxRigid::coverage.localLights += lighting->m_lightCount;
+                GxRigid::coverage.compatible += element->m_type == 2;
             }
 
             element->m_model = model;
@@ -2011,26 +2090,22 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
 
             element->m_sortDepth = sortDepth;
 
-            if (element->m_type == 2) {
-                this->m_doodadElements.New(elementIndex);
-            } else if (transparent == 1) {
-                if (projected) {
-                    if (!below) {
-                        this->m_passElements[1].New(elementIndex);
-                    } else {
-                        this->m_passElements[2].New(elementIndex);
-                    }
-                } else {
-                    if (above) {
-                        this->m_passElements[1].New(elementIndex);
-                    }
+            const unsigned mask = ModelPreparation::PassMask(element->m_type == 2, transparent != 0, projected != 0, above != 0, below != 0);
 
-                    if (below) {
-                        this->m_passElements[2].New(elementIndex);
-                    }
-                }
-            } else {
-                this->m_passElements[transparent].New(elementIndex);
+            if (mask & 8) {
+                this->m_doodadElements.New(elementIndex);
+            }
+
+            if (mask & 1) {
+                this->m_passElements[0].New(elementIndex);
+            }
+
+            if (mask & 2) {
+                this->m_passElements[1].New(elementIndex);
+            }
+
+            if (mask & 4) {
+                this->m_passElements[2].New(elementIndex);
             }
 
             elementIndex++;
@@ -2038,7 +2113,7 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
             if (depthSort && !projected && transparent >= 1 && !(material->m_flags & 0x10)) {
                 element->m_depth = FLT_MAX;
 
-                M2Element* copy = this->m_elements.New();
+                M2Element* copy = NewDrawElement(this->m_elements);
 
                 if (!copy) {
                     return 0;
@@ -2072,7 +2147,7 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
             }
 
             M2Material* material = &data->m_materials[ribbon->m_materialIndices[0]];
-            M2Element* element = this->m_elements.New();
+            M2Element* element = NewDrawElement(this->m_elements);
 
             if (!element) {
                 continue;
@@ -2105,7 +2180,7 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
         }
 
         if (model->m_drawCallback) {
-            M2Element* element = this->m_elements.New();
+            M2Element* element = NewDrawElement(this->m_elements);
 
             if (element) {
                 element->m_type = 5;
@@ -2195,18 +2270,17 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
     uint32_t doodadCount = this->m_doodadElements.m_count;
 
     if (doodadCount > 1) {
-        memset(s_doodadHash, 0xFF, sizeof(s_doodadHash));
+        const uint32_t hashMask = static_cast<uint32_t>(WorldDoodads::TableSize(doodadCount)) - 1;
+        s_doodadHash.assign(hashMask + 1, 0xFFFFFFFFu);
 
         for (uint32_t i = 0; i < doodadCount; i++) {
             uint32_t index = this->m_doodadElements.m_data[i];
             M2Element* element = &this->m_elements.m_data[index];
-            uint32_t start = HashDoodadElement(element) % (sizeof(s_doodadHash) / sizeof(s_doodadHash[0]));
+            uint32_t start = HashDoodadElement(element) & hashMask;
             uint32_t slot = start;
 
             while (true) {
-                if (++slot >= sizeof(s_doodadHash) / sizeof(s_doodadHash[0])) {
-                    slot = 0;
-                }
+                slot = (slot + 1) & hashMask;
 
                 uint32_t other = s_doodadHash[slot];
 

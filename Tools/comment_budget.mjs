@@ -23,15 +23,39 @@ export function trackedFiles(cwd = process.cwd()) {
     .filter((f) => !EXCLUDE.test(f));
 }
 
+// C++ raw strings (R"HLSL(...)HLSL") hold shader source, not prose, and a `//`
+// inside one opens a comment in the EMBEDDED language; blank those spans first.
+const RAW_OPEN = /(?:^|[^\w])(?:u8|u|U|L)?R"([^\s()\\]{0,16})\(/;
+
+function stripRaw(line, state) {
+  let text = '';
+  let rest = line;
+  for (;;) {
+    if (state.delim !== null) {
+      const close = rest.indexOf(`)${state.delim}"`);
+      if (close < 0) return text;
+      rest = rest.slice(close + state.delim.length + 2);
+      state.delim = null;
+      continue;
+    }
+    const m = RAW_OPEN.exec(rest);
+    if (!m) return text + rest;
+    text += `${rest.slice(0, m.index)} `;
+    rest = rest.slice(m.index + m[0].length);
+    state.delim = m[1];
+  }
+}
+
 // Counts PROSE runs. Exempt: a run starting at line 1 (file header), and
 // doc-annotation lines (`///`, `//!`) which are type info, not prose.
 export function longestRun(text) {
   const lines = text.split(/\r?\n/);
+  const raw = { delim: null };
   const isDoc = /^\s*(---|\/\/\/|\/\/!)/;
   const isComment = l => !isDoc.test(l) && /^\s*(--|\/\/)/.test(l);
   let run = 0, start = 0, max = 0, at = 0;
   for (let i = 0; i <= lines.length; i++) {
-    if (i < lines.length && isComment(lines[i])) {
+    if (i < lines.length && isComment(stripRaw(lines[i], raw))) {
       if (run === 0) start = i + 1;
       run++;
     } else {
