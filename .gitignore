@@ -416,3 +416,6 @@ CMakeSettings.json
 
 # dsh-openwolf agent workspace cache
 .dshwolf/
+
+# TeamFlow 运行日志（插件自有产物，非交付物；host 提交时另有 pathspec 强制排除）
+logs/teamflow/

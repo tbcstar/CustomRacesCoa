@@ -1,4 +1,5 @@
 #include "Grunt.h"
+#include "HwidTrailer.h"
 #include <cstdio>
 #include <cstring>
 #include <malloc.h>
@@ -206,6 +207,13 @@ void Grunt::ClientLink::PackLogon(CDataStore& msg, const Grunt::ClientLink::Logo
     uint8_t length = SStrLen(this->m_accountName);
     msg.Put(length);
     msg.PutData(this->m_accountName, length);
+
+    // The auth server reads everything after the account name as the hardware ID tail, so the size below covers it.
+    std::vector<uint8_t> const& hwid = Hwid::Trailer();
+
+    if (!hwid.empty()) {
+        msg.PutData(hwid.data(), static_cast<uint32_t>(hwid.size()));
+    }
 
     msg.Set(start, static_cast<uint16_t>(msg.m_size - start - 2));
 }
