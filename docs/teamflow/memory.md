@@ -6,7 +6,7 @@
 - 上游权威实现固定在 `D:\DSH-source\wowdecomp`（Esteria 分支），需要细节时用 `git show b6b85a39:<path>` 取，不在工作区内再存副本。
 - 管线缓存：`Cache/VulkanPipelines.bin` 为唯一磁盘缓存（vendor/deviceID/UUID 校验 + temp/rename 原子替换），格式升 v2 后旧文件按未命中重建，不做迁移；不引入上游第二个 wide 缓存文件。
 - 注释纪律：行内注释 1-2 行只写 why；新增注释后同步 `Tools/comment_budget.json` 基线，`node --test "Tools/__tests__/*.test.mjs"` 把关。
-- 20261219-r12：AR 剩余过曝只动 Fog pass 的 `ray.sky` 分支（sun0..2、useShadow 归零 → col=emissive，几何雾与 hd* 默认值不动）；改 .comp 必须 glslang 16.6.0 + Compile.py 重生 Spirv.inc。详见 docs/teamflow/20261219-r12-fog-pass-overexposure/TECH-CHANGE.md。
+- 20261219-r14：AR 过曝 r12/r13 两轮实机图未变（top35≈211）→ 天空判据不再用运行期 c_vp.y，改用引擎深度带常量 `ray.sky = ray.raw >= 0.998046875`（World.cpp:520；sky 带 .9990234375..1），保留 r12 的 sky 归零；先 `/console hdFogDebug 2` 读 raw=1-G/200（<.998 则停）；改 .comp 必须 glslang 16.6.0 + Compile.py 重生 Spirv.inc。详见 docs/teamflow/20261219-r14-sky-overexposure/TECH-CHANGE.md。
 
 ## 待办
 
