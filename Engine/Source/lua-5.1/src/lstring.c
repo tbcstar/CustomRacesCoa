@@ -71,7 +71,9 @@ static TString *newlstr (lua_State *L, const char *str, size_t l,
   ts->tsv.next = tb->hash[h];  /* chain new entry */
   tb->hash[h] = obj2gco(ts);
   tb->nuse++;
-  if (tb->nuse > cast(lu_int32, tb->size) && tb->size <= MAX_INT/2)
+  /* x64: growing past MAX_SIZET/sizeof(GCObject*) trips luaM_newvector (16MB cap). */
+  if (tb->nuse > cast(lu_int32, tb->size) && tb->size <= MAX_INT/2 &&
+      cast(size_t, tb->size) * 2 + 1 <= MAX_SIZET / sizeof(GCObject *))
     luaS_resize(L, tb->size*2);  /* too crowded */
   return ts;
 }
