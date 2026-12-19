@@ -88,16 +88,26 @@ Ray PixelRay(vec2 fullUV, vec2 uv) {
     return ray;
 }
 
+// r18 T2a: hue-preserving soft limit of the sun lobe (linear).
+vec3 BoundSun(vec3 s) {
+    float p = max(s.r, max(s.g, s.b));
+    const float kSun = 0.85;
+    return p > 1e-5 ? s * (kSun * (1.0 - exp(-p / kSun)) / p) : vec3(0.0);
+}
 // The march: in-scattered light (linear) in rgb, transmittance in a.
 vec4 Scatter(vec2 vpos, Ray ray) {
     vec3 dir = ray.dir;
     vec3 vdir = ray.v / length(ray.v); // view-space direction (same length as the world one)
     // each layer's colour only depends on the direction
     float cosSun = dot(dir, c_sun.xyz);
-    // sky rays keep only the fog's emissive: a 5000m sun in-scatter washes the sky out
-    vec3 sun0 = ray.sky ? vec3(0.0) : fog.r[10].rgb * Phase(cosSun, fog.r[10].w);
-    vec3 sun1 = ray.sky ? vec3(0.0) : fog.r[15].rgb * Phase(cosSun, fog.r[15].w);
-    vec3 sun2 = ray.sky ? vec3(0.0) : fog.r[20].rgb * Phase(cosSun, fog.r[20].w);
+    // r18b: sky rays now take a bounded slice of the sun lobe (same hue), so the ambient-only sky-band
+    // holes stop being dark purple against the lit haze; shadowed geometry gets a small lit floor.
+    const float kSkySun = 0.35;
+    const float kLift = 0.45;
+    float sunGain = ray.sky ? kSkySun : 1.0;
+    vec3 sun0 = BoundSun(fog.r[10].rgb * Phase(cosSun, fog.r[10].w)) * sunGain;
+    vec3 sun1 = BoundSun(fog.r[15].rgb * Phase(cosSun, fog.r[15].w)) * sunGain;
+    vec3 sun2 = BoundSun(fog.r[20].rgb * Phase(cosSun, fog.r[20].w)) * sunGain;
     vec3 useShadow = ray.sky ? vec3(0.0) : vec3(fog.r[11].w, fog.r[16].w, fog.r[21].w);
 
     // the sky is fogged up to the fog range, like Forever's volume behind the far clip
@@ -135,7 +145,7 @@ vec4 Scatter(vec2 vpos, Ray ray) {
         float lit = 0.0;
         if (c_shadow.z != 0.0 && any(notEqual(base * useShadow, vec3(0.0))))
             lit = SunVisible(vdir * (t0 + (t1 - t0) * jitter)) * c_shadow.z;
-        vec3 S = mix(vec3(1.0), vec3(lit), useShadow);
+        vec3 S = max(mix(vec3(1.0), vec3(lit), useShadow), vec3(kLift));
         vec3 shadowMul = vec3(fog.r[13].w, fog.r[18].w, fog.r[23].w);
         d = base * mix(shadowMul, vec3(1.0), S);
         vec3 col0 = mix(fog.r[13].rgb, fog.r[9].rgb, S.x) + sun0 * S.x;
