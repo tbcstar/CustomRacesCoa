@@ -29,12 +29,17 @@ test('MapRenderChunk counts a missing horizon surface in fallbackCold', () => {
     'fallbackCold must also count TerrainHorizon::MissingSurface per chunk offset');
 });
 
-// D4: ADR-0008 task folders are self-contained, so both decision docs must exist.
-test('every docs/teamflow task folder has PRD.md and ACCEPTANCE.md', () => {
+// D4: ADR-0008 task folders are self-contained, so full runs carry both decision docs.
+// Patch-mode runs are a single targeted fix and only keep meta.json (plus TECHNICAL.md when written).
+test('every full-run docs/teamflow task folder has PRD.md and ACCEPTANCE.md', () => {
   const root = join(repoRoot, 'docs', 'teamflow');
   const missing = [];
   for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !existsSync(join(root, entry.name, 'meta.json'))) continue;
+    if (!entry.isDirectory()) continue;
+    const metaPath = join(root, entry.name, 'meta.json');
+    if (!existsSync(metaPath)) continue;
+    const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
+    if (meta.mode === 'patch') continue;
     for (const file of ['PRD.md', 'ACCEPTANCE.md']) {
       if (!existsSync(join(root, entry.name, file))) missing.push(`${entry.name}/${file}`);
     }

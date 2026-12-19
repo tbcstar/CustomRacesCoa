@@ -38,10 +38,7 @@ namespace Hwid {
     std::vector<Component> CollectComponents();
 
     // [ver][platform][count] + count * (kind + HMAC-SHA256(kHmacKey, kind || identity)) + [payloadLen LE16]"CHW1",
-    // byte-identical to the server's EncodeTrailer (HwidTrailer.cpp:113-134). The HMAC is computed here, with the
-    // key embedded in this client; the server then seals these digests again with its own HWID.Secret. Empty when no
-    // component survives; unknown kinds, all-zero hashes and repeated kinds are dropped by both sides, and the count
-    // stops at MaxComponents.
+    // byte-identical to server EncodeTrailer (HwidTrailer.cpp:113-134); invalid/repeated kinds dropped, count capped.
     std::vector<uint8_t> EncodeTrailer(std::vector<Component> const& components, uint8_t platform = PlatformWindows);
 
     // Trailer for this process: hardware does not change under a running client, and reconnect packs it again.

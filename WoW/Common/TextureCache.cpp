@@ -152,6 +152,8 @@ void TextureCacheComputeLoadProgress(HTEXTURECACHE handle, int64_t& local, int64
 // VERIFY: 89bf2f8e manual
 // OFFSET: 0x004F2E20
 void TextureCacheDestroy() {
+    // Unlink entries before the heap backing them is released.
+    s_cacheTable.Destroy();
     delete s_entryHeap;
     s_entryHeap = nullptr;
 }
