@@ -163,12 +163,13 @@ vec4 Scatter(vec2 vpos, Ray ray) {
 
 vec3 Composite(vec3 sceneRGB, vec4 fogLT) {
     vec3 scene = c_vp.z > 2.5 ? vec3(0.0) : pow(sceneRGB, vec3(2.2)); // hdFogDebug 3: the fog alone
-    // HD: Forever draws in HDR and tone maps, so the haze around the sun rolls off in its own colour (orange, as
-    // in the Forever capture: 247,209,151) instead of clipping to white. Same here: above 0.7 (linear) the
-    // brightest channel is compressed smoothly toward 1 and the others scaled with it, which keeps the hue.
+    // r18b: exposure + C1 shoulder keep the day fog veil under the Grade LUT and the stock FFX glow white step.
     vec3 col = max(scene * fogLT.a + fogLT.rgb, 0.0);
+    col *= 0.75;
     float peak = max(col.r, max(col.g, col.b));
-    if (peak > 0.7) col *= (0.7 + 0.3 * (1.0 - exp(-(peak - 0.7) / 0.3))) / peak;
+    const float kKnee = 0.40;
+    const float kCap = 0.50;
+    if (peak > kKnee) col *= (kKnee + (kCap - kKnee) * (1.0 - exp(-(peak - kKnee) / (kCap - kKnee)))) / peak;
     return pow(saturate(col), vec3(1.0 / 2.2));
 }
 
