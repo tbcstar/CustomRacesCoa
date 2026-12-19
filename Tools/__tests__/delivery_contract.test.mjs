@@ -29,8 +29,8 @@ test('MapRenderChunk counts a missing horizon surface in fallbackCold', () => {
     'fallbackCold must also count TerrainHorizon::MissingSurface per chunk offset');
 });
 
-// D4: ADR-0008 task folders are self-contained, so full runs carry both decision docs.
-// Patch-mode runs are a single targeted fix and only keep meta.json (plus TECHNICAL.md when written).
+// D4: ADR-0008 task folders are self-contained, so full runs carry both decision docs. A tech-mode run starts at the
+// technical stage and a patch run is a single targeted fix: neither produces a PRD, and backfilling one is forbidden.
 test('every full-run docs/teamflow task folder has PRD.md and ACCEPTANCE.md', () => {
   const root = join(repoRoot, 'docs', 'teamflow');
   const missing = [];
@@ -39,7 +39,7 @@ test('every full-run docs/teamflow task folder has PRD.md and ACCEPTANCE.md', ()
     const metaPath = join(root, entry.name, 'meta.json');
     if (!existsSync(metaPath)) continue;
     const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
-    if (meta.mode === 'patch') continue;
+    if (meta.mode !== 'full') continue;
     for (const file of ['PRD.md', 'ACCEPTANCE.md']) {
       if (!existsSync(join(root, entry.name, file))) missing.push(`${entry.name}/${file}`);
     }

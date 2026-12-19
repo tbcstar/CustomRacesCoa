@@ -24,6 +24,8 @@ target_link_libraries(CoATests
         # link the archives by path so its usage requirements do not propagate to the tests.
         $<TARGET_FILE:Gx>
         $<TARGET_FILE:GxVulkan>
+        # Client symbols come from ClientDoubles.cpp: they live in Wow's root-level sources, and linking the client
+        # libraries for them would pull the whole game into the test binary.
         nvapi
         d3d9.lib
         opengl32.lib

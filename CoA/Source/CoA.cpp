@@ -254,6 +254,7 @@ static const CoA::Module s_modules[] = {
     { "ClientGuardsClient", CoA::ClientGuardsClient::Init },
     // CoA64 addition: the Graphics page's DLSS / Frame Generation / Reflex dropdowns (stage 5).
     { "RenderOptionsUi", CoA::RenderOptionsUi::Init },
+    { "RealId", CoA::RealId::Init },
 };
 
 // Runtime/CrashTrace.cpp (developer diagnostic, -extlog only).

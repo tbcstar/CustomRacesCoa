@@ -221,5 +221,6 @@ namespace CoA::CrashContextClient { void Init(); }
 namespace CoA::InitHooksClient { void Init(); }
 namespace CoA::QuestLogExtendedClient { void Init(); }
 namespace CoA::ClientGuardsClient { void Init(); }
+namespace CoA::RealId { void Init(); }
 
 #endif

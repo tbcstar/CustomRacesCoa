@@ -19,6 +19,7 @@
 | `patches/` | 我们发布的补丁文件与其清单；`MANIFEST.md` 记录包内 patch 文件清单（名称/大小/dinput8 哈希） |
 | `scripts/` | 构建、打包、校验脚本（以后加） |
 | `docs/` | 客户端侧方案与评估（`client-plan.md`） |
+| `addons/CoARealID/` | 自研 Real ID 好友插件（纯 Lua；状态来自 `CoA::RealId` C++ 模块；安装/卸载见该目录 README） |
 
 ## 部署（手工步骤，尚未自动化）
 

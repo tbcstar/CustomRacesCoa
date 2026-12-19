@@ -1,0 +1,11 @@
+## Interface: 30300
+## Title: CoA Real ID
+## Notes: Real ID friends list for CoA64. State lives in the C++ CoA::RealId module; this addon only renders that state.
+## Author: CoA64
+## Version: 1.0
+
+Core.lua
+UI.lua
+Dialogs.lua
+Chat.lua
+Compat.lua

@@ -238,8 +238,7 @@ Build* CoA::CA::detail::PendingOrError(lua_State* L, const char* name) {
     Build* pending = M().pending;
 
     if (!pending) {
-        const std::string msg = std::string(name) + ": pending build is not available";
-        luaL_error(L, msg.c_str());
+        luaL_error(L, "%s: pending build is not available", name);   // No C++ local alive across the longjmp.
     }
 
     return pending;
@@ -1248,17 +1247,27 @@ namespace {
     }
 
     // ---- qualities, known spells, tags, pickup -----------------------------------------------------------------
-    int GetQualityCount(lua_State* L) {   // FUN_10179c50
+    enum QualityRead { QR_Ok, QR_Usage, QR_InvalidName };
+
+    // The name lives only in this frame: Usage() longjmps out of the caller, and unwinding a live std::string
+    // faults on MSVC (/EHsc funclets run on a stack the longjmp already reset), so the caller must raise it.
+    QualityRead ReadQuality(lua_State* L, int& q) {
         std::string name;
 
         if (!ReadString(L, name)) {
-            return Usage(L, "Usage: C_CharacterAdvancement.GetQualityCount(qualityName)");
+            return QR_Usage;
         }
 
-        int q;
+        return QualityByName(name, q) ? QR_Ok : QR_InvalidName;
+    }
 
-        if (!QualityByName(name, q)) {
-            return Usage(L, "GetQualityCount: invalid quality name");
+    int GetQualityCount(lua_State* L) {   // FUN_10179c50
+        int q;
+        const QualityRead read = ReadQuality(L, q);
+
+        if (read != QR_Ok) {
+            return Usage(L, read == QR_Usage ? "Usage: C_CharacterAdvancement.GetQualityCount(qualityName)"
+                                             : "GetQualityCount: invalid quality name");
         }
 
         if (!M().pending) {
@@ -1272,16 +1281,12 @@ namespace {
     // FUN_10179f50. Normal mode: the realm's CONFIG_..._QUALITIES_MAX_<Q>_ABILITIES_<expansion> (8/8/4/2 by default),
     // 99 for the other qualities. Draft: Epic 6, Legendary 3, else nil. Wildcard: nil.
     int GetQualityLimit(lua_State* L) {
-        std::string name;
-
-        if (!ReadString(L, name)) {
-            return Usage(L, "Usage: C_CharacterAdvancement.GetQualityLimit(qualityName)");
-        }
-
         int q;
+        const QualityRead read = ReadQuality(L, q);
 
-        if (!QualityByName(name, q)) {
-            return Usage(L, "GetQualityLimit: invalid quality name");
+        if (read != QR_Ok) {
+            return Usage(L, read == QR_Usage ? "Usage: C_CharacterAdvancement.GetQualityLimit(qualityName)"
+                                             : "GetQualityLimit: invalid quality name");
         }
 
         const uint32_t mode = CoA::GameMode::Mode();
