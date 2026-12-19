@@ -19,7 +19,11 @@ layout(set=0,binding=0) uniform sampler2D DepthTex;
 layout(set=0,binding=1) uniform sampler2D Raw0;
 layout(set=0,binding=2) uniform sampler2D Raw1;
 layout(set=0,binding=3) uniform sampler2D Raw2;
+#if FOG_PASS == 4
+layout(set=0,binding=17,r32f) uniform writeonly image2D Probe;
+#else
 layout(set=0,binding=17,rgba16f) uniform image2D Frame;
+#endif
 layout(set=0,binding=18,rgba16f) uniform image2D ScatterA;
 layout(set=0,binding=19,rgba16f) uniform image2D ScatterB;
 #define c_screen fog.r[0]
@@ -160,6 +164,10 @@ vec3 Composite(vec3 sceneRGB, vec4 fogLT) {
 
 vec4 FogPixel(vec2 vpos, vec2 fullUV, vec2 uv, vec3 sceneRGB) {
     Ray ray = PixelRay(fullUV, uv);
+    if (c_vp.z > 4.5) {
+        // hdFogDebug 5: raw depth as two 8-bit channels, hi then lo; Bloom/Grade are bypassed.
+        return vec4(floor(ray.raw * 255.0) / 255.0, fract(ray.raw * 255.0), 0.0, 1.0);
+    }
     if (c_vp.z > 1.5 && c_vp.z < 2.5) {
         // hdFogDebug 2: raw depth buffer value (white = near), pure blue where nothing was drawn
         return ray.sky ? vec4(0, 0, 1, 1) : vec4(saturate((1.0 - ray.raw) * 200.0).xxx, 1);
@@ -182,6 +190,13 @@ vec2 ViewportUV(ivec2 pixel, out vec2 fullUV) {
 }
 bool Outside(vec2 uv) {return any(lessThan(uv,vec2(0)))||any(greaterThan(uv,vec2(1)));}
 
+#if FOG_PASS == 4
+void main() {
+    ivec2 pixel=ivec2(gl_GlobalInvocationID.xy);
+    if(any(greaterThanEqual(pixel,imageSize(Probe)))) return;
+    imageStore(Probe,pixel,vec4(texelFetch(DepthTex,pixel,0).r,0,0,0));
+}
+#else
 #if FOG_PASS == 0
 void main() {
     ivec2 pixel=ivec2(gl_GlobalInvocationID.xy);
@@ -243,5 +258,6 @@ void main() {
     vec3 result=Composite(old.rgb,fogLT);
     imageStore(Frame,pixel,vec4(result,old.a));
 }
+#endif
 #endif
 #endif

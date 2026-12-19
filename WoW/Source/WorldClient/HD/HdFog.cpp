@@ -9,8 +9,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 #include "Engine/Source/ConsoleBase/ConsoleVar.h"
+#include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
 #include "Engine/Source/Gx/GxEffects.h"
 #include "Engine/Source/Services/Texture.h"
 #include "Engine/Source/ShaderEffect/ShadowCache.h"
@@ -41,14 +43,28 @@ namespace {
 
     enum Pass : uint32_t { Single, March, Blur, Composite, kPasses };
 
+    struct PendingProbe {
+        GxEffects::Readback* read = nullptr;
+        uint32_t x = 0, y = 0, width = 0, height = 0;
+        char tag[32] = {};
+        bool info = false;
+        float weight = 0;
+    };
+
     struct State {
         GxEffects::Device* device = nullptr;
         const GxEffects::Program* programs[kPasses] = {};
+        GxEffects::Program* probeProgram = nullptr;
         GxEffects::Texture* scatter[2] = {};
         GxEffects::Texture* depth = nullptr;
+        GxEffects::Texture* probe = nullptr;
         uint32_t width = 0;
         uint32_t height = 0;
+        bool probeDisabled = false;
         bool failed = false;
+        std::vector<PendingProbe> pending;
+        std::vector<float> scratch;
+        char rawInfo[256] = {};
     };
 
     State s_state;
@@ -59,6 +75,7 @@ namespace {
     CVar* s_shadow = nullptr;
     CVar* s_debug = nullptr;
     CVar* s_info = nullptr;
+    CVar* s_depthProbe = nullptr;
     char s_lastInfo[256] = {};
     // Which lights the fog came from this frame, for hdFogInfo: "L<id> s<setting>" with each nearby light's weight.
     char s_sources[160] = {};
@@ -78,6 +95,48 @@ namespace {
     }
 
     float Clamp(float x, float lo, float hi) { return std::isfinite(x) ? std::clamp(x, lo, hi) : lo; }
+
+    struct DepthStats {
+        uint32_t x = 0, y = 0, width = 0, height = 0, count = 0;
+        float min = 0, max = 0, p50 = 0, p90 = 0, p99 = 0, skyFrac = 0;
+    };
+
+    bool SkyRect(const HD::Camera& cam, uint32_t w, uint32_t h, uint32_t& x, uint32_t& y, uint32_t& rw, uint32_t& rh) {
+        if (!cam.valid || !w || !h) return false;
+        const uint32_t x0 = static_cast<uint32_t>(std::floor(std::clamp(cam.x, 0.0f, static_cast<float>(w))));
+        const uint32_t y0 = static_cast<uint32_t>(std::floor(std::clamp(cam.y, 0.0f, static_cast<float>(h))));
+        const uint32_t x1 = static_cast<uint32_t>(std::ceil(std::clamp(cam.x + cam.width, 0.0f, static_cast<float>(w))));
+        const uint32_t y1 = static_cast<uint32_t>(std::ceil(std::clamp(cam.y + cam.height * 0.35f, 0.0f, static_cast<float>(h))));
+        if (x1 <= x0 || y1 <= y0) return false;
+        x = x0; y = y0; rw = x1 - x0; rh = y1 - y0;
+        return true;
+    }
+
+    // pixels is the sky rectangle alone, packed with rows w wide (the probe reads only that band).
+    DepthStats RawStats(const float* pixels, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
+        DepthStats s;
+        if (!pixels || !w || !h) return s;
+        s.x = x; s.y = y; s.width = w; s.height = h;
+        const size_t count = static_cast<size_t>(w) * h;
+        std::vector<float> values(pixels, pixels + count);
+        size_t sky = 0;
+        for (float v : values) if (v >= 0.998046875f) ++sky;
+        std::sort(values.begin(), values.end());
+        s.count = static_cast<uint32_t>(count);
+        s.min = values.front();
+        s.max = values.back();
+        s.skyFrac = static_cast<float>(sky) / static_cast<float>(count);
+        auto Pct = [&](float q) {
+            const float pos = q * static_cast<float>(values.size() - 1);
+            const size_t i = static_cast<size_t>(pos);
+            const float f = pos - static_cast<float>(i);
+            return i + 1 < values.size() ? values[i] + (values[i + 1] - values[i]) * f : values[i];
+        };
+        s.p50 = Pct(0.50f);
+        s.p90 = Pct(0.90f);
+        s.p99 = Pct(0.99f);
+        return s;
+    }
 
     bool Invert(const float* m, float* out) {
         float inv[16];
@@ -142,10 +201,8 @@ namespace {
         return true;
     }
 
-    // The fog where the camera is: the zone light, then the nearby area lights blended in by distance (the falloff of
-    // DayNight::BlendAreaLight). Lights Forever has without fog fade the fog out; nearby lights it does not have at all
-    // are skipped (a custom light at full weight beside one with fog flipped the fog as their order did). How much Forever
-    // fog there is here (0 none).
+    // The fog at the camera: zone light then nearby area lights blended by distance (DayNight::BlendAreaLight);
+    // non-fog lights fade it and unknown ones are skipped. Returns how much Forever fog there is here (0 none).
     float CurrentForeverFog(HD::ForeverFog& fog) {
         const DayNight::DNInfo& info = DayNight::g_dnInfo;
         const TSGrowableArray<const LightRec*>& lights = DayNight::g_areaLights;
@@ -256,9 +313,8 @@ namespace {
         p.r[33].z = Clamp(sz * 4 + .2f, 0, 1);
     }
 
-    // The donor's Maps: the client's three sun shadow bands, when hdFogShadow is on and the shadow mode draws them (above
-    // Medium), into texture slots 1..3 with their view-to-shadow matrices in r[24..32]. False (no shadows: the fog is lit
-    // wherever the sun is up) when any band has no texture yet: an empty slot would read depth 0, all in shadow.
+    // Shadow maps when hdFogShadow is on above Medium: the client's three bands into slots 1..3 with their
+    // matrices in r[24..32]. False when any band has no texture yet (an empty slot would read all in shadow).
     bool Shadows(GxEffects::Compute& compute, Parameters& p) {
         if (!OptionCVars::Bool(s_shadow, true) || CShadowCache::GetShadowMode() <= SHADOW_MEDIUM) return false;
         CGxTex* maps[3] = {};
@@ -281,6 +337,7 @@ namespace {
         State& st = s_state;
         if (device != st.device) {
             // A new device: what the old one made is gone with it.
+            for (PendingProbe& p : st.pending) st.device->CancelRead(p.read);
             st = State();
             st.device = device;
         }
@@ -299,17 +356,84 @@ namespace {
                 return false;
             }
         }
+        if (!st.probeProgram && !st.probeDisabled) {
+            if (!device->CanStore(GxEffects::Format::R32F)) {
+                st.probeDisabled = true;
+                Info("fog: R32F storage unavailable, depth probe disabled");
+            } else {
+                st.probeProgram = device->CreateProgram(kFogProbe, sizeof kFogProbe, "HD Fog probe");
+                if (!st.probeProgram) {
+                    st.probeDisabled = true;
+                    Info("fog: depth probe program could not be made");
+                }
+            }
+        }
         if (st.width != width || st.height != height) {
             device->Destroy(st.scatter[0]);
             device->Destroy(st.scatter[1]);
             device->Destroy(st.depth);
+            device->Destroy(st.probe);
+            st.probe = nullptr;
             st.scatter[0] = device->CreateStorage(width, height, GxEffects::Format::RGBA16F);
             st.scatter[1] = device->CreateStorage(width, height, GxEffects::Format::RGBA16F);
             st.depth = device->CreateTexture(width, height, GxEffects::Format::Depth, false);
+            if (!st.probeDisabled && st.probeProgram) {
+                st.probe = device->CreateStorage(width, height, GxEffects::Format::R32F);
+                if (!st.probe) {
+                    st.probeDisabled = true;
+                    Info("fog: R32F depth probe texture could not be made");
+                }
+            }
             st.width = width;
             st.height = height;
         }
         return st.scatter[0] && st.scatter[1] && st.depth;
+    }
+
+    // The readback runs asynchronously (BeginRead/PollRead): a synchronous Read would end and submit the
+    // frame, and the next EnsureFrame would reset the clear that this probe is supposed to observe.
+    void PollProbes(GxEffects::Device* device) {
+        State& st = s_state;
+        if (!device) return;
+        for (size_t i = 0; i < st.pending.size();) {
+            PendingProbe& p = st.pending[i];
+            const size_t count = static_cast<size_t>(p.width) * p.height;
+            if (st.scratch.size() < count) st.scratch.resize(count);
+            if (!device->PollRead(p.read, st.scratch.data())) { ++i; continue; }
+            const DepthStats stats = RawStats(st.scratch.data(), p.x, p.y, p.width, p.height);
+            if (p.info) {
+                std::snprintf(st.rawInfo, sizeof st.rawInfo,
+                              "fog %.2f raw rect=%u,%u,%u,%u min=%.6f max=%.6f p50=%.6f p90=%.6f p99=%.6f skyFrac=%.3f",
+                              p.weight, stats.x, stats.y, stats.width, stats.height, stats.min, stats.max, stats.p50, stats.p90, stats.p99, stats.skyFrac);
+            } else {
+                CGxDevice::Log("hdDepthProbe %s rect=%u,%u,%u,%u min=%.6f max=%.6f p50=%.6f p90=%.6f p99=%.6f skyFrac=%.3f\n",
+                               p.tag, stats.x, stats.y, stats.width, stats.height, stats.min, stats.max, stats.p50, stats.p90, stats.p99, stats.skyFrac);
+            }
+            st.pending.erase(st.pending.begin() + i);
+        }
+    }
+
+    bool ProbeDepth(GxEffects::Device* device, uint32_t width, uint32_t height, const HD::Camera& cam, const char* tag, bool info, float weight) {
+        State& st = s_state;
+        if (!st.depth || !st.probe || !st.probeProgram) return false;
+        uint32_t x = 0, y = 0, rw = 0, rh = 0;
+        if (!SkyRect(cam, width, height, x, y, rw, rh)) return false;
+        GxEffects::Compute compute;
+        compute.program = st.probeProgram;
+        compute.groupsX = (width + 7) / 8;
+        compute.groupsY = (height + 7) / 8;
+        compute.textures[0].texture = st.depth;
+        compute.images[0] = st.probe;
+        if (!device->Dispatch(compute)) return false;
+        PendingProbe pending;
+        pending.read = device->BeginRead(st.probe, x, y, rw, rh);
+        if (!pending.read) return false;
+        pending.x = x; pending.y = y; pending.width = rw; pending.height = rh;
+        pending.info = info;
+        pending.weight = weight;
+        if (tag) std::snprintf(pending.tag, sizeof pending.tag, "%s", tag);
+        st.pending.push_back(pending);
+        return true;
     }
 }
 
@@ -321,16 +445,23 @@ void HD::Fog::RegisterCVars() {
     s_sun = OptionCVars::Register("hdFogSun", "HD: sun scattering multiplier, 0..5", "1");
     s_ambient = OptionCVars::Register("hdFogAmbient", "HD: ambient fog multiplier, 0..5", "4.75");
     s_shadow = OptionCVars::Register("hdFogShadow", "HD: sun shadow cascades in the fog", "1");
-    s_debug = CVar::Register("hdFogDebug", "HD: 1 distance, 2 depth, 3 fog alone, 4 sun shadows", 0, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    s_debug = CVar::Register("hdFogDebug", "HD: 1 distance, 2 depth, 3 fog alone, 4 sun shadows, 5 raw depth", 0, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_info = CVar::Register("hdFogInfo", "HD: fog status", 0, "off", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    s_depthProbe = CVar::Register("hdDepthProbe", "HD: 1 log sky depth snapshots at WorldFrame stages", 0, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+}
+
+bool HD::Fog::DebugView() {
+    return Visuals::Current() == Visuals::AzerothRemastered && OptionCVars::Bool(s_enabled, false)
+        && OptionCVars::Int(s_debug, 0, 5, 0) != 0;
 }
 
 void HD::Fog::World() {
+    if (GxEffects::Device* live = GxEffects::Get(); live && live == s_state.device) PollProbes(live);
     if (Visuals::Current() != Visuals::AzerothRemastered || !OptionCVars::Bool(s_enabled, false)) {
         Info("off");
         return;
     }
-    const int32_t mode = OptionCVars::Int(s_debug, 0, 4, 0);
+    const int32_t mode = OptionCVars::Int(s_debug, 0, 5, 0);
     HD::ForeverFog fog = {};
     const float weight = CurrentForeverFog(fog);
     if (weight <= 0 && !mode) {
@@ -370,8 +501,8 @@ void HD::Fog::World() {
 
     compute.images[0] = device->CopyDepth(st.depth) ? HD::Frame::Open(width, height) : nullptr;
     bool ok = compute.images[0] != nullptr;
-    // The debug views 1, 2 and 4 show raw data: the single pass. The others march, then blur the march's grain.
-    if (mode == 1 || mode == 2 || mode == 4) {
+    // The debug views 1, 2, 4 and 5 show raw data: the single pass. The others march, then blur the march's grain.
+    if (mode == 1 || mode == 2 || mode == 4 || mode == 5) {
         compute.program = st.programs[Single];
         ok = ok && device->Dispatch(compute);
     } else {
@@ -385,7 +516,30 @@ void HD::Fog::World() {
         return;
     }
     char text[sizeof s_lastInfo];
+    if (mode == 5) {
+        if (!ProbeDepth(device, width, height, HD::CurrentCamera(), nullptr, true, weight)) {
+            std::snprintf(text, sizeof text, "fog %.2f raw probe unavailable", weight);
+            Info(text);
+        } else {
+            Info(st.rawInfo[0] ? st.rawInfo : "fog raw depth probe pending");
+        }
+        return;
+    }
     std::snprintf(text, sizeof text, "fog %.2f from %s; %s", weight, s_sources,
                   mode ? "debug view" : (shadows ? "shadow maps" : "no shadow maps (sun height retained)"));
     Info(text);
+}
+
+bool HD::Fog::DepthProbe(const char* tag) {
+    GxEffects::Device* device = GxEffects::Get();
+    if (device && device == s_state.device) PollProbes(device);
+    if (!s_depthProbe || OptionCVars::Int(s_depthProbe, 0, 1, 0) == 0) return false;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    if (!device || !device->TargetSize(width, height)) return false;
+    if (!device->CanStore(GxEffects::Format::R32F) || !Ready(device, width, height)) return false;
+    State& st = s_state;
+    if (!st.depth || !st.probe || !st.probeProgram) return false;
+    if (!device->CopyDepth(st.depth)) return false;
+    return ProbeDepth(device, width, height, HD::CurrentCamera(), tag, false, 0.0f);
 }

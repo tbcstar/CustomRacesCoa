@@ -330,8 +330,6 @@
   "WoW/Source/WorldClient/HD/HdContactShadow.h": 7,
   "WoW/Source/WorldClient/HD/HdDetailDoodad.cpp": 3,
   "WoW/Source/WorldClient/HD/HdDetailDoodad.h": 11,
-  "WoW/Source/WorldClient/HD/HdFog.cpp": 4,
-  "WoW/Source/WorldClient/HD/HdFog.h": 4,
   "WoW/Source/WorldClient/HD/HdFrame.h": 4,
   "WoW/Source/WorldClient/HD/HdGI.h": 5,
   "WoW/Source/WorldClient/HD/HdGrade.h": 3,

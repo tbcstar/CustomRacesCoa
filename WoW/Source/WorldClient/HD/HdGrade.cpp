@@ -20,6 +20,7 @@
 #include "WoW/Source/WorldClient/DayNight.h"
 #include "WoW/Source/WorldClient/DayNight__DNInfo.h"
 #include "WoW/Source/WorldClient/HD/HdForever.h"
+#include "WoW/Source/WorldClient/HD/HdFog.h"
 #include "WoW/Source/WorldClient/HD/HdFrame.h"
 
 namespace {
@@ -273,6 +274,7 @@ void HD::Grade::RegisterCVars() {
 }
 
 void HD::Grade::World() {
+    if (HD::Fog::DebugView()) return;
     if (Visuals::Current() != Visuals::AzerothRemastered || !OptionCVars::Bool(s_enabled, false)) {
         Info("off");
         return;

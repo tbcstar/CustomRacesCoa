@@ -1789,6 +1789,9 @@ void CGWorldFrame::OnWorldRender() {
     const bool lumenveilNames = Visuals::Current() == Visuals::Lumenveil;
     PlayerNameDeferRendering(lumenveilNames);
     CWorld::Render(this->m_camera->m_position, this->m_elapsedSec);
+    // The afterWorld snapshot needs this frame's camera; the opaque models may change it before the call below.
+    HD::CaptureCamera();
+    HD::Fog::DepthProbe("afterWorld");
     stage.Set(FrameBudget::PostScene);
     CMap::RenderFootprints();
     ClntObjMgrEnumVisibleObjects(UnitPostAnimateProc, this);
@@ -1828,6 +1831,7 @@ void CGWorldFrame::OnWorldRender() {
 
     stage.Set(FrameBudget::Effects);
     HD::CaptureCamera();
+    HD::Fog::DepthProbe("afterOpaque");
     // Not in the original binary: Azeroth Remastered's ambient occlusion on the opaque world (visuals 2 only).
     HD::AO::World();
 
@@ -1844,6 +1848,7 @@ void CGWorldFrame::OnWorldRender() {
     HD::ContactShadowRenderOpaque();
     HD::GIRenderOpaque();
     HD::Frame::Close();
+    HD::Fog::DepthProbe("afterHdOpaque");
 
     // CoA64: render pipeline -- the opaque world is complete (the translucency mask compares against it).
     if (g_renderPipelineHook && g_renderPipelineHook->opaqueDone) {
@@ -1870,6 +1875,8 @@ void CGWorldFrame::OnWorldRender() {
         scene->Draw(M2PASS_1);
     }
 
+    HD::Fog::DepthProbe("afterTransparent");
+
     if (s_spellShadowStyle < NUM_SPELL_SHADOWS) {
         DrawSpellCursorShadow(0x20000);
     }
@@ -1877,6 +1884,7 @@ void CGWorldFrame::OnWorldRender() {
     // Not in the original binary: Azeroth Remastered's volumetric fog over the world, its liquids and weather, before
     // the spells and particles (visuals 2 only).
     HD::Fog::World();
+    HD::Fog::DepthProbe("afterFog");
     stage.Set(FrameBudget::Spells);
     SpellVisualsTick();
     SpellVisualsRender();

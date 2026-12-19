@@ -16,6 +16,7 @@
 #include "WoW/Source/WorldClient/DayNight.h"
 #include "WoW/Source/WorldClient/DayNight__DNInfo.h"
 #include "WoW/Source/WorldClient/HD/HdCamera.h"
+#include "WoW/Source/WorldClient/HD/HdFog.h"
 #include "WoW/Source/WorldClient/HD/HdFrame.h"
 
 namespace {
@@ -232,6 +233,7 @@ void HD::Bloom::RegisterCVars() {
 }
 
 void HD::Bloom::World() {
+    if (HD::Fog::DebugView()) return;
     const HD::Camera& camera = HD::CurrentCamera();
     const bool bloom = OptionCVars::Bool(s_bloom, false);
     bool rays = OptionCVars::Bool(s_rays, false);

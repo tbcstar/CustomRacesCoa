@@ -29,6 +29,7 @@ OUTPUTS = [
         ("Fog.comp", "kFogMarch", "FOG_PASS=1"),
         ("Fog.comp", "kFogBlur", "FOG_PASS=2"),
         ("Fog.comp", "kFogComposite", "FOG_PASS=3"),
+        ("Fog.comp", "kFogProbe", "FOG_PASS=4"),
         ("AO.comp", "kAOPrefilter", "AO_PASS=0"),
         ("AO.comp", "kAOMip", "AO_PASS=1"),
         ("AO.comp", "kAOMainLow", "AO_PASS=2", "AO_QUALITY=0"),
