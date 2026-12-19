@@ -13,4 +13,4 @@
 - 待办（未开始）：② FrameBudget/TurnCosts/PerfFrame(10s) → ③ GxRecording 异步录制 → ④ Rigid M2 实例化 → ⑤ 地形可见性/地平线/流送。
 - 待办（可选）：移植 `Tools/VulkanTests/{rigid_device,terrain_window}` 作为 ④⑤ 无窗口回归装置。
 - 20261219-r6：原版 Vulkan 挂起未定案（先查 stock `psLiquidWater` 液面 draw 后的路径；r6 已用 GxRecording 默认关止血）；HD ambient band 已修（85 settings）。
-- 20261219-r8：AR 剩余过曝已排除 ambient band；范围=AR-only 天空/后处理（HdSky→HdFog→HdBloom→HdGrade）。主假设 Grade.comp 把 gamma 帧直接过 Forever LUT 8248427，应 pow2.2 线性化取样再 pow1/2.2；hd* 全是 C++ 默认值，无预设层。先 A/B（hdGradeDebug 1 / 单关 hdGrade、hdBloom、hdFog、hdSky）再单点修；改 shader 必重生 Spirv.inc。详见 docs/teamflow/20261219-r8-exposure-residual-fix/TECH-CHANGE.md。
+- 20261219-r8：AR 剩余过曝已排除 ambient band；范围=AR-only 天空/后处理（HdSky→HdFog→HdBloom→HdGrade）。主修已落：Grade.comp 线性化（pow2.2 采样 Forever LUT 8248427 → strength mix → pow1/2.2 回编码，debug/alpha/布局不动）+ Spirv.inc 用 glslang 16.6.0 重生（仅 kGradeComp 变）；hd* 全是 C++ 默认值，无预设层。§4.2 备选 pass（Fog/Bloom/HdSky）未动；实机 A/B 与回归待 QA。详见 docs/teamflow/20261219-r8-exposure-residual-fix/TECH-CHANGE.md。

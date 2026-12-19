@@ -31,8 +31,9 @@ void main()
     if (pc.grade.z > 0.5 && centre < size.x) {
         outColor = centre > size.x - 4 ? vec3(1) : c;
     } else {
-        vec3 g = mix(Lut(lutA, c), Lut(lutB, c), pc.grade.x);
-        outColor = clamp(mix(c, g, pc.grade.y), 0.0, 1.0);
+        vec3 lin = pow(max(c, 0.0), vec3(2.2));
+        vec3 g = mix(Lut(lutA, lin), Lut(lutB, lin), pc.grade.x);
+        outColor = pow(clamp(mix(lin, g, pc.grade.y), 0.0, 1.0), vec3(1.0 / 2.2));
     }
     imageStore(frame, pixel, vec4(outColor, original.a));
 }
