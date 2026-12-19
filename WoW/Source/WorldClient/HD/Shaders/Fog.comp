@@ -88,10 +88,11 @@ vec4 Scatter(vec2 vpos, Ray ray) {
     vec3 vdir = ray.v / length(ray.v); // view-space direction (same length as the world one)
     // each layer's colour only depends on the direction
     float cosSun = dot(dir, c_sun.xyz);
-    vec3 sun0 = fog.r[10].rgb * Phase(cosSun, fog.r[10].w);
-    vec3 sun1 = fog.r[15].rgb * Phase(cosSun, fog.r[15].w);
-    vec3 sun2 = fog.r[20].rgb * Phase(cosSun, fog.r[20].w);
-    vec3 useShadow = vec3(fog.r[11].w, fog.r[16].w, fog.r[21].w);
+    // sky rays keep only the fog's emissive: a 5000m sun in-scatter washes the sky out
+    vec3 sun0 = ray.sky ? vec3(0.0) : fog.r[10].rgb * Phase(cosSun, fog.r[10].w);
+    vec3 sun1 = ray.sky ? vec3(0.0) : fog.r[15].rgb * Phase(cosSun, fog.r[15].w);
+    vec3 sun2 = ray.sky ? vec3(0.0) : fog.r[20].rgb * Phase(cosSun, fog.r[20].w);
+    vec3 useShadow = ray.sky ? vec3(0.0) : vec3(fog.r[11].w, fog.r[16].w, fog.r[21].w);
 
     // the sky is fogged up to the fog range, like Forever's volume behind the far clip
     float D = ray.sky ? c_range.x : min(ray.dist, c_range.x);
