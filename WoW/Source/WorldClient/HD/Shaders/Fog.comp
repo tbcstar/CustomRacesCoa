@@ -67,7 +67,10 @@ Ray PixelRay(vec2 fullUV, vec2 uv) {
     // view depth from the depth buffer: z = c2 + d2 / zv
     float denom = z - c_screen.z;
     ray.zv = abs(c_screen.w / (abs(denom) < 1e-7 ? 1e-7 : denom));
-    ray.sky = ray.raw >= 0.99999 || ray.zv >= c_cam.w;
+    // World geometry stays in the world viewport band 0..c_vp.y (0.94); the horizon and sky viewports write
+    // 0.998046875..1.0 (World.cpp s_horizonMinZ, DayNight.cpp s_skyMinZ). Sky depth sits below the old cutoff
+    // and zv rounds under far (397 -> 396.965), so both old tests missed the sky.
+    ray.sky = ray.raw > c_vp.y;
     ray.zv = min(ray.zv, c_cam.w);
     vec3 w = ray.v.x * c_rot0.xyz + ray.v.y * c_rot1.xyz + ray.v.z * c_rot2.xyz;
     ray.dist = ray.zv * length(w);
@@ -160,7 +163,7 @@ vec4 FogPixel(vec2 vpos, vec2 fullUV, vec2 uv, vec3 sceneRGB) {
     Ray ray = PixelRay(fullUV, uv);
     if (c_vp.z > 1.5 && c_vp.z < 2.5) {
         // hdFogDebug 2: raw depth buffer value (white = near), pure blue where nothing was drawn
-        return ray.raw >= 0.999999 ? vec4(0, 0, 1, 1) : vec4(saturate((1.0 - ray.raw) * 200.0).xxx, 1);
+        return ray.sky ? vec4(0, 0, 1, 1) : vec4(saturate((1.0 - ray.raw) * 200.0).xxx, 1);
     }
     if (c_vp.z > 3.5) {
         // hdFogDebug 4: the sun shadow the fog sees on each surface (black = shadow), must match the world's shadows
