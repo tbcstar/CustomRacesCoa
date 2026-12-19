@@ -14,6 +14,7 @@
 #include "Engine/Source/ConsoleBase/ConsoleVar.h"
 #include "Engine/Source/Gx/CGxDevice/CGxDevice.h"
 #include "Engine/Source/Gx/GxEffects.h"
+#include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/FrameProbe.h"
 #include "Engine/Source/Services/Texture.h"
 #include "Engine/Source/ShaderEffect/ShadowCache.h"
 #include "WoW/Source/DB/Rec/LightRec.h"
@@ -49,6 +50,8 @@ namespace {
         char tag[32] = {};
         bool info = false;
         float weight = 0;
+        uint64_t frame = 0;
+        uint32_t resumes = 0;
     };
 
     struct State {
@@ -403,17 +406,23 @@ namespace {
             const DepthStats stats = RawStats(st.scratch.data(), p.x, p.y, p.width, p.height);
             if (p.info) {
                 std::snprintf(st.rawInfo, sizeof st.rawInfo,
-                              "fog %.2f raw rect=%u,%u,%u,%u min=%.6f max=%.6f p50=%.6f p90=%.6f p99=%.6f skyFrac=%.3f",
-                              p.weight, stats.x, stats.y, stats.width, stats.height, stats.min, stats.max, stats.p50, stats.p90, stats.p99, stats.skyFrac);
+                              "fog %.2f raw rect=%u,%u,%u,%u min=%.6f max=%.6f p50=%.6f p90=%.6f p99=%.6f skyFrac=%.3f frame=%llu passResumes=%u",
+                              p.weight, stats.x, stats.y, stats.width, stats.height, stats.min, stats.max, stats.p50, stats.p90, stats.p99, stats.skyFrac,
+                              static_cast<unsigned long long>(p.frame), p.resumes);
+                CGxDevice::Log("fog %.2f raw rect=%u,%u,%u,%u min=%.6f max=%.6f p50=%.6f p90=%.6f p99=%.6f skyFrac=%.3f frame=%llu passResumes=%u\n",
+                               p.weight, stats.x, stats.y, stats.width, stats.height, stats.min, stats.max, stats.p50, stats.p90, stats.p99, stats.skyFrac,
+                               static_cast<unsigned long long>(p.frame), p.resumes);
             } else {
-                CGxDevice::Log("hdDepthProbe %s rect=%u,%u,%u,%u min=%.6f max=%.6f p50=%.6f p90=%.6f p99=%.6f skyFrac=%.3f\n",
-                               p.tag, stats.x, stats.y, stats.width, stats.height, stats.min, stats.max, stats.p50, stats.p90, stats.p99, stats.skyFrac);
+                CGxDevice::Log("hdDepthProbe %s rect=%u,%u,%u,%u min=%.6f max=%.6f p50=%.6f p90=%.6f p99=%.6f skyFrac=%.3f frame=%llu passResumes=%u\n",
+                               p.tag, stats.x, stats.y, stats.width, stats.height, stats.min, stats.max, stats.p50, stats.p90, stats.p99, stats.skyFrac,
+                               static_cast<unsigned long long>(p.frame), p.resumes);
             }
             st.pending.erase(st.pending.begin() + i);
         }
     }
 
-    bool ProbeDepth(GxEffects::Device* device, uint32_t width, uint32_t height, const HD::Camera& cam, const char* tag, bool info, float weight) {
+    bool ProbeDepth(GxEffects::Device* device, uint32_t width, uint32_t height, const HD::Camera& cam, const char* tag, bool info, float weight,
+                    uint64_t frame, uint32_t resumes) {
         State& st = s_state;
         if (!st.depth || !st.probe || !st.probeProgram) return false;
         uint32_t x = 0, y = 0, rw = 0, rh = 0;
@@ -431,6 +440,8 @@ namespace {
         pending.x = x; pending.y = y; pending.width = rw; pending.height = rh;
         pending.info = info;
         pending.weight = weight;
+        pending.frame = frame;
+        pending.resumes = resumes;
         if (tag) std::snprintf(pending.tag, sizeof pending.tag, "%s", tag);
         st.pending.push_back(pending);
         return true;
@@ -517,7 +528,10 @@ void HD::Fog::World() {
     }
     char text[sizeof s_lastInfo];
     if (mode == 5) {
-        if (!ProbeDepth(device, width, height, HD::CurrentCamera(), nullptr, true, weight)) {
+        uint64_t frame = 0;
+        uint32_t resumes = 0;
+        gxvk::vk::frame::ProbeStamp(frame, resumes);
+        if (!ProbeDepth(device, width, height, HD::CurrentCamera(), nullptr, true, weight, frame, resumes)) {
             std::snprintf(text, sizeof text, "fog %.2f raw probe unavailable", weight);
             Info(text);
         } else {
@@ -540,6 +554,15 @@ bool HD::Fog::DepthProbe(const char* tag) {
     if (!device->CanStore(GxEffects::Format::R32F) || !Ready(device, width, height)) return false;
     State& st = s_state;
     if (!st.depth || !st.probe || !st.probeProgram) return false;
-    if (!device->CopyDepth(st.depth)) return false;
-    return ProbeDepth(device, width, height, HD::CurrentCamera(), tag, false, 0.0f);
+    uint64_t frame = 0;
+    uint32_t resumes = 0;
+    gxvk::vk::frame::ProbeStamp(frame, resumes);
+    gxvk::vk::frame::ProbeSuspend();
+    if (!device->CopyDepth(st.depth)) {
+        gxvk::vk::frame::ProbeRestore();
+        return false;
+    }
+    const bool ok = ProbeDepth(device, width, height, HD::CurrentCamera(), tag, false, 0.0f, frame, resumes);
+    gxvk::vk::frame::ProbeRestore();
+    return ok;
 }

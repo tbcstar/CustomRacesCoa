@@ -1794,6 +1794,7 @@ void CGWorldFrame::OnWorldRender() {
     HD::Fog::DepthProbe("afterWorld");
     stage.Set(FrameBudget::PostScene);
     CMap::RenderFootprints();
+    HD::Fog::DepthProbe("afterFootprints");
     ClntObjMgrEnumVisibleObjects(UnitPostAnimateProc, this);
     CGUnit_C::NamePlateSetResortAll(false);
     CGUnit_C::NamePlateUpdateLevels(false);
@@ -1804,6 +1805,7 @@ void CGWorldFrame::OnWorldRender() {
         CGUnit_C::UnitNameplatesReposition(this);
         this->m_namePlateFlags &= ~0x1;
     }
+    HD::Fog::DepthProbe("afterPostAnimate");
 
     CM2Scene* scene = World::s_m2Scene;
 
@@ -1825,6 +1827,7 @@ void CGWorldFrame::OnWorldRender() {
         TurnCosts::OpaquePass measureModels;
         Lumenveil::OpaqueBegin();
         scene->Draw(M2PASS_0);
+        HD::Fog::DepthProbe("afterSceneDraw");
         RigidDepth::EndOpaque();
         Lumenveil::OpaqueDone();
     }
@@ -1926,7 +1929,8 @@ void CGWorldFrame::OnWorldRender() {
         PlayerNameRenderLumenveilDeferred();
     }
     PlayerNameDeferRendering(false);
-    FFX::Finish();
+    // hdFogDebug views bypass Bloom/Grade; FFX's glow would otherwise overwrite the raw diagnostic image.
+    if (!HD::Fog::DebugView()) FFX::Finish();
     CVehiclePassenger_C::PostRenderUpdateAll();
 }
 

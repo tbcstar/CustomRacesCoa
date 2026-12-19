@@ -8,6 +8,7 @@
 
 #include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/Memory.hpp"
 #include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/Texture.hpp"
+#include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/FrameProbe.h"
 #include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/Vk.hpp"
 
 #include <cstdint>

@@ -7,6 +7,9 @@
 - 管线缓存：`Cache/VulkanPipelines.bin` 为唯一磁盘缓存（vendor/deviceID/UUID 校验 + temp/rename 原子替换），格式升 v2 后旧文件按未命中重建，不做迁移；不引入上游第二个 wide 缓存文件。
 - 注释纪律：行内注释 1-2 行只写 why；新增注释后同步 `Tools/comment_budget.json` 基线，`node --test "Tools/__tests__/*.test.mjs"` 把关。
 - 20261219-r15：r14 的 `ray.raw >= 0.998046875` 实机仍泛白粉（top35 (206.3,149.3,207.9)、≥245 51.3%）；`hdFogDebug 2` 89.3% 纯白、仅少量蓝斑 ⇒ 天空几乎处处 raw≤0.995，不是 clear 1.0；debug2 因 saturate 无分辨率、且仍经 Bloom/Grade 无 bypass 而不可读。禁止再猜常量：先加 hdFogDebug 5（raw 16bit 编码 + bypass）取真值，分阶段 depth 快照定写者，再修写者/clear 生命周期并回归 sky 带常量。详见 docs/teamflow/20261219-r15-shadowglen-fog-depth/TECH-CHANGE.md。
+- 20261219-r16：r16 的 depth 证据自相矛盾——gx.log（hdDepthProbe=1，16fps）说 afterOpaque 后 skyFrac 0.426→0.011（raw≈0.938）；同 exe 的 hdFogDebug 5 截图（19:46，18fps）解 raw 得 top band 90.1% ≥0.998，默认图 ≥245 像素 98.9% 正落其中。先同帧同开两 cvar 分辨是探针扰动还是真写者，再只改被证实的一处；未分辨前不得改渲染。详见 docs/teamflow/20261219-r16-hd-fog-sky-overexposure/TECH-CHANGE.md。
+- 20261219-r16 交付自检：T1 诊断改动 3 文件（Readback.cpp/HdFog.cpp/WorldFrame.cpp）git diff --check 通过；node --test 12/13（唯一 fail=delivery_contract 任务夹缺 PRD/ACCEPTANCE 的既有文档项）；Wow 构建 exit 0，exe SHA256 AF8551B8…F818（mtime 20:09:29）已拷贝到 D:\Game\ascension-live - 副本\CoA64.exe（SHA 一致）；hdDepthProbe/hdFogDebug 默认 0、0.998046875/LUT 8248427/hdGrade=1/hdFog 默认值未动，Fog.comp/Spirv.inc/Lumenveil 无 diff。T1 实机同帧取证未做，T2/T4 门禁未过未开工。
+- 20261219-r16 round5：hdFogDebug 5 的图被 FFX glow 改写（默认 ffx=1）；加 `if (!HD::Fog::DebugView()) FFX::Finish();` 后 debug5 解码 skyFrac .013==日志 .011。z 天空判据是改口径（等效 raw .9381641）→ 回退 raw 0.998046875 并重生成 Spirv.inc（与 HEAD 同）。注意：只改 Spirv.inc 时 ninja 不重编 HdFog.cpp.obj（无依赖边），要删 obj 强制重编。回退后过曝复发：raw 判据下真 sky 仅 1.1%，T4『raw≥.998 仍白』不成立，根因是远树几何的 sun in-scatter（Composite peak 压缩饱和到 1.0→255），需 PRD 决策（Scatter/tonemap 或批准口径变更）。exe 87E97781…3FEA6B。
 
 ## 待办
 

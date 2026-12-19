@@ -90,6 +90,8 @@ namespace gxvk::vk::frame
     bool CopyTargetDepth(VkImage dst)
     {
         if (dst == VK_NULL_HANDLE) return false;
+        // A live query's Outside() is the pre buffer: the copy would read the previous frame's depth.
+        if (s.passOpen && s.queryActive) return false;
         VkCommandBuffer cmd = Outside();
         if (!cmd) return false;
         const VkExtent2D extent = Extent();
@@ -253,5 +255,29 @@ namespace gxvk::vk::frame
         if (read.serial == 0) return;
         RetireBuffer(read.host, read.serial);
         read.serial = 0;
+    }
+
+    namespace
+    {
+        // A fog probe's snapshot ended a pass that was open before it: ProbeRestore reopens it.
+        bool probeSuspended = false;
+    }
+
+    void ProbeStamp(uint64_t& serial, uint32_t& resumes)
+    {
+        serial = Serial();
+        resumes = s.stats.passResumes;
+    }
+
+    void ProbeSuspend()
+    {
+        probeSuspended = s.open && s.passOpen;
+    }
+
+    bool ProbeRestore()
+    {
+        if (!probeSuspended) return false;
+        probeSuspended = false;
+        return s.open && BeginPass();
     }
 }
