@@ -2013,7 +2013,7 @@ void CCharacterComponent::SetSkinColor(int32_t skinID, bool loadHair, bool rende
             this->m_baseVariation[VARIATION_UNDERWEAR].m_texture[1] = nullptr;
         }
 
-        if (*underwearRec->m_textureName[0] && CopyStringToBuffer(underwearRec->m_textureName[0], s_pathEnd)) {
+        if (underwearRec && *underwearRec->m_textureName[0] && CopyStringToBuffer(underwearRec->m_textureName[0], s_pathEnd)) {
             this->m_baseVariation[VARIATION_UNDERWEAR].m_texture[0] = TextureCacheCreateTexture(s_path);
 
             if (!this->m_baseVariation[VARIATION_UNDERWEAR].m_texture[0]) {
@@ -2021,7 +2021,7 @@ void CCharacterComponent::SetSkinColor(int32_t skinID, bool loadHair, bool rende
             }
         }
 
-        if (*underwearRec->m_textureName[1] && CopyStringToBuffer(underwearRec->m_textureName[1], s_pathEnd)) {
+        if (underwearRec && *underwearRec->m_textureName[1] && CopyStringToBuffer(underwearRec->m_textureName[1], s_pathEnd)) {
             this->m_baseVariation[VARIATION_UNDERWEAR].m_texture[1] = TextureCacheCreateTexture(s_path);
 
             if (!this->m_baseVariation[VARIATION_UNDERWEAR].m_texture[1]) {
