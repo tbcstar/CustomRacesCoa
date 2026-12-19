@@ -8,6 +8,7 @@
 #include <atomic>
 #include <system_error>
 #include "Engine/Source/Gx/GxRecording.h"
+#include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/Stall.hpp"
 
 namespace gxvk::vk::pipelines::detail
 {
@@ -208,13 +209,16 @@ namespace
 
         void Run() {
             uint64_t read = 0;
+            gxvk::vk::stall::WorkerStage("recorder:idle");
             for (;;) {
                 const auto end = published.load(std::memory_order_acquire);
                 if (end == Stop) return;
                 if (end == read) {
+                    gxvk::vk::stall::WorkerStage("recorder:idle");
                     published.wait(read, std::memory_order_acquire);
                     continue;
                 }
+                gxvk::vk::stall::WorkerStage("recorder:Emit");
                 while (read < end) {
                     const Command& c = commands[read++ % Capacity];
                     Emit(c.cmd, c.serial, c.pipeline, c.layout, c.set0, c.set1, c.offset1, c.needsPush, c.base, c);

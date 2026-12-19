@@ -6,10 +6,7 @@
 
 class LightRec;
 
-// Not in the original binary. Azeroth Remastered's WoW Forever data (forever_data\ beside the executable), the part
-// the grading and the fog read so far: which Forever setting each light uses (hd_forever_light.txt "L" lines), that
-// setting's grading LUT by time of day (hd_forever_grading.txt) and its fog layers (hd_forever_fog.txt). Without the
-// files every light has no grading and no fog.
+// Not in the original binary: Azeroth Remastered's forever_data\ (hd_forever_light/grading/fog; no files = none).
 namespace HD {
 
 // One Forever fog layer (LightDataGlobalVolumeFog), as Forever's global fog shader reads it. Colours 0..1.
@@ -44,10 +41,9 @@ bool ForeverHasLight(const LightRec* light);
 void LerpFogLayer(ForeverFogLayer& a, const ForeverFogLayer& b, float t);
 // This light's Forever fog for `slot` at `time`, between Forever's time keys. False when it has none.
 bool ForeverFogAt(const LightRec* light, int32_t slot, int32_t time, ForeverFog* out);
-// Forever's three ambient colours (0..1) for this light and slot at this time, as its terrain shader gets them: sky
-// (LightData AmbientColor), horizon and ground (HorizonAmbientColor, GroundAmbientColor; black = the sky's), blended
-// between Forever's time keys (hd_forever_ambient.txt). False when Forever has no setting for this light.
-bool ForeverAmbientsAt(const LightRec* light, int32_t slot, int32_t time, float* sky, float* horizon, float* ground);
+// Forever's three ambient colours (0..1) at this time: sky (band 1, else clientSky; 1 if null), horizon and ground
+// (black = sky), blended between time keys. False when Forever has no setting for this light.
+bool ForeverAmbientsAt(const LightRec* light, int32_t slot, int32_t time, const float* clientSky, float* sky, float* horizon, float* ground);
 
 // The LUTs either side of `time` (half-minutes, 0..2880) in this light's Forever setting for `slot` (0 clear,
 // 2 storm; a slot with none falls back to 0), and t, how far from lutA to lutB. False when it has no grading.

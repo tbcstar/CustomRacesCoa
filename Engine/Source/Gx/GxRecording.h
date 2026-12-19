@@ -6,7 +6,7 @@
 // Render-thread API. Only the Vulkan command writes move to the worker.
 // Resource ownership, constant snapshots and descriptor updates stay local.
 namespace GxRecording {
-    inline bool enabled = true;
+    inline bool enabled = false;
     inline uint64_t queued = 0;
     // Compare adjacent frames in ABBA order so neither mode always gets
     // the same frame slot. Time includes the final queue drain.
@@ -46,7 +46,7 @@ namespace GxRecording {
         }
     };
     
-    inline int mode = 2;
+    inline int mode = 0;
     inline uint64_t submitted = 0;
     void Begin();
     void Drain();
@@ -103,8 +103,8 @@ namespace GxRecording {
     // Include queue drain cost in the same independent crossover trials.
     inline Pass alpha1{Trial{384}}, water{Trial{384}};
 inline double alpha1Ms = 0, alpha2Ms = 0, waterMs = 0;
-    inline int sceneMode = 2;
+    inline int sceneMode = 0;
     bool WorldLayer(bool restore);
-    inline bool reuseWorld = true, restored = false, cameraChanged = false;
+    inline bool reuseWorld = false, restored = false, cameraChanged = false;
     inline uint64_t captures = 0, reused = 0;
 }

@@ -3,10 +3,12 @@
 #include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/Frame/Internal.hpp"
 
 #include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/Present.hpp"
+#include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/Stall.hpp"
 
 namespace gxvk::vk::frame::detail
 {
     namespace present = gxvk::vk::present;
+    namespace stall   = gxvk::vk::stall;
 
     /// Destroys what names the swapchain: the views, the semaphores, the present pass's framebuffers,
     /// the scene image and the framebuffers over it. The caller has waited for the device.
@@ -124,6 +126,7 @@ namespace gxvk::vk::frame::detail
     /// The acquire, once a frame, for the present.
     bool Acquire()
     {
+        stall::Scope acquireScope("frame:Acquire");
         if (s.acquired) return true;
         if (s.noImage) return false;
         const context::Handles* h = context::Get();
@@ -166,7 +169,14 @@ namespace gxvk::vk::frame::detail
             return false;
         }
         if (s.imagesInFlight[image] != VK_NULL_HANDLE && s.imagesInFlight[image] != slot.fence)
-            s.dapi->WaitForFences(s.device, 1, &s.imagesInFlight[image], VK_TRUE, UINT64_MAX);
+        {
+            const VkResult wait = stall::WaitFence("images in flight fence", s.device, 1, &s.imagesInFlight[image]);
+            if (wait != VK_SUCCESS)
+            {
+                Fail("vkWaitForFences (images in flight)", wait);
+                return false;
+            }
+        }
         s.imagesInFlight[image] = slot.fence;
         s.image    = image;
         s.acquired = true;

@@ -626,10 +626,10 @@ void main(
     }
 
     // Forever's sky, horizon and ground ambient for one light: clear weather blended to storm like the fog does.
-    bool LightAmbients(const LightRec* light, int32_t time, float storm, float (*amb)[3]) {
-        if (!HD::ForeverAmbientsAt(light, 0, time, amb[0], amb[1], amb[2])) return false;
+    bool LightAmbients(const LightRec* light, int32_t time, float storm, const float* clientSky, float (*amb)[3]) {
+        if (!HD::ForeverAmbientsAt(light, 0, time, clientSky, amb[0], amb[1], amb[2])) return false;
         float stormAmb[3][3];
-        if (storm > 0.0f && HD::ForeverAmbientsAt(light, 2, time, stormAmb[0], stormAmb[1], stormAmb[2])) {
+        if (storm > 0.0f && HD::ForeverAmbientsAt(light, 2, time, clientSky, stormAmb[0], stormAmb[1], stormAmb[2])) {
             for (int32_t k = 0; k < 3; k++) {
                 for (int32_t c = 0; c < 3; c++) amb[k][c] += (stormAmb[k][c] - amb[k][c]) * storm;
             }
@@ -639,7 +639,7 @@ void main(
 
     // The horizon / sky and ground / sky ratios (per channel) of Forever's ambients where the camera is: the zone
     // light then the nearby area lights by distance (the fog's walk); lights Forever lacks are skipped.
-    void CurrentHemisphere(float* horizon, float* ground) {
+    void CurrentHemisphere(float* horizon, float* ground, const float* clientSky) {
         float amb[3][3] = { { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f } };
         const DayNight::DNInfo& info = DayNight::g_dnInfo;
         const TSGrowableArray<const LightRec*>& lights = DayNight::g_areaLights;
@@ -647,7 +647,7 @@ void main(
             int32_t time = static_cast<int32_t>(info.m_dayProgression * 2880.0f);
             float storm = info.m_stormBlend;
             float none[3][3] = { { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f } };
-            if (!LightAmbients(lights.m_data[0], time, storm, amb)) memcpy(amb, none, sizeof(amb));
+            if (!LightAmbients(lights.m_data[0], time, storm, clientSky, amb)) memcpy(amb, none, sizeof(amb));
 
             struct Near {
                 const LightRec* light;
@@ -686,7 +686,7 @@ void main(
             }
             for (int32_t i = 0; i < count; i++) {
                 float other[3][3];
-                if (!LightAmbients(nearLights[i].light, time, storm, other)) memcpy(other, none, sizeof(other));
+                if (!LightAmbients(nearLights[i].light, time, storm, clientSky, other)) memcpy(other, none, sizeof(other));
                 float w = nearLights[i].weight;
                 for (int32_t k = 0; k < 3; k++) {
                     for (int32_t c = 0; c < 3; c++) amb[k][c] += (other[k][c] - amb[k][c]) * w;
@@ -704,14 +704,15 @@ void main(
     ULONGLONG s_hemiTime = 0;
     float s_horizonRatio[3] = { 1.0f, 1.0f, 1.0f };
     float s_groundRatio[3] = { 1.0f, 1.0f, 1.0f };
+    float s_clientSky[3] = { 1.0f, 1.0f, 1.0f };
 
-    void RefreshHemisphere() {
+    void RefreshHemisphere(const float* clientSky) {
         ULONGLONG now = GetTickCount64();
         if (s_hemiTime && now - s_hemiTime < 50) return;
         s_hemiTime = now;
         int32_t hemi = s_hemi ? s_hemi->m_intValue : 1;
         if (hemi == 2) return;  // test: keep the last ratios
-        CurrentHemisphere(s_horizonRatio, s_groundRatio);
+        CurrentHemisphere(s_horizonRatio, s_groundRatio, clientSky);
         if (hemi == 0) {
             for (int32_t c = 0; c < 3; c++) s_horizonRatio[c] = s_groundRatio[c] = 1.0f;
         }
@@ -902,9 +903,15 @@ void HD::TerrainShader(CGxShader* shader, int32_t kind, int32_t permutation) {
     ShowState(state);
 }
 
-void HD::TerrainVertexConstants(const CAaSphere* sphere, CM2Scene* scene, const C3Vector* camera) {
+void HD::TerrainVertexConstants(const CAaSphere* sphere, CM2Scene* scene, const C3Vector* camera, const C3Vector* clientSky) {
     if (!g_theGxDevicePtr || Visuals::Current() != Visuals::AzerothRemastered) return;
-    RefreshHemisphere();
+    // The latest chunk's c25 sun ambient; TerrainHemisphere reads the same cache from other consumers.
+    if (clientSky) {
+        s_clientSky[0] = clientSky->x;
+        s_clientSky[1] = clientSky->y;
+        s_clientSky[2] = clientSky->z;
+    }
+    RefreshHemisphere(s_clientSky);
 
     float constants[20] = {};
     int32_t mode = OptionCVars::Int(s_light, 0, 3, 1);
@@ -937,7 +944,7 @@ void HD::TerrainVertexConstants(const CAaSphere* sphere, CM2Scene* scene, const 
 }
 
 void HD::TerrainHemisphere(float* horizon, float* ground) {
-    RefreshHemisphere();
+    RefreshHemisphere(s_clientSky);
     for (int32_t c = 0; c < 3; c++) {
         horizon[c] = s_horizonRatio[c];
         ground[c] = s_groundRatio[c];

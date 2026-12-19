@@ -18,8 +18,15 @@ target_link_libraries(CoATests
         ConsoleBase
         BLPFile
         Images
-        Gx
         Tempest
+        DB
+        # Gx's PUBLIC GxVulkan puts ThirdParty/vulkan-headers/VERSION ahead of MSVC's <version>;
+        # link the archives by path so its usage requirements do not propagate to the tests.
+        $<TARGET_FILE:Gx>
+        $<TARGET_FILE:GxVulkan>
+        nvapi
+        d3d9.lib
+        opengl32.lib
 )
 
 add_test(NAME CoATests COMMAND CoATests)

@@ -5,6 +5,7 @@
 
 #include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/Pipelines.hpp"
 #include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/Present.hpp"
+#include "Engine/Source/Gx/CGxDeviceVulkan/Vulkan/Stall.hpp"
 
 #include "Engine/Source/Gx/GxRigid.h"
 #include "Engine/Source/Gx/RigidDepth.h"
@@ -16,6 +17,7 @@ using namespace gxvk::vk::frame::detail;
 namespace
 {
     namespace present = gxvk::vk::present;
+    namespace stall   = gxvk::vk::stall;
 
     /// Every 10 s: frames per second, the share of the time spent waiting for the GPU (high: GPU-bound, low: the CPU
     /// is the limit), draws per frame and the draws the frame's pools refused, for judging dense places.
@@ -94,7 +96,11 @@ namespace
     /// depth as the mask says.
     void ClearInPass(uint32_t mask, const float colour[4], const VkRect2D* rect)
     {
-        GxRecording::Drain();
+        stall::Scope clearScope("frame:ClearInPass");
+        {
+            stall::Scope drainScope("frame:ClearInPass:drain");
+            GxRecording::Drain();
+        }
         if (s.passFb >= s.fbCount) return;
         const VkExtent2D extent = s.fbs[s.passFb].extent;
         VkClearAttachment a[2] = {};
@@ -151,50 +157,75 @@ namespace gxvk::vk::frame::detail
     /// command buffers.
     bool EnsureFrame()
     {
-        if (s.failed) return false;
+        if (s.failed)
+        {
+            stall::MainStage("idle");
+            return false;
+        }
         if (s.open) return true;
-        const context::Handles* h = context::Get();
-        if (!h || !h->device || !h->dapi) return false;
-        if (!EnsureDeviceObjects(*h)) return false;
-
-        const loader::Device& d    = *s.dapi;
-        FrameSlot&            slot = s.slots[s.fi];
-        const uint64_t waitStart = Qpc();
-        VkResult r = d.WaitForFences(s.device, 1, &slot.fence, VK_TRUE, UINT64_MAX);
-        g_perf.gpuWaitQpc += Qpc() - waitStart;
-        if (r != VK_SUCCESS)
+        auto ensure = [&]() -> bool
         {
-            Fail("vkWaitForFences (frame slot)", r);
-            return false;
-        }
-        if (slot.serial > s.completed) s.completed = slot.serial;
-        Poll();
-        CollectRetired(false);
-        StagingFrameBegin(slot);
+            stall::Scope frameScope("frame:EnsureFrame");
+            const context::Handles* h = context::Get();
+            if (!h || !h->device || !h->dapi)
+            {
+                stall::MainStage("idle");
+                return false;
+            }
+            if (!EnsureDeviceObjects(*h))
+            {
+                stall::MainStage("idle");
+                return false;
+            }
 
-        s.serial = s.serial + 1;
+            const loader::Device& d    = *s.dapi;
+            FrameSlot&            slot = s.slots[s.fi];
+            const uint64_t waitStart = Qpc();
+            VkResult r = VK_SUCCESS;
+            {
+                stall::Scope waitScope("frame:EnsureFrame:wait slot fence");
+                r = stall::WaitFence("frame slot fence", s.device, 1, &slot.fence);
+            }
+            g_perf.gpuWaitQpc += Qpc() - waitStart;
+            if (r != VK_SUCCESS)
+            {
+                Fail("vkWaitForFences (frame slot)", r);
+                stall::MainStage("idle");
+                return false;
+            }
+            if (slot.serial > s.completed) s.completed = slot.serial;
+            Poll();
+            CollectRetired(false);
+            StagingFrameBegin(slot);
 
-        VkCommandBufferBeginInfo begin = {};
-        begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-        begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-        r = d.BeginCommandBuffer(slot.pre, &begin);
-        if (r == VK_SUCCESS) r = d.BeginCommandBuffer(slot.cmd, &begin);
-        if (r != VK_SUCCESS)
-        {
-            Fail("vkBeginCommandBuffer", r);
-            return false;
-        }
-        s.open               = true;
-        s.passOpen           = false;
-        s.passFb             = UINT32_MAX;
-        s.acquired           = false;
-        s.noImage            = false;
-        s.sceneTouched       = false;
-        s.queryActive        = false;
-        s.queryPool          = VK_NULL_HANDLE;
-        s.clearColourPending = false;
-        s.clearDepthPending  = false;
-        return true;
+            s.serial = s.serial + 1;
+
+            VkCommandBufferBeginInfo begin = {};
+            begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+            begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+            r = d.BeginCommandBuffer(slot.pre, &begin);
+            if (r == VK_SUCCESS) r = d.BeginCommandBuffer(slot.cmd, &begin);
+            if (r != VK_SUCCESS)
+            {
+                Fail("vkBeginCommandBuffer", r);
+                stall::MainStage("idle");
+                return false;
+            }
+            s.open               = true;
+            s.passOpen           = false;
+            s.passFb             = UINT32_MAX;
+            s.acquired           = false;
+            s.noImage            = false;
+            s.sceneTouched       = false;
+            s.queryActive        = false;
+            s.queryPool          = VK_NULL_HANDLE;
+            s.clearColourPending = false;
+            s.clearDepthPending  = false;
+            return true;
+        };
+        const bool ok = ensure();
+        if (!ok) stall::MainStage("idle");
+        return ok;
     }
 
     /**
@@ -204,6 +235,7 @@ namespace gxvk::vk::frame::detail
      */
     bool BeginPass()
     {
+        stall::Scope beginScope("frame:BeginPass");
         if (s.passOpen) return true;
         const texture::Image* image  = nullptr;
         VkFormat              format = VK_FORMAT_UNDEFINED;
@@ -256,7 +288,11 @@ namespace gxvk::vk::frame::detail
 
     void EndPass()
     {
-        GxRecording::Drain();
+        stall::Scope endScope("frame:EndPass");
+        {
+            stall::Scope drainScope("frame:EndPass:drain");
+            GxRecording::Drain();
+        }
         if (!s.passOpen) return;
         // A query begun in this pass instance has to end in it.
         if (s.queryActive)
@@ -273,83 +309,99 @@ namespace gxvk::vk::frame::detail
     /// Ends, submits and -- with `present`, when an image was acquired -- presents the open frame.
     void FinishFrame(bool present)
     {
-        if (!s.open) return;
-        const context::Handles* h    = context::Get();
-        const loader::Device&   d    = *s.dapi;
-        FrameSlot&              slot = s.slots[s.fi];
-
-        EndPass();
-        StagingFrameEnd(slot);
-
-        VkResult r = d.EndCommandBuffer(slot.pre);
-        if (r == VK_SUCCESS) r = d.EndCommandBuffer(slot.cmd);
-        if (r != VK_SUCCESS) return Fail("vkEndCommandBuffer", r);
-
-        r = d.ResetFences(s.device, 1, &slot.fence);
-        if (r != VK_SUCCESS) return Fail("vkResetFences", r);
-
-        // The pre-pass first, then the main buffer. The present pass's first use of the swapchain
-        // image is its colour output, so that stage waits for the acquire.
-        const VkCommandBuffer      buffers[2] = { slot.pre, slot.cmd };
-        const VkPipelineStageFlags wait       = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        const bool                 presenting = present && s.acquired;
-        VkSubmitInfo submit = {};
-        submit.sType              = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-        submit.commandBufferCount = 2;
-        submit.pCommandBuffers    = buffers;
-        if (presenting)
+        if (!s.open)
         {
-            submit.waitSemaphoreCount   = 1;
-            submit.pWaitSemaphores      = &slot.imageAvailable;
-            submit.pWaitDstStageMask    = &wait;
-            submit.signalSemaphoreCount = 1;
-            submit.pSignalSemaphores    = &s.renderFinished[s.image];
+            stall::MainStage("idle");
+            return;
         }
-        r = d.QueueSubmit(h->graphicsQueue, 1, &submit, slot.fence);
-        if (r != VK_SUCCESS) return Fail("vkQueueSubmit", r);
-        slot.serial = s.serial;
-        s.submitted = s.serial;
-        ++s.stats.frames;
-        PerfFrame();
-
-        if (presenting)
+        auto finish = [&]() -> void
         {
-            VkPresentInfoKHR info = {};
-            info.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-            info.waitSemaphoreCount = 1;
-            info.pWaitSemaphores    = &s.renderFinished[s.image];
-            info.swapchainCount     = 1;
-            info.pSwapchains        = &h->swapchain;
-            info.pImageIndices      = &s.image;
-            r = d.QueuePresentKHR(h->presentQueue, &info);
-            ++s.presentedCount;
-            ++s.stats.presented;
-            // The present's semaphore wait still happens on a rejected present, so nothing is leaked.
-            if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) s.rebuild = true;
-            else if (r == VK_ERROR_SURFACE_LOST_KHR)
+            stall::Scope finishScope("frame:FinishFrame");
+            const context::Handles* h    = context::Get();
+            const loader::Device&   d    = *s.dapi;
+            FrameSlot&              slot = s.slots[s.fi];
+
+            EndPass();
+            StagingFrameEnd(slot);
+
+            VkResult r = d.EndCommandBuffer(slot.pre);
+            if (r == VK_SUCCESS) r = d.EndCommandBuffer(slot.cmd);
+            if (r != VK_SUCCESS) return Fail("vkEndCommandBuffer", r);
+
+            r = d.ResetFences(s.device, 1, &slot.fence);
+            if (r != VK_SUCCESS) return Fail("vkResetFences", r);
+
+            // The pre-pass first, then the main buffer. The present pass's first use of the swapchain
+            // image is its colour output, so that stage waits for the acquire.
+            const VkCommandBuffer      buffers[2] = { slot.pre, slot.cmd };
+            const VkPipelineStageFlags wait       = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+            const bool                 presenting = present && s.acquired;
+            VkSubmitInfo submit = {};
+            submit.sType              = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+            submit.commandBufferCount = 2;
+            submit.pCommandBuffers    = buffers;
+            if (presenting)
             {
-                s.rebuild     = true;
-                s.surfaceLost = true;
-                Write(Debug, "vulkan: frame: vkQueuePresentKHR answered VK_ERROR_SURFACE_LOST_KHR; the surface is remade");
+                submit.waitSemaphoreCount   = 1;
+                submit.pWaitSemaphores      = &slot.imageAvailable;
+                submit.pWaitDstStageMask    = &wait;
+                submit.signalSemaphoreCount = 1;
+                submit.pSignalSemaphores    = &s.renderFinished[s.image];
             }
-            else if (r != VK_SUCCESS) Fail("vkQueuePresentKHR", r);
-            if (s.presentedCount == 1)
-                Write(Debug, "vulkan: frame: first frame presented (%ux%u, %u images)", s.extent.width, s.extent.height, s.imageCount);
-        }
-        else if (s.acquired)
-        {
-            // An image acquired but not presented (the frame was cut short by a read-back): the
-            // acquire semaphore was never waited on, so it is remade rather than reused signalled.
-            d.DestroySemaphore(s.device, slot.imageAvailable, nullptr);
-            VkSemaphoreCreateInfo sem = {};
-            sem.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-            if (d.CreateSemaphore(s.device, &sem, nullptr, &slot.imageAvailable) != VK_SUCCESS) slot.imageAvailable = VK_NULL_HANDLE;
-            s.imagesInFlight[s.image] = VK_NULL_HANDLE;
-        }
+            {
+                stall::Scope submitScope("frame:FinishFrame:submit");
+                r = d.QueueSubmit(h->graphicsQueue, 1, &submit, slot.fence);
+            }
+            if (r != VK_SUCCESS) return Fail("vkQueueSubmit", r);
+            slot.serial = s.serial;
+            s.submitted = s.serial;
+            ++s.stats.frames;
+            PerfFrame();
 
-        s.open     = false;
-        s.acquired = false;
-        s.fi       = (s.fi + 1) % kFramesInFlight;
+            if (presenting)
+            {
+                VkPresentInfoKHR info = {};
+                info.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+                info.waitSemaphoreCount = 1;
+                info.pWaitSemaphores    = &s.renderFinished[s.image];
+                info.swapchainCount     = 1;
+                info.pSwapchains        = &h->swapchain;
+                info.pImageIndices      = &s.image;
+                {
+                    stall::Scope presentScope("frame:FinishFrame:present");
+                    r = d.QueuePresentKHR(h->presentQueue, &info);
+                }
+                ++s.presentedCount;
+                ++s.stats.presented;
+                // The present's semaphore wait still happens on a rejected present, so nothing is leaked.
+                if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) s.rebuild = true;
+                else if (r == VK_ERROR_SURFACE_LOST_KHR)
+                {
+                    s.rebuild     = true;
+                    s.surfaceLost = true;
+                    Write(Debug, "vulkan: frame: vkQueuePresentKHR answered VK_ERROR_SURFACE_LOST_KHR; the surface is remade");
+                }
+                else if (r != VK_SUCCESS) Fail("vkQueuePresentKHR", r);
+                if (s.presentedCount == 1)
+                    Write(Debug, "vulkan: frame: first frame presented (%ux%u, %u images)", s.extent.width, s.extent.height, s.imageCount);
+            }
+            else if (s.acquired)
+            {
+                // An image acquired but not presented (the frame was cut short by a read-back): the
+                // acquire semaphore was never waited on, so it is remade rather than reused signalled.
+                d.DestroySemaphore(s.device, slot.imageAvailable, nullptr);
+                VkSemaphoreCreateInfo sem = {};
+                sem.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+                if (d.CreateSemaphore(s.device, &sem, nullptr, &slot.imageAvailable) != VK_SUCCESS) slot.imageAvailable = VK_NULL_HANDLE;
+                s.imagesInFlight[s.image] = VK_NULL_HANDLE;
+            }
+
+            s.open     = false;
+            s.acquired = false;
+            s.fi       = (s.fi + 1) % kFramesInFlight;
+        };
+        finish();
+        stall::MainStage("idle");
     }
 }
 
@@ -418,6 +470,7 @@ namespace gxvk::vk::frame
     {
         if (!EnsureFrame()) return nullptr;
         if (!BeginPass()) return nullptr;
+        stall::MainStage("frame:draw");
         return s.slots[s.fi].cmd;
     }
 
@@ -492,12 +545,13 @@ namespace gxvk::vk::frame
 
     bool WaitSerial(uint64_t serial)
     {
+        stall::Scope waitSerialScope("frame:WaitSerial");
         if (serial <= s.completed) return true;
         if (serial > s.submitted || !s.dapi) return false;
         for (FrameSlot& slot : s.slots)
         {
             if (slot.serial < serial) continue;
-            const VkResult r = s.dapi->WaitForFences(s.device, 1, &slot.fence, VK_TRUE, UINT64_MAX);
+            const VkResult r = stall::WaitFence("retired serial fence", s.device, 1, &slot.fence);
             if (r != VK_SUCCESS)
             {
                 Fail("vkWaitForFences (a retired serial)", r);

@@ -149,7 +149,6 @@ namespace {
     // "B setting band count time colour ..." lines (hd_forever_ambient.txt), bands 1, 18 and 19 only.
     int32_t LoadAmbient(FILE* file) {
         static char line[2048];
-        int32_t settings = 0;
         while (fgets(line, sizeof(line), file)) {
             if (line[0] != 'B') continue;
             char* p = line + 1;
@@ -164,9 +163,13 @@ namespace {
                 b.time[i] = strtol(p, &p, 10);
                 b.color[i] = static_cast<uint32_t>(strtoul(p, &p, 16));
             }
-            if (slot == 0) settings++;
         }
         fclose(file);
+        // Band 1 (sky) is optional: a setting counts once it has a horizon or ground band.
+        int32_t settings = 0;
+        for (const auto& entry : s_ambient) {
+            if (entry.second.bands[1].count > 0 || entry.second.bands[2].count > 0) settings++;
+        }
         return settings;
     }
 
@@ -267,13 +270,17 @@ static bool BandColorAt(const Band& b, int32_t time, float* out) {
     return true;
 }
 
-bool HD::ForeverAmbientsAt(const LightRec* light, int32_t slot, int32_t time, float* sky, float* horizon, float* ground) {
+bool HD::ForeverAmbientsAt(const LightRec* light, int32_t slot, int32_t time, const float* clientSky, float* sky, float* horizon, float* ground) {
     if (!s_triedLoad) Load();
     if (!light || slot < 0 || slot > 7) return false;
     int32_t foreverId = SettingFor(light, slot);
     if (!foreverId) return false;
     auto setting = s_ambient.find(foreverId);
-    if (setting == s_ambient.end() || !BandColorAt(setting->second.bands[0], time, sky)) return false;
+    if (setting == s_ambient.end()) return false;
+    // Band 1 (sky) is optional: use the client's sky colour when the setting has none.
+    if (!BandColorAt(setting->second.bands[0], time, sky)) {
+        for (int32_t c = 0; c < 3; c++) sky[c] = clientSky ? clientSky[c] : 1.0f;
+    }
     // A colour Forever leaves black (or has no key for) is the sky colour.
     if (!BandColorAt(setting->second.bands[1], time, horizon) || horizon[0] + horizon[1] + horizon[2] <= 0.0f) {
         for (int32_t c = 0; c < 3; c++) horizon[c] = sky[c];
