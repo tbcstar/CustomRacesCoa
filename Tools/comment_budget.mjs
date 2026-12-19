@@ -76,27 +76,41 @@ export function scan(files, cwd = process.cwd()) {
   return out;
 }
 
-// --tighten regenerates Tools/comment_budget.json. Entries only ever go DOWN:
-// a file that got worse must be fixed, not re-baselined.
+// Read-only check by default; --tighten is the only mode that rewrites the
+// baseline, so a routine check can never grandfather a violation by accident.
 if (process.argv[1] && process.argv[1].endsWith('comment_budget.mjs')) {
   const { writeFileSync, readFileSync: rf } = await import('node:fs');
   const path = 'Tools/comment_budget.json';
+  const tighten = process.argv.includes('--tighten');
   let prev = {};
   try { prev = JSON.parse(rf(path, 'utf8')); } catch { /* first run */ }
 
   const found = scan(trackedFiles());
-  const next = {};
-  for (const [file, { max }] of Object.entries(found)) {
-    if (max <= LIMIT) continue;
-    const was = prev[file];
-    if (was !== undefined && max > was) {
-      console.error(`REFUSED ${file}: ${was} -> ${max}. Budgets only shrink.`);
+  const over = [];
+  for (const [file, { max, at }] of Object.entries(found)) {
+    const allowed = prev[file] ?? LIMIT;
+    if (max > allowed) over.push(`${file}:${at} ${max} > ${allowed}`);
+  }
+  const slack = Object.entries(prev)
+    .filter(([file, allowed]) => (found[file]?.max ?? 0) < allowed)
+    .map(([file, allowed]) => `${file} budget ${allowed}, actual ${found[file]?.max ?? 0}`);
+
+  if (tighten) {
+    if (over.length) {
+      console.error(`REFUSED: budgets only shrink, fix the run instead:\n  ${over.join('\n  ')}`);
       process.exit(1);
     }
-    next[file] = max;
+    const next = {};
+    for (const [file, { max }] of Object.entries(found)) if (max > LIMIT) next[file] = max;
+    const sorted = Object.fromEntries(Object.keys(next).sort().map(k => [k, next[k]]));
+    writeFileSync(path, JSON.stringify(sorted, null, 2) + '\n');
+    console.log(`comment_budget.json: ${Object.keys(sorted).length} grandfathered files`);
+  } else if (over.length || slack.length) {
+    for (const line of over) console.error(`OVER ${line}`);
+    for (const line of slack) console.error(`SLACK ${line}`);
+    console.error('comment_budget: FAIL (read-only; --tighten shrinks the baseline)');
+    process.exit(1);
+  } else {
+    console.log(`comment_budget: OK, ${Object.keys(prev).length} grandfathered files`);
   }
-
-  const sorted = Object.fromEntries(Object.keys(next).sort().map(k => [k, next[k]]));
-  writeFileSync(path, JSON.stringify(sorted, null, 2) + '\n');
-  console.log(`comment_budget.json: ${Object.keys(sorted).length} grandfathered files`);
 }

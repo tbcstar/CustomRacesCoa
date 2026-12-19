@@ -99,6 +99,7 @@
 #include "WoW/Source/WorldClient/HD/HdFrame.h"
 #include "WoW/Source/WorldClient/HD/HdGI.h"
 #include "WoW/Source/WorldClient/HD/HdGrade.h"
+#include "WoW/Source/WorldClient/HD/HdStages.h"
 #include "WoW/Source/WorldClient/HD/HdTime.h"
 #include "WoW/Source/WorldClient/World.h"
 #include "WoW/Source/WorldClient/RigidLayer.h"
@@ -1886,7 +1887,7 @@ void CGWorldFrame::OnWorldRender() {
 
     // Not in the original binary: Azeroth Remastered's volumetric fog over the world, its liquids and weather, before
     // the spells and particles (visuals 2 only).
-    HD::Fog::World();
+    HD::Stages::Run(HD::Stages::Point::AfterLiquids);
     HD::Fog::DepthProbe("afterFog");
     stage.Set(FrameBudget::Spells);
     SpellVisualsTick();

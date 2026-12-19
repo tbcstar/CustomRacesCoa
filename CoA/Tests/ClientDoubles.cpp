@@ -1,7 +1,5 @@
-// Test doubles for the client symbols CoA.lib references (RealmDataClient: realm switch, WDB cache, reload UI;
-// AnimationCountClient: the Engine model count). CoATests links CoA without the client libraries, and these symbols
-// live in Wow's root-level sources (Client.cpp, Client_CVar.cpp, Client_Console.cpp) that no archive exports; linking
-// the real client would pull the whole game into the test binary. Nothing here runs in a test path.
+// Test doubles for client symbols CoA.lib references (RealmDataClient, AnimationCountClient). CoATests links CoA
+// without client libs; those symbols live in unexported Wow root sources, so the real client would pull the game in.
 #include "WoW/Source/WowSvcs/WowSvcsClient/ClientServices.h"
 #include "WoW/Source/Client.h"
 #include "WoW/Source/Ui/GameUI.h"

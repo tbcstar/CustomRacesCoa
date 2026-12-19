@@ -33,9 +33,8 @@ namespace CoA::RealId {
         std::string text;
     };
 
-    // In-memory authority for RealID state. SMSG_RESULT has no request id, so a result is attributed to the oldest
-    // live wait whose kind can produce that code (TECHNICAL.md section 3.5); an expired wait only answers when no
-    // live one matches, and then the newest, since a late result belongs to the request sent last.
+    // In-memory authority for RealID state. SMSG_RESULT has no request id, so attribution goes through the wait
+    // tickets; rules live in docs/teamflow/20261219-r5-realid-friends-client/TECHNICAL.md section 3.5.
     class Store {
     public:
         void Reset();

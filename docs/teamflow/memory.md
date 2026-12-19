@@ -10,12 +10,13 @@
 - 20261219-r16：r16 的 depth 证据自相矛盾——gx.log（hdDepthProbe=1，16fps）说 afterOpaque 后 skyFrac 0.426→0.011（raw≈0.938）；同 exe 的 hdFogDebug 5 截图（19:46，18fps）解 raw 得 top band 90.1% ≥0.998，默认图 ≥245 像素 98.9% 正落其中。先同帧同开两 cvar 分辨是探针扰动还是真写者，再只改被证实的一处；未分辨前不得改渲染。详见 docs/teamflow/20261219-r16-hd-fog-sky-overexposure/TECH-CHANGE.md。
 - 20261219-r16 交付自检：T1 诊断改动 3 文件（Readback.cpp/HdFog.cpp/WorldFrame.cpp）git diff --check 通过；node --test 12/13（唯一 fail=delivery_contract 任务夹缺 PRD/ACCEPTANCE 的既有文档项）；Wow 构建 exit 0，exe SHA256 AF8551B8…F818（mtime 20:09:29）已拷贝到 D:\Game\ascension-live - 副本\CoA64.exe（SHA 一致）；hdDepthProbe/hdFogDebug 默认 0、0.998046875/LUT 8248427/hdGrade=1/hdFog 默认值未动，Fog.comp/Spirv.inc/Lumenveil 无 diff。T1 实机同帧取证未做，T2/T4 门禁未过未开工。
 - 20261219-r16 round5：hdFogDebug 5 的图被 FFX glow 改写（默认 ffx=1）；加 `if (!HD::Fog::DebugView()) FFX::Finish();` 后 debug5 解码 skyFrac .013==日志 .011。z 天空判据是改口径（等效 raw .9381641）→ 回退 raw 0.998046875 并重生成 Spirv.inc（与 HEAD 同）。注意：只改 Spirv.inc 时 ninja 不重编 HdFog.cpp.obj（无依赖边），要删 obj 强制重编。回退后过曝复发：raw 判据下真 sky 仅 1.1%，T4『raw≥.998 仍白』不成立，根因是远树几何的 sun in-scatter（Composite peak 压缩饱和到 1.0→255），需 PRD 决策（Scatter/tonemap 或批准口径变更）。exe 87E97781…3FEA6B。
+- 20261220-r19 HD 后处理移植（B-0）：先 B 后 A——先适配编排层（插入点/阶段注册）再逐模块追平；上游 wxl 为 GPL-3，禁止复制源码/注释，只对齐接口形状自写；每步单 commit 可回滚，r18 的 BoundSun（Fog.comp:92）与 C1 肩部（Fog.comp:166）不得回退。
 
 ## 待办
-
 - 待办（未开始）：① 核心（管线 last-hit、PaletteVersions 分段写、描述符跨帧保留、缓存 v2 融合、Shaders 审计表）。
 - 待办（未开始）：② FrameBudget/TurnCosts/PerfFrame(10s) → ③ GxRecording 异步录制 → ④ Rigid M2 实例化 → ⑤ 地形可见性/地平线/流送。
 - 待办（可选）：移植 `Tools/VulkanTests/{rigid_device,terrain_window}` 作为 ④⑤ 无窗口回归装置。
+- 20261220-r19：B-0=编排层 HdStages + 雾模块最小打通（默认零视觉变化，判据边界见 docs/teamflow/20261220-r19-hd-postfx-port/TECH-CHANGE.md）；M1 起 AO→Bloom/Grade→天空/水体→阴影 逐模块追平，每模块独立需求+实机验收。
 - 20261219-r6：原版 Vulkan 挂起未定案（先查 stock `psLiquidWater` 液面 draw 后的路径；r6 已用 GxRecording 默认关止血）；HD ambient band 已修（85 settings）。
 - 20261219-r8：AR 剩余过曝已排除 ambient band；范围=AR-only 天空/后处理（HdSky→HdFog→HdBloom→HdGrade）。主修已落：Grade.comp 线性化（pow2.2 采样 Forever LUT 8248427 → strength mix → pow1/2.2 回编码，debug/alpha/布局不动）+ Spirv.inc 用 glslang 16.6.0 重生（仅 kGradeComp 变）；hd* 全是 C++ 默认值，无预设层。§4.2 备选 pass（Fog/Bloom/HdSky）未动；实机 A/B 与回归待 QA。详见 docs/teamflow/20261219-r8-exposure-residual-fix/TECH-CHANGE.md。
 - 20261219-r12：dev 已落 Fog.comp sky 分支 + 重生 Spirv.inc（仅 kFogSingle/kFogMarch 变）+ 构建（工作区 exe 018b48…，16:00:43）；静态/GPU 全过但验收 ❌ 不通过——部署 exe 仍 5a4328…（14:46）、无修后实机截图，AC-2/3/6/7/8 未验、AC-9 未达成。待用户部署新 exe 并按 QA-REPORT §5 同机位（面向太阳）复拍后复验；hdFog 0 的 bottom35 仅 81% 不能当修法。

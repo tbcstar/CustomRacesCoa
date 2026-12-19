@@ -25,6 +25,7 @@
 #include "WoW/Source/WorldClient/HD/HdCamera.h"
 #include "WoW/Source/WorldClient/HD/HdForever.h"
 #include "WoW/Source/WorldClient/HD/HdFrame.h"
+#include "WoW/Source/WorldClient/HD/HdStages.h"
 
 namespace {
 #include "WoW/Source/WorldClient/HD/Shaders/Spirv.inc"
@@ -446,6 +447,13 @@ namespace {
         st.pending.push_back(pending);
         return true;
     }
+
+    // The frame fires AfterLiquids and the fog takes its turn there; World keeps its own readiness gates.
+    void StageRun(void* user, const HD::Stages::Context& context) {
+        (void)user;
+        (void)context;
+        HD::Fog::World();
+    }
 }
 
 void HD::Fog::RegisterCVars() {
@@ -459,6 +467,8 @@ void HD::Fog::RegisterCVars() {
     s_debug = CVar::Register("hdFogDebug", "HD: 1 distance, 2 depth, 3 fog alone, 4 sun shadows, 5 raw depth", 0, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_info = CVar::Register("hdFogInfo", "HD: fog status", 0, "off", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_depthProbe = CVar::Register("hdDepthProbe", "HD: 1 log sky depth snapshots at WorldFrame stages", 0, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    const HD::Stages::Stage stage{HD::Stages::Point::AfterLiquids, 100, "HD.Fog", nullptr, &StageRun, nullptr};
+    if (!HD::Stages::Register(stage)) Info("fog: the stage table is full");
 }
 
 bool HD::Fog::DebugView() {
