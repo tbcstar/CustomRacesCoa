@@ -14,7 +14,7 @@
 #define FOG_PASS 0
 #endif
 layout(local_size_x=8,local_size_y=8) in;
-layout(std140,set=0,binding=16) uniform Params {vec4 r[34];vec4 viewport;vec4 extra;} fog;
+layout(std140,set=0,binding=16) uniform Params {vec4 r[34];vec4 viewport;vec4 extra;vec4 flags;} fog;
 layout(set=0,binding=0) uniform sampler2D DepthTex;
 layout(set=0,binding=1) uniform sampler2D Raw0;
 layout(set=0,binding=2) uniform sampler2D Raw1;
@@ -36,7 +36,10 @@ layout(set=0,binding=19,rgba16f) uniform image2D ScatterB;
 #define c_vp fog.r[7]
 #define c_range fog.r[8]
 #define c_shadow fog.r[33]
+#define c_ref fog.flags.x
 #define saturate(x) clamp(x,0.0,1.0)
+// hdPostfxFogRef bits: 1 the donor's sky test, 2 the sky keeps its colour, 4 the water plane cuts only the sky.
+bool RefBit(int bit) { return (int(c_ref + 0.5) & bit) != 0; }
 float ShadowSample(int index,vec3 p) {
     vec2 uv=p.xy*.5+.5;
     float depth=index==0?textureLod(Raw0,uv,0).r:(index==1?textureLod(Raw1,uv,0).r:textureLod(Raw2,uv,0).r);
@@ -73,7 +76,8 @@ Ray PixelRay(vec2 fullUV, vec2 uv) {
     ray.zv = abs(c_screen.w / (abs(denom) < 1e-7 ? 1e-7 : denom));
     // Horizon/sky depth bands write 0.998046875..1.0 (World.cpp:520 s_horizonMinZ, DayNight.cpp:199); world geometry stays <=0.94.
     // The runtime c_vp.y is not the band writer, so test the engine's horizon minZ instead of c_vp.y.
-    ray.sky = ray.raw >= 0.998046875;
+    // Bit 1 is the donor's test: its own horizon, or the far plane. It reads zv, so it must precede the clamp.
+    ray.sky = RefBit(1) ? (ray.raw >= 0.99999 || ray.zv >= c_cam.w) : (ray.raw >= 0.998046875);
     ray.zv = min(ray.zv, c_cam.w);
     vec3 w = ray.v.x * c_rot0.xyz + ray.v.y * c_rot1.xyz + ray.v.z * c_rot2.xyz;
     ray.dist = ray.zv * length(w);
@@ -83,7 +87,8 @@ Ray PixelRay(vec2 fullUV, vec2 uv) {
     // extra.z = the height of the plane the Cata water's mirror chose this frame (extra.w = 1 when there is one).
     if (fog.extra.w > 0.5 && ray.dir.z < -1e-4) {
         float t = (fog.extra.z - c_cam.z) / ray.dir.z;
-        if (t > 0.0 && (ray.sky || t < ray.dist)) { ray.sky = false; ray.dist = t; ray.zv = t / length(w); }
+        // Bit 4: only a sky ray is cut here; a drawn water surface keeps its own fog depth.
+        if (t > 0.0 && (RefBit(4) ? ray.sky : (ray.sky || t < ray.dist))) { ray.sky = false; ray.dist = t; ray.zv = t / length(w); }
     }
     return ray;
 }
@@ -96,6 +101,8 @@ vec3 BoundSun(vec3 s) {
 }
 // The march: in-scattered light (linear) in rgb, transmittance in a.
 vec4 Scatter(vec2 vpos, Ray ray) {
+    // Bit 2: no fog on the sky; Composite hands the scene back unchanged there, so the sky keeps its colour.
+    if (RefBit(2) && ray.sky) return vec4(0.0, 0.0, 0.0, 1.0);
     vec3 dir = ray.dir;
     vec3 vdir = ray.v / length(ray.v); // view-space direction (same length as the world one)
     // each layer's colour only depends on the direction
@@ -161,7 +168,9 @@ vec4 Scatter(vec2 vpos, Ray ray) {
     return vec4(L, T);
 }
 
-vec3 Composite(vec3 sceneRGB, vec4 fogLT) {
+vec3 Composite(vec3 sceneRGB, vec4 fogLT, bool sky) {
+    // Bit 2: the sky goes through untouched (identity); debug 3 asks for the fog alone, so it stays on the old path.
+    if (RefBit(2) && sky && c_vp.z <= 2.5) return sceneRGB;
     vec3 scene = c_vp.z > 2.5 ? vec3(0.0) : pow(sceneRGB, vec3(2.2)); // hdFogDebug 3: the fog alone
     // r18b: exposure + C1 shoulder keep the day fog veil under the Grade LUT and the stock FFX glow white step.
     vec3 col = max(scene * fogLT.a + fogLT.rgb, 0.0);
@@ -191,7 +200,7 @@ vec4 FogPixel(vec2 vpos, vec2 fullUV, vec2 uv, vec3 sceneRGB) {
         // hdFogDebug 1: distance in grey (black = near, white = far clip), sky in red
         return ray.sky ? vec4(1, 0, 0, 1) : vec4(saturate(ray.dist / c_cam.w).xxx, 1);
     }
-    return vec4(Composite(sceneRGB, Scatter(vpos, ray)), 1);
+    return vec4(Composite(sceneRGB, Scatter(vpos, ray), ray.sky), 1);
 }
 
 // The pixel's place in the world viewport (outside 0..1: not the world).
@@ -266,7 +275,7 @@ void main() {
     if(Outside(uv)) return;
     vec4 fogLT=Blur(pixel,ivec2(0,1),size);
     vec4 old=imageLoad(Frame,pixel);
-    vec3 result=Composite(old.rgb,fogLT);
+    vec3 result=Composite(old.rgb,fogLT,PixelRay(fullUV,uv).sky);
     imageStore(Frame,pixel,vec4(result,old.a));
 }
 #endif

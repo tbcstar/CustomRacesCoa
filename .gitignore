@@ -419,3 +419,7 @@ CMakeSettings.json
 
 # TeamFlow 运行日志（插件自有产物，非交付物；host 提交时另有 pathspec 强制排除）
 logs/teamflow/
+
+# 客户端/测试套件的运行副产物（Tools\coa\check.bat 落 Data/ 与 WTF/，非交付物；仅本项目根）
+/Data/
+/WTF/

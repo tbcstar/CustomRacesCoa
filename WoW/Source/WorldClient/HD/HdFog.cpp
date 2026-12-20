@@ -34,14 +34,15 @@ namespace {
         float x = 0, y = 0, z = 0, w = 0;
     };
 
-    // The shader's constant block (std140): the donor's D3D9 c0..c33, the viewport (normalized offset xy, inverse
-    // normalized size zw) and extra (projection jitter xy, water plane height z and its flag w; all zero here).
+    // Constant block (std140): donor c0..c33, viewport (offset xy, inverse size zw), extra (projection jitter xy,
+    // water plane height z + flag w), flags (x = hdPostfxFogRef mask; a new row is free, 4096B is pre-reserved).
     struct Parameters {
         Row r[34];
         Row viewport;
         Row extra;
+        Row flags;
     };
-    static_assert(sizeof(Parameters) == 36 * 16, "the constant rows");
+    static_assert(sizeof(Parameters) == 37 * 16, "the constant rows");
 
     enum Pass : uint32_t { Single, March, Blur, Composite, kPasses };
 
@@ -77,6 +78,7 @@ namespace {
     CVar* s_sun = nullptr;
     CVar* s_ambient = nullptr;
     CVar* s_shadow = nullptr;
+    CVar* s_ref = nullptr;
     CVar* s_debug = nullptr;
     CVar* s_info = nullptr;
     CVar* s_depthProbe = nullptr;
@@ -277,7 +279,8 @@ namespace {
     }
 
     // The donor's BuildLive: camera, sun, debug mode and the three layers' rows.
-    void BuildLayers(const HD::ForeverFog& fog, float weight, int32_t mode, Parameters& p) {
+    void BuildLayers(const HD::ForeverFog& fog, float weight, int32_t mode, int32_t refMask, Parameters& p) {
+        p.flags.x = float(refMask);
         const DayNight::DNInfo& dn = DayNight::g_dnInfo;
         p.r[5] = { dn.m_cameraPos.x, dn.m_cameraPos.y, dn.m_cameraPos.z, dn.m_farClip > 50 ? dn.m_farClip : 1000 };
         C3Vector sun = DayNight::g_planets.m_sun.m_position;
@@ -464,6 +467,7 @@ void HD::Fog::RegisterCVars() {
     s_sun = OptionCVars::Register("hdFogSun", "HD: sun scattering multiplier, 0..5", "1");
     s_ambient = OptionCVars::Register("hdFogAmbient", "HD: ambient fog multiplier, 0..5", "4.75");
     s_shadow = OptionCVars::Register("hdFogShadow", "HD: sun shadow cascades in the fog", "1");
+    s_ref = OptionCVars::Register("hdPostfxFogRef", "HD: upstream fog/sky criteria bits 1 sky criterion, 2 sky keeps colour, 4 water cuts sky only; 0 = off", "0");
     s_debug = CVar::Register("hdFogDebug", "HD: 1 distance, 2 depth, 3 fog alone, 4 sun shadows, 5 raw depth", 0, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_info = CVar::Register("hdFogInfo", "HD: fog status", 0, "off", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_depthProbe = CVar::Register("hdDepthProbe", "HD: 1 log sky depth snapshots at WorldFrame stages", 0, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
@@ -507,7 +511,8 @@ void HD::Fog::World() {
         Info("fog: no usable camera this frame (projection or viewport)");
         return;
     }
-    BuildLayers(fog, weight, mode, p);
+    const int32_t refMask = OptionCVars::Int(s_ref, 0, 7, 0);
+    BuildLayers(fog, weight, mode, refMask, p);
 
     State& st = s_state;
     GxEffects::Compute compute;
@@ -549,8 +554,10 @@ void HD::Fog::World() {
         }
         return;
     }
-    std::snprintf(text, sizeof text, "fog %.2f from %s; %s", weight, s_sources,
-                  mode ? "debug view" : (shadows ? "shadow maps" : "no shadow maps (sun height retained)"));
+    char ref[16] = {};
+    if (refMask) std::snprintf(ref, sizeof ref, " ref=%d", refMask);
+    std::snprintf(text, sizeof text, "fog %.2f from %s; %s%s", weight, s_sources,
+                  mode ? "debug view" : (shadows ? "shadow maps" : "no shadow maps (sun height retained)"), ref);
     Info(text);
 }
 
