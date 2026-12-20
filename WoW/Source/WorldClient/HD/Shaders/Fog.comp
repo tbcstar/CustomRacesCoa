@@ -40,7 +40,6 @@ layout(set=0,binding=19,rgba16f) uniform image2D ScatterB;
 #define saturate(x) clamp(x,0.0,1.0)
 // hdPostfxFogRef bits: 1 the donor's sky test, 2 the sky keeps its colour, 4 the water plane cuts only the sky.
 bool RefBit(int bit) { return (int(c_ref + 0.5) & bit) != 0; }
-bool FastBit() { return fog.flags.y > 0.5; }
 float ShadowSample(int index,vec3 p) {
     vec2 uv=p.xy*.5+.5;
     float depth=index==0?textureLod(Raw0,uv,0).r:(index==1?textureLod(Raw1,uv,0).r:textureLod(Raw2,uv,0).r);
@@ -104,8 +103,6 @@ vec3 BoundSun(vec3 s) {
 vec4 Scatter(vec2 vpos, Ray ray) {
     // Bit 2: no fog on the sky; Composite hands the scene back unchanged there, so the sky keeps its colour.
     if (RefBit(2) && ray.sky) return vec4(0.0, 0.0, 0.0, 1.0);
-    // hdFogFast F1: the sky keeps its colour and skips the 32 steps; debug 3 still computes the fog alone.
-    if (FastBit() && ray.sky && c_vp.z <= 2.5) return vec4(0.0, 0.0, 0.0, 1.0);
     vec3 dir = ray.dir;
     vec3 vdir = ray.v / length(ray.v); // view-space direction (same length as the world one)
     // each layer's colour only depends on the direction
@@ -130,9 +127,7 @@ vec4 Scatter(vec2 vpos, Ray ray) {
     float t0 = 0.0;
     for (int s = 1; s <= 32; s++) {
         float u = s / 32.0;
-        // hdFogFast F2: the layers are absolute in c_range.x and stop at D; off is the relative 32-step layering.
-        float t1 = (FastBit() ? c_range.x : D) * u * u;
-        if (FastBit() && t1 > D) t1 = D;
+        float t1 = D * u * u;
         float seg = max(t1 - t0, 1e-3);
         float tm = 0.5 * (t0 + t1);
         float h = c_cam.z + dir.z * tm;
@@ -169,7 +164,6 @@ vec4 Scatter(vec2 vpos, Ray ray) {
         L += T * rgb * ((1.0 - Ts) / max(sigma, 1e-6));
         T *= Ts;
         t0 = t1;
-        if (FastBit() && t1 >= D) break;
     }
     return vec4(L, T);
 }
@@ -177,8 +171,6 @@ vec4 Scatter(vec2 vpos, Ray ray) {
 vec3 Composite(vec3 sceneRGB, vec4 fogLT, bool sky) {
     // Bit 2: the sky goes through untouched (identity); debug 3 asks for the fog alone, so it stays on the old path.
     if (RefBit(2) && sky && c_vp.z <= 2.5) return sceneRGB;
-    // hdFogFast F1: the same identity hand-back as bit 2 (debug 3 stays on the old path).
-    if (FastBit() && sky && c_vp.z <= 2.5) return sceneRGB;
     vec3 scene = c_vp.z > 2.5 ? vec3(0.0) : pow(sceneRGB, vec3(2.2)); // hdFogDebug 3: the fog alone
     // r18b: exposure + C1 shoulder keep the day fog veil under the Grade LUT and the stock FFX glow white step.
     vec3 col = max(scene * fogLT.a + fogLT.rgb, 0.0);

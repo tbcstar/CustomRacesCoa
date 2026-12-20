@@ -45,9 +45,13 @@ float4 c_parm       : register(c22);  // PS: x = glow strength above the horizon
 float4 c_cloudLight : register(c23);  // PS: xyz = direction to the sun (unit), w = cloud sun scatter strength
 float4 c_cloudSun   : register(c24);  // PS: rgb = cloud sun colour (gamma, 0..1)
 float4 c_view       : register(c25);  // PS: xy = half the render target size in pixels
-float4 c_fix        : register(c26);  // PS: x = 1 = rebuild the dome colour per pixel (hdSkyFix, Forever only)
-float4 c_zenith     : register(c27);  // PS: rgb = sky band 0 (zenith) colour, gamma
-float4 c_horizon    : register(c28);  // PS: rgb = sky band 5 (horizon and below) colour, gamma
+float4 c_sky        : register(c26);  // PS: x = 1 = Forever sky, rebuild the dome colour per pixel
+float4 c_band0      : register(c27);  // PS: rgb = sky band 0 (zenith) colour, gamma
+float4 c_band1      : register(c28);  // PS: rgb = sky band 1 colour, gamma
+float4 c_band2      : register(c29);  // PS: rgb = sky band 2 colour, gamma
+float4 c_band3      : register(c30);  // PS: rgb = sky band 3 colour, gamma
+float4 c_band4      : register(c31);  // PS: rgb = sky band 4 colour, gamma
+float4 c_band5      : register(c32);  // PS: rgb = sky band 5 (horizon and below) colour, gamma
 
 sampler2D s_cloud   : register(s0);   // the client's cloud texture (DNClouds), with the client's sampler state
 
@@ -88,13 +92,27 @@ SkyVertex SkyVS(float3 p : POSITION, float4 col : COLOR0) {
 }
 
 // dnsky: glow toward the sun, cubic from the cone edge to the sun, stronger at the horizon; then the dither.
+// Six sky bands on DayNight's s_skyThetaTable knots, linearly interpolated per pixel by the elevation.
+float3 SkyBand(float u) {
+    if (u <= 0.17) return lerp(c_band0.rgb, c_band1.rgb, saturate(u / 0.17));
+    if (u <= 0.20) return lerp(c_band1.rgb, c_band2.rgb, (u - 0.17) / 0.03);
+    if (u <= 0.23) return lerp(c_band2.rgb, c_band3.rgb, (u - 0.20) / 0.03);
+    if (u <= 0.24) return lerp(c_band3.rgb, c_band4.rgb, (u - 0.23) / 0.01);
+    if (u <= 0.25) return lerp(c_band4.rgb, c_band5.rgb, (u - 0.24) / 0.01);
+    return c_band5.rgb;
+}
 float4 SkyPS(SkyVertex i) : COLOR0 {
     float3 c = i.col.rgb;
-    // r22 hdSkyFix: the 24-segment dome's vertex colours are interpolated per triangle (band + face highlight),
-    // so the band edges show as shards; rebuild the gradient per pixel from the elevation instead.
-    if (c_fix.x > 0.5) {
+    float a = i.col.a;
+    // Forever: the 24-segment dome's vertex colours jump at every triangle (band + face highlight); rebuild the
+    // whole six-band gradient per pixel from the elevation and drop the vertex alpha.
+    if (c_sky.x > 0.5) {
         float3 d = normalize(i.dir.xyz);
-        c = lerp(c_horizon.rgb, c_zenith.rgb, sqrt(saturate(d.z)));
+        float r = -0.70710678 * d.z + sqrt(0.5 * d.z * d.z + 0.5);
+        float cosT = clamp(0.70710678 + r * d.z, -1.0, 1.0);
+        float u = acos(cosT) / 3.14159265;
+        c = SkyBand(u);
+        a = 1.0;
     }
     float t = saturate(dot(normalize(i.dir.xyz), normalize(c_sun.xyz)) - c_sun.w);
     float k = 0.0;
@@ -107,7 +125,7 @@ float4 SkyPS(SkyVertex i) : COLOR0 {
     }
     if (c_parm.w > 0.5) c = k; // test view: the glow amount in grey
     c += Dither(i.clip) * c_parm.y;
-    return float4(c, i.col.a);
+    return float4(c, a);
 }
 
 CloudVertex CloudVS(float3 p : POSITION, float4 col : COLOR0, float2 uv : TEXCOORD0) {
@@ -141,7 +159,7 @@ float4 CloudPS(CloudVertex i) : COLOR0 {
     const uint32_t kVsFirst = 240;
     const uint32_t kVsCount = 4;
     const uint32_t kPsFirst = 20;
-    const uint32_t kPsCount = 9;
+    const uint32_t kPsCount = 13;
 
     const float kNightStart = 0.9236111f;  // the client's sun/moon switch (DNClouds::SetupBumpMap, hdSunPath): 22:10
     const float kNightEnd = 0.2013889f;    // 4:50
@@ -172,7 +190,6 @@ float4 CloudPS(CloudVertex i) : COLOR0 {
     CVar* s_glowSize = nullptr;
     CVar* s_cloudSun = nullptr;
     CVar* s_dither = nullptr;
-    CVar* s_fix = nullptr;
     CVar* s_info = nullptr;
 
     void SetInfo(const char* text) {
@@ -295,6 +312,57 @@ float4 CloudPS(CloudVertex i) : COLOR0 {
     float Linear(uint8_t c) {
         return powf(c * (1.0f / 255.0f), 2.2f);
     }
+
+    uint64_t Fnv1a64(const uint8_t* data, size_t size) {
+        uint64_t h = 14695981039346656037ULL;
+        for (size_t i = 0; i < size; i++) {
+            h ^= data[i];
+            h *= 1099511628211ULL;
+        }
+        return h;
+    }
+
+    int32_t DiagState() {
+        return s_shadersFailed ? StateFailed : s_state.load();
+    }
+
+    const char* StateName(int32_t state) {
+        switch (state) {
+            case StateIdle: return "idle";
+            case StateCompiling: return "compiling";
+            case StateReady: return "ready";
+            case StateFailed: return "failed";
+            default: return "idle";
+        }
+    }
+
+    bool SkyPsHash(uint64_t* hash) {
+        int32_t state = s_state.load();
+        if (state != StateReady && state != StateFailed) return false;
+        if (s_code[Sh_SkyPS].empty()) return false;
+        *hash = Fnv1a64(s_code[Sh_SkyPS].data(), s_code[Sh_SkyPS].size());
+        return true;
+    }
+
+    int32_t s_diagMode = -1;
+    int32_t s_diagState = -1;
+    uint64_t s_diagPs = 0;
+    bool s_diagHavePs = false;
+
+    void LogSkyDiag() {
+        int32_t mode = s_sky ? s_sky->m_intValue : 0;
+        int32_t state = DiagState();
+        uint64_t ps = 0;
+        bool havePs = SkyPsHash(&ps);
+        if (mode == s_diagMode && state == s_diagState && havePs == s_diagHavePs && ps == s_diagPs) return;
+        s_diagMode = mode;
+        s_diagState = state;
+        s_diagPs = ps;
+        s_diagHavePs = havePs;
+        char text[640];
+        HD::SkyDiagText(text, sizeof text);
+        CGxDevice::Log("hdSkyDiag %s\n", text);
+    }
 }
 
 void HD::RegisterSkyCVars() {
@@ -305,14 +373,19 @@ void HD::RegisterSkyCVars() {
     s_glowSize = OptionCVars::Register("hdSkyGlowSize", "HD: sun glow cone half-angle in degrees", "50");
     s_cloudSun = OptionCVars::Register("hdSkyCloudSun", "HD: sun shining through thin clouds near the sun (0 = off)", "1");
     s_dither = OptionCVars::Register("hdSkyDither", "HD: sky dither in 1/255 steps (0 = off)", "1");
-    s_fix = OptionCVars::Register("hdSkyFix", "HD: 1 = reconstruct the sky dome colour per pixel from the elevation (hdSky 1/3 only), 0 = the vertex colours", "1");
     s_info = CVar::Register("hdSkyInfo", "HD: hdSky status (read only)", 0, "not started", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 }
 
 bool HD::SkyBeginDraw(int32_t pass) {
     int32_t mode = s_sky ? s_sky->m_intValue : 0;
-    if (mode <= 0 || Visuals::Current() != Visuals::AzerothRemastered || !g_theGxDevicePtr) return false;
-    if (!EnsureShaders()) return false;
+    const bool remastered = Visuals::Current() == Visuals::AzerothRemastered;
+    if (mode <= 0 || !remastered || !g_theGxDevicePtr) {
+        if (pass == HD::SkyPass_Dome && s_sky && remastered) LogSkyDiag();
+        return false;
+    }
+    const bool usable = EnsureShaders();
+    if (pass == HD::SkyPass_Dome) LogSkyDiag();
+    if (!usable) return false;
 
     bool forever = mode != 2;
     bool test = mode == 3;
@@ -333,7 +406,6 @@ bool HD::SkyBeginDraw(int32_t pass) {
     if (glow <= 0.0f && glowHorizon <= 0.0f) glowCos = 2.0f;
     float cloudSun = forever ? CVarValue(s_cloudSun, 1.0f, 0.0f, 8.0f) * fade : 0.0f;
     float dither = forever ? CVarValue(s_dither, 1.0f, 0.0f, 8.0f) * (1.0f / 255.0f) : 0.0f;
-    float fix = forever && OptionCVars::Bool(s_fix, true) ? 1.0f : 0.0f;
     if (pass == HD::SkyPass_Dome) s_frame = (s_frame + 1) & 63;  // Forever moves its noise every frame
 
     uint32_t targetW = 1920, targetH = 1080;
@@ -341,8 +413,6 @@ bool HD::SkyBeginDraw(int32_t pass) {
 
     const CImVector& sun = info.m_bands.m_sunCloudColors[0];         // sun and moon colour (band 9): the glow colour
     const CImVector& cloudColor = info.m_bands.m_sunCloudColors[1];  // cloud sun colour (band 10)
-    const CImVector& zenith = info.m_bands.m_skyColors[0];           // the dome's top band colour (gamma)
-    const CImVector& horizon = info.m_bands.m_skyColors[5];          // the dome's horizon/bottom band colour (gamma)
     float ps[kPsCount * 4] = {
         dir[0], dir[1], dir[2], glowCos,
         Linear(sun.r), Linear(sun.g), Linear(sun.b), glowHorizon,
@@ -350,10 +420,15 @@ bool HD::SkyBeginDraw(int32_t pass) {
         dir[0], dir[1], dir[2], cloudSun,
         cloudColor.r * (1.0f / 255.0f), cloudColor.g * (1.0f / 255.0f), cloudColor.b * (1.0f / 255.0f), 0.0f,
         targetW * 0.5f, targetH * 0.5f, 0.0f, 0.0f,
-        fix, 0.0f, 0.0f, 0.0f,
-        zenith.r * (1.0f / 255.0f), zenith.g * (1.0f / 255.0f), zenith.b * (1.0f / 255.0f), 0.0f,
-        horizon.r * (1.0f / 255.0f), horizon.g * (1.0f / 255.0f), horizon.b * (1.0f / 255.0f), 0.0f,
+        forever ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f,
     };
+    for (int32_t i = 0; i < 6; i++) {
+        const CImVector& band = info.m_bands.m_skyColors[i];
+        ps[(7 + i) * 4 + 0] = band.r * (1.0f / 255.0f);
+        ps[(7 + i) * 4 + 1] = band.g * (1.0f / 255.0f);
+        ps[(7 + i) * 4 + 2] = band.b * (1.0f / 255.0f);
+        ps[(7 + i) * 4 + 3] = 0.0f;
+    }
 
     // world * view * projection, as the fixed-function pipeline gets them (rows; the shader does x*r0 + y*r1 + z*r2 + r3)
     const CGxMatrixStack& world = g_theGxDevicePtr->m_xforms[GxXform_World];
@@ -387,4 +462,23 @@ void HD::SkyEndDraw() {
     if (!g_theGxDevicePtr) return;
     g_theGxDevicePtr->ShaderConstantsSet(GxSh_Vertex, kVsFirst, s_savedVs, kVsCount);
     g_theGxDevicePtr->ShaderConstantsSet(GxSh_Pixel, kPsFirst, s_savedPs, kPsCount);
+}
+
+size_t HD::SkyDiagText(char* out, size_t size) {
+    if (!out || !size) return 0;
+    int32_t mode = s_sky ? s_sky->m_intValue : 0;
+    int32_t state = DiagState();
+    uint64_t ps = 0;
+    char hash[20] = "none";
+    if (SkyPsHash(&ps)) snprintf(hash, sizeof(hash), "%016llx", static_cast<unsigned long long>(ps));
+    char info[300];
+    size_t n = 0;
+    for (; n + 1 < sizeof(info) && s_threadInfo[n]; n++) {
+        char c = s_threadInfo[n];
+        info[n] = (c == '\r' || c == '\n' || c == '\t') ? ' ' : c;
+    }
+    info[n] = 0;
+    int written = snprintf(out, size, "hdSky=%d state=%s ps=%s info=%s", mode, StateName(state), hash, info);
+    if (written < 0) return 0;
+    return static_cast<size_t>(written) < size ? static_cast<size_t>(written) : size - 1;
 }

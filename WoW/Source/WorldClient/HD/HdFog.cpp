@@ -25,6 +25,7 @@
 #include "WoW/Source/WorldClient/HD/HdCamera.h"
 #include "WoW/Source/WorldClient/HD/HdForever.h"
 #include "WoW/Source/WorldClient/HD/HdFrame.h"
+#include "WoW/Source/WorldClient/HD/HdSky.h"
 #include "WoW/Source/WorldClient/HD/HdStages.h"
 
 namespace {
@@ -79,7 +80,6 @@ namespace {
     CVar* s_ambient = nullptr;
     CVar* s_shadow = nullptr;
     CVar* s_ref = nullptr;
-    CVar* s_fast = nullptr;
     CVar* s_debug = nullptr;
     CVar* s_info = nullptr;
     CVar* s_depthProbe = nullptr;
@@ -282,7 +282,6 @@ namespace {
     // The donor's BuildLive: camera, sun, debug mode and the three layers' rows.
     void BuildLayers(const HD::ForeverFog& fog, float weight, int32_t mode, int32_t refMask, Parameters& p) {
         p.flags.x = float(refMask);
-        p.flags.y = OptionCVars::Bool(s_fast, true) ? 1.0f : 0.0f;
         const DayNight::DNInfo& dn = DayNight::g_dnInfo;
         p.r[5] = { dn.m_cameraPos.x, dn.m_cameraPos.y, dn.m_cameraPos.z, dn.m_farClip > 50 ? dn.m_farClip : 1000 };
         C3Vector sun = DayNight::g_planets.m_sun.m_position;
@@ -459,6 +458,24 @@ namespace {
         (void)context;
         HD::Fog::World();
     }
+
+    // One line whenever the effective fog, ref mask or HdSky state changes: the value this frame uses, not a copy.
+    void LogFogDiag() {
+        static int32_t s_lastFog = -1;
+        static int32_t s_lastRef = -1;
+        static char s_lastSky[600] = "";
+        const int32_t fog = OptionCVars::Bool(s_enabled, false) ? 1 : 0;
+        const int32_t ref = OptionCVars::Int(s_ref, 0, 7, 0);
+        char sky[600];
+        HD::SkyDiagText(sky, sizeof sky);
+        if (fog == s_lastFog && ref == s_lastRef && !std::strcmp(sky, s_lastSky)) return;
+        s_lastFog = fog;
+        s_lastRef = ref;
+        std::strncpy(s_lastSky, sky, sizeof s_lastSky - 1);
+        s_lastSky[sizeof s_lastSky - 1] = 0;
+        CGxDevice::Log("hdFogDiag hdFog=%d hdPostfxFogRef=%d flags.x=%d hdFogFast=absent sky=%s\n",
+                       fog, ref, fog ? ref : 0, sky);
+    }
 }
 
 void HD::Fog::RegisterCVars() {
@@ -470,7 +487,6 @@ void HD::Fog::RegisterCVars() {
     s_ambient = OptionCVars::Register("hdFogAmbient", "HD: ambient fog multiplier, 0..5", "4.75");
     s_shadow = OptionCVars::Register("hdFogShadow", "HD: sun shadow cascades in the fog", "1");
     s_ref = OptionCVars::Register("hdPostfxFogRef", "HD: upstream fog/sky criteria bits 1 sky criterion, 2 sky keeps colour, 4 water cuts sky only; 0 = off", "0");
-    s_fast = OptionCVars::Register("hdFogFast", "HD: 1 = sky pixels keep their colour and each ray stops at its distance, 0 = the 32-step relative march", "1");
     s_debug = CVar::Register("hdFogDebug", "HD: 1 distance, 2 depth, 3 fog alone, 4 sun shadows, 5 raw depth", 0, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_info = CVar::Register("hdFogInfo", "HD: fog status", 0, "off", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_depthProbe = CVar::Register("hdDepthProbe", "HD: 1 log sky depth snapshots at WorldFrame stages", 0, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
@@ -485,6 +501,7 @@ bool HD::Fog::DebugView() {
 
 void HD::Fog::World() {
     if (GxEffects::Device* live = GxEffects::Get(); live && live == s_state.device) PollProbes(live);
+    if (Visuals::Current() == Visuals::AzerothRemastered) LogFogDiag();
     if (Visuals::Current() != Visuals::AzerothRemastered || !OptionCVars::Bool(s_enabled, false)) {
         Info("off");
         return;

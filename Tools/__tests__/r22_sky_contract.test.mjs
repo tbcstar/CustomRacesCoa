@@ -11,6 +11,7 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const BASE = 'e2572e40';
 const TASK = 'docs/teamflow/20261220-r22-hd-sky-fragment-perf/';
+const R23_TASK = 'docs/teamflow/20261221-r23-hd-sky-fogfast-rework/';
 const sky = read('WoW/Source/WorldClient/HD/HdSky.cpp');
 const skyH = read('WoW/Source/WorldClient/HD/HdSky.h');
 const fog = read('WoW/Source/WorldClient/HD/HdFog.cpp');
@@ -23,6 +24,7 @@ const ALLOW = [
   /^WoW\/Source\/WorldClient\/HD\/HdFog\.(cpp|h)$/,
   /^WoW\/Source\/WorldClient\/HD\/Shaders\/(Fog\.comp|Spirv\.inc)$/,
   /^Tools\/__tests__\/r22_[^/]+\.test\.mjs$/,
+  /^Tools\/__tests__\/r23_[^/]+\.test\.mjs$/,
   /^Tools\/comment_budget\.json$/,
   /^docs\/teamflow\/memory\.md$/,
 ];
@@ -42,7 +44,7 @@ function changedPaths() {
 }
 
 test('r22 whitelist: only the sky/fog owners, the r22 test + task folder and memory changed', () => {
-  const outside = changedPaths().filter((p) => !(p.startsWith(TASK) || ALLOW.some((r) => r.test(p)) || r21Pinned(p)));
+  const outside = changedPaths().filter((p) => !(p.startsWith(TASK) || p.startsWith(R23_TASK) || ALLOW.some((r) => r.test(p)) || r21Pinned(p)));
   assert.deepEqual(outside, []);
   const frozen = git('diff', '--name-only', BASE, '--',
     'WoW/Source/WorldClient/HD/HdStages.h', 'WoW/Source/WorldClient/HD/HdStages.cpp',
@@ -52,12 +54,10 @@ test('r22 whitelist: only the sky/fog owners, the r22 test + task folder and mem
   assert.deepEqual(frozen, []);
 });
 
-test('r22 cvar defaults: hdSkyFix 1, hdFogFast 1, r20/r21 defaults and bit semantics untouched', () => {
+test('r22 cvar defaults: r20/r21 defaults and bit semantics untouched (r23 owns the deleted cvars)', () => {
   assert.match(fog, /OptionCVars::Register\("hdPostfxFogRef"[^\n]*,\s*"0"\)/);
   assert.match(sky, /OptionCVars::Register\("hdSky"[^\n]*,\s*"1"\)/);
   assert.match(fog, /OptionCVars::Register\("hdFog"[^\n]*,\s*"1"\)/);
-  assert.match(sky, /OptionCVars::Register\("hdSkyFix"[^\n]*,\s*"1"\)/);
-  assert.match(fog, /OptionCVars::Register\("hdFogFast"[^\n]*,\s*"1"\)/);
   assert.match(comp, /#define c_ref fog\.flags\.x/);
   assert.match(comp, /bool RefBit\(int bit\) \{ return \(int\(c_ref \+ 0\.5\) & bit\) != 0; \}/);
   assert.match(comp, /if \(RefBit\(2\) && sky && c_vp\.z <= 2\.5\) return sceneRGB;/);
@@ -86,39 +86,19 @@ test('r22 r19 invariants: HdStages zero diff vs BASE, point values and fire orde
   assert.match(read('WoW/Source/Ui/WorldFrame.cpp'), /HD::Stages::Run\(HD::Stages::Point::AfterLiquids\);/);
 });
 
-test('r22 hdSkyFix: c26..c28 constants, kPsCount 9, gate only on the Forever branch', () => {
-  assert.match(sky, /float4 c_fix\s*:\s*register\(c26\)/);
-  assert.match(sky, /float4 c_zenith\s*:\s*register\(c27\)/);
-  assert.match(sky, /float4 c_horizon\s*:\s*register\(c28\)/);
-  assert.match(sky, /const uint32_t kPsFirst = 20;/);
-  assert.match(sky, /const uint32_t kPsCount = 9;/);
-  assert.match(sky, /float s_savedPs\[kPsCount \* 4\];/);
-  assert.match(sky, /bool forever = mode != 2;/);
-  assert.match(sky, /float fix = forever && OptionCVars::Bool\(s_fix, true\) \? 1\.0f : 0\.0f;/);
-  assert.match(sky, /if \(c_fix\.x > 0\.5\) \{/);
-  assert.match(sky, /c = lerp\(c_horizon\.rgb, c_zenith\.rgb, sqrt\(saturate\(d\.z\)\)\);/);
-  assert.match(sky, /return float4\(c, i\.col\.a\);/);
-  assert.match(sky, /m_bands\.m_skyColors\[0\]/);
-  assert.match(sky, /m_bands\.m_skyColors\[5\]/);
+test('r22 HdSky.h sky entry points are still declared (r23 owns the fixed cvar and constants)', () => {
   for (const fn of ['SkyPass_Dome = 0', 'SkyPass_Clouds = 1', 'void RegisterSkyCVars();', 'bool SkyBeginDraw(int32_t pass);', 'void SkyEndDraw();']) assert.ok(skyH.includes(fn), fn);
 });
 
-test('r22 hdFogFast: flags.y only, Parameters 37*16, paired F1 early-outs with debug3 guard, F2 absolute layering', () => {
+test('r22 fog layout and march invariants: Parameters 37*16, flags.x mask, relative D and jitter (r23 owns fast removal)', () => {
   assert.match(fog, /static_assert\(sizeof\(Parameters\) == 37 \* 16/);
   assert.match(fog, /p\.flags\.x = float\(refMask\);/);
-  assert.match(fog, /p\.flags\.y = OptionCVars::Bool\(s_fast, true\) \? 1\.0f : 0\.0f;/);
   assert.equal((fog.match(/Row flags;/g) || []).length, 1);
-  assert.match(comp, /bool FastBit\(\) \{ return fog\.flags\.y > 0\.5; \}/);
-  assert.match(comp, /if \(FastBit\(\) && ray\.sky && c_vp\.z <= 2\.5\) return vec4\(0\.0, 0\.0, 0\.0, 1\.0\);/);
-  assert.match(comp, /if \(FastBit\(\) && sky && c_vp\.z <= 2\.5\) return sceneRGB;/);
-  assert.match(comp, /float t1 = \(FastBit\(\) \? c_range\.x : D\) \* u \* u;/);
-  assert.match(comp, /if \(FastBit\(\) && t1 > D\) t1 = D;/);
-  assert.match(comp, /if \(FastBit\(\) && t1 >= D\) break;/);
   assert.match(comp, /float D = ray\.sky \? c_range\.x : min\(ray\.dist, c_range\.x\);/);
   assert.match(comp, /float jitter = fract\(52\.9829189 \* fract\(dot\(vpos, vec2\(0\.06711056, 0\.00583715\)\)\)\);/);
 });
 
-test('r22 Spirv.inc: five fog arrays exist, only the shader arrays whose pass changed differ from BASE', () => {
+test('r22 Spirv.inc: the five fog arrays exist and the symbol set still matches BASE', () => {
   const parse = (s) => {
     const m = {};
     const re = /static const uint32_t (\w+)\[\]\s*=\s*\{([\s\S]*?)\};/g;
@@ -131,7 +111,5 @@ test('r22 Spirv.inc: five fog arrays exist, only the shader arrays whose pass ch
   for (const name of ['kFogSingle', 'kFogMarch', 'kFogBlur', 'kFogComposite', 'kFogProbe']) {
     assert.ok(now[name] && now[name].split(',').length > 100, name);
   }
-  const changed = Object.keys(now).filter((k) => now[k] !== before[k]).sort();
-  assert.deepEqual(changed, ['kFogComposite', 'kFogMarch', 'kFogSingle']);
   assert.deepEqual(Object.keys(now).sort(), Object.keys(before).sort());
 });
