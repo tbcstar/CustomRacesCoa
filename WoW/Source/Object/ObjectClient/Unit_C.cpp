@@ -3,6 +3,8 @@
 #include <string>
 #include <cstdio>
 #include "Engine/Source/Retail/BodyShape.h"
+#include "Engine/Source/Retail/CapePhysicsRig.h"
+#include "WoW/Source/WorldClient/MapEntity.h"
 #include "WoW/Source/Magic/Types.h"
 #include "CoA/Source/Modules/CrashContext.h"
 #include "CoA/Source/Modules/GlobalsG.h"
@@ -1479,6 +1481,47 @@ void CGUnit_C::ModelLoaded(CM2Model* model) {
     }
 }
 
+void CapePhysics::OnUnitPreAnimate(CGUnit_C* unit, const C44Matrix* spineTwist) {
+    if (!MasterEnabled() && States().empty()) return;
+    CM2Model* model = unit ? unit->m_worldModel : nullptr;
+    if (!model) return;
+    if (!MasterEnabled()) {
+        auto it = States().find(model);
+        if (it != States().end()) {
+            Release(model, it->second);
+            States().erase(it);
+        }
+        return;
+    }
+    if (!model->IsLoaded()) { States().erase(model); return; }
+    const bool mine = unit->m_obj && unit->m_obj->m_guid == ClntObjMgrGetActivePlayer();
+    if (!mine && (!unit->m_obj || !(unit->m_obj->m_type & TYPE_PLAYER))) return;
+    bool run = mine;
+    if (!mine) {
+        CGObject_C* me = ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__);
+        if (!me) return;
+        const C3Vector a = unit->GetPosition(), b = me->GetPosition();
+        const float af[3] = {a.x, a.y, a.z}, bf[3] = {b.x, b.y, b.z};
+        if (!WithinRange(af, bf)) run = false;
+    }
+    auto [it, inserted] = States().try_emplace(model);
+    (void)inserted;
+    State& s = it->second;
+    const bool hidden = unit->m_worldObject && (unit->m_worldObject->m_staticFlags & 0x4);
+    const bool disablePending = (unit->m_modelFlags & 0x100000) != 0;
+    const bool visible = VisibleForPhysics(model->IsLoaded(), hidden, disablePending,
+        (float)unit->m_alpha, (float)unit->m_alphaScale, model->m_fadeAlpha);
+    run = run && visible && Config().enabled;
+    Motion motion;
+    if (run) {
+        const C3Vector p = unit->GetPosition();
+        motion.valid = true;
+        motion.pos[0] = p.x; motion.pos[1] = p.y; motion.pos[2] = p.z;
+        motion.facing = unit->GetRenderFacing();
+    }
+    Update(model, s, run, run ? &motion : nullptr, spineTwist, SecondsNow());
+}
+
 // VERIFY: 33d20e31 manual
 // OFFSET: 0x0073DAB0
 void CGUnit_C::PreAnimate(CGWorldFrame* frame) {
@@ -1681,6 +1724,7 @@ void CGUnit_C::PreAnimate(CGWorldFrame* frame) {
         BodyShape::ApplyEdited(this->m_worldModel, twistSet, twistBase); // CoA: body sliders on the local player
     }
 
+    CapePhysics::OnUnitPreAnimate(this, twistSet[0] ? &twistBase[0] : nullptr);
     this->RotateWheels();
     this->m_animationState &= ~0x1800;
 
@@ -4207,10 +4251,8 @@ void CGUnit_C::FinishKyrianTakeoff() {
     if (this->m_awaitingEndAnimId == KyrianFlightAnimation::TakeoffFinish) this->m_awaitingEndAnimId = -1;
     if (this->m_pendingAnimId == KyrianFlightAnimation::TakeoffFinish) this->m_pendingAnimId = -1;
 
-    // CMSG_MOVE_SET_FLY sets the jump-start latch while our authored takeoff
-    // suppresses the ordinary jump clip. Its behavior-37 end callback cannot
-    // clear the latch, so release it here before selecting idle or locomotion.
-    // Otherwise ChooseMovementAnim keeps rejecting forward/backward flight.
+    // CMSG_MOVE_SET_FLY sets the jump-start latch while our authored takeoff suppresses the ordinary jump clip.
+    // Its behavior-37 end callback cannot clear it, so release here before idle/locomotion; ChooseMovementAnim rejects flight otherwise.
     this->m_animationState &= ~0x800000u;
 
     // Match the normal liftoff callback cleanup when completion is observed first.
@@ -4375,9 +4417,8 @@ uint32_t CGUnit_C::ResolveAnimForModel(uint32_t animId, CM2Model* model) {
     constexpr uint32_t kyrianBackwardFlight = ANIM_FLY_CUSTOM_SPELL_09;
     if (nativeKyrian && this->HasAuraBySpellId(KyrianFlightAnimation::Wings) &&
         (this->m_movementData.m_flags & MOVEMENTFLAG_FLYING) && IsWeaponSpecialAnim(animId)) {
-        // The female's authored winged ability is the user-selected clip.
-        // Only weapon specials enter here; auto-attacks and casts keep their
-        // normal flying families, and grounded abilities are unaffected.
+        // The female's authored winged ability is the user-selected clip: only weapon specials enter here;
+        // auto-attacks, casts and grounded abilities keep their normal flying families.
         if (hoverModel->HasSequence(ANIM_FLY_CUSTOM_SPELL_02)) return ANIM_FLY_CUSTOM_SPELL_02;
         const uint32_t aerialSpecial = animId <= ANIM_SPELL_KNEEL_END ? animId + ANIM_FLY_STAND : animId;
         if (hoverModel->HasSequence(aerialSpecial)) return aerialSpecial;
@@ -4422,9 +4463,8 @@ uint32_t CGUnit_C::ResolveAnimForModel(uint32_t animId, CM2Model* model) {
         if (animId == ANIM_ATTACK_2H && hoverModel->HasSequence(ANIM_FLY_ATTACK_2HL))
             return ANIM_FLY_ATTACK_2HL;
     }
-    // WotLK requests swimming loops for airborne movement. Retail mounts keep
-    // separate aerial and swimming sequences. Resolve at the unit boundary so
-    // every loop-end refresh uses the flight family, without renaming AFID ids.
+    // WotLK requests swimming loops for airborne movement; retail mounts keep separate aerial/swimming sequences.
+    // Resolve at the unit boundary so every loop-end refresh uses the flight family without renaming AFID ids.
     CM2Model* flightModel = model ? model : this->GetObjectModel();
     uint32_t directionalAnim = animId;
     if (flightModel && flightModel == this->m_mountModel &&
@@ -4952,8 +4992,7 @@ void CGUnit_C::PlayBaseAnimation(uint32_t animId, int32_t flags) {
 
     if (0.0f != info.m_moveSpeed && IsLocomotionAnimId(anim) && (this->m_movementData.m_flags & 0xC0000F)) {
         speed = this->m_movementData.GetBaseSpeed(0) / fabsf(info.m_moveSpeed);
-        // Native donor bodies are display-scaled. GetSequenceInfo's scaled
-        // displacement would accelerate their run to 1.68x at normal speed.
+        // Native donor bodies are display-scaled: GetSequenceInfo's scaled displacement would run them 1.68x fast.
         // Use player world speed for cadence without compensating body scale.
         const auto race = this->m_unit->m_unitFieldBytes0[0];
         if ((this->m_obj->m_type & TYPE_PLAYER) && (race == 107 || race == 101) &&
@@ -17460,9 +17499,8 @@ void CGUnit_C::ScanAuraSpellsOnDisplayUpdate() {
 // VERIFY: 975b5867 manual
 // OFFSET: 0x00724820
 #if defined(COA_MOUNT_SKINS)
-// Retail rider poses (boards, carpets, discs, wide saddles). They win over the donor spell's state kit,
-// whichever of mount creation and the mount aura arrives last; a later mount without one drops back.
-// shortcut: keyed by unit address; a reused address can at worst reset a pose to Mount.
+// Retail rider poses (boards, carpets, discs, wide saddles) win over the donor spell's state kit when mount creation
+// or the mount aura arrives last; a later mount without one drops back. shortcut: keyed by unit address (reused address resets to Mount).
 static void ApplyRetailRiderPose(CGUnit_C* unit, uint32_t display) {
     static std::map<const CGUnit_C*, int32_t> applied;
     const auto previous = applied.find(unit);

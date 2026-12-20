@@ -1,0 +1,8227 @@
+{
+  "schema": "r21-cape-audit/1",
+  "generatedBy": "Tools/coa/audit_cape_chains.py",
+  "command": "python Tools/coa/audit_cape_chains.py",
+  "criteria": {
+    "source": "Engine/Source/Retail/CapePhysics.h Detect (mirrored); M2Data.h layout; M2Model.cpp:4528 mask",
+    "links": 5,
+    "firstKey": 36,
+    "chainKeys": [
+      36,
+      37,
+      38,
+      39,
+      40
+    ],
+    "spineKey": 4,
+    "geosetRange": [
+      1502,
+      1510
+    ],
+    "geosetMask": "skinSectionId & 0xFFFF",
+    "rootParent": "0 <= chain[0].parent < boneCount",
+    "parentOrder": "parent[k] == index[k-1] for k=1..4",
+    "duplicateKey": "first occurrence in bone array order wins",
+    "pivotZ": "float32 pivot[k].z < pivot[k-1].z - 0.05f for k=1..4",
+    "pivotY": "float32 abs(pivot[k].y) <= 0.1f for k=1..4",
+    "tip": "tip[k]=pivot[k+1] for k<4; tip[4].z=pivot[4].z-0.27f",
+    "appended": "bone[0]+5<=boneCount and bone[0]+7>=boneCount and bone[k]==bone[0]+k",
+    "rest": "customFlare(0.82) if appended else flare(0)",
+    "eligible": "all Detect checks pass; geosets 1502..1510 are recorded only and never gate eligible"
+  },
+  "roots": [
+    {
+      "root": "races-extras/assets/faun_fix_patch",
+      "kind": "loose-dir",
+      "models": 12,
+      "notes": []
+    },
+    {
+      "root": "races-extras/intermediates/kv_out/patch",
+      "kind": "loose-dir",
+      "models": 9,
+      "notes": []
+    },
+    {
+      "root": "races-extras/assets/mpq/patch-ZZZD.MPQ",
+      "kind": "mpq",
+      "models": 0,
+      "notes": []
+    },
+    {
+      "root": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "kind": "mpq",
+      "models": 12,
+      "notes": []
+    },
+    {
+      "root": "races-extras/assets/mpq/patch-ZZZZC.MPQ",
+      "kind": "mpq",
+      "models": 0,
+      "notes": []
+    },
+    {
+      "root": "races-extras/assets/mpq/patch-ZZZZD.MPQ",
+      "kind": "mpq",
+      "models": 0,
+      "notes": []
+    },
+    {
+      "root": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "kind": "mpq",
+      "models": 20,
+      "notes": []
+    },
+    {
+      "root": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "kind": "mpq",
+      "models": 21,
+      "notes": []
+    }
+  ],
+  "conventionCandidates": [
+    {
+      "model": "retail/ethereal/5926159.m2",
+      "kind": "body-id",
+      "convention": "Engine/Source/Retail/Ethereal.h",
+      "found": false
+    },
+    {
+      "model": "retail/ethereal/6152557.m2",
+      "kind": "body-id",
+      "convention": "Engine/Source/Retail/Ethereal.h",
+      "found": false
+    },
+    {
+      "model": "retail/ethereal/6254042.m2",
+      "kind": "body-id",
+      "convention": "Engine/Source/Retail/Ethereal.h",
+      "found": false
+    },
+    {
+      "model": "retail/ethereal/109.m2",
+      "kind": "race-id",
+      "convention": "Engine/Source/Retail/Ethereal.h",
+      "found": false
+    },
+    {
+      "model": "retail/centaur/4036647.m2",
+      "kind": "body-id",
+      "convention": "Engine/Source/Retail/Centaur.h",
+      "found": false
+    },
+    {
+      "model": "retail/centaur/4081379.m2",
+      "kind": "body-id",
+      "convention": "Engine/Source/Retail/Centaur.h",
+      "found": false
+    },
+    {
+      "model": "retail/centaur/75.m2",
+      "kind": "race-id",
+      "convention": "Engine/Source/Retail/Centaur.h",
+      "found": false
+    },
+    {
+      "model": "retail/centaur/102.m2",
+      "kind": "race-id",
+      "convention": "Engine/Source/Retail/Centaur.h",
+      "found": false
+    },
+    {
+      "model": "retail/slimegiant/3490792.m2",
+      "kind": "body-id",
+      "convention": "Engine/Source/Retail/SlimeGiant.h",
+      "found": false
+    },
+    {
+      "model": "retail/slimegiant/104.m2",
+      "kind": "race-id",
+      "convention": "Engine/Source/Retail/SlimeGiant.h",
+      "found": false
+    }
+  ],
+  "summary": {
+    "racesListed": 84,
+    "raceIdsListed": 94,
+    "modelsScanned": 74,
+    "modelsBySource": {
+      "loose": 21,
+      "mpq": 53
+    },
+    "parseErrors": 0,
+    "eligibleCount": 6,
+    "appendedCount": 0,
+    "missingModelRaces": 69,
+    "skipCounts": {
+      "missing-key": 68,
+      "missing-model": 69
+    },
+    "geosetHits": {
+      "1502": 3,
+      "1503": 3,
+      "1504": 3,
+      "1505": 3,
+      "1506": 3,
+      "1507": 1,
+      "1508": 1,
+      "1509": 1,
+      "1510": 1
+    },
+    "eligibleAttributed": 5,
+    "eligibleUnattributed": 1,
+    "eligibleRaceIds": [
+      96,
+      101,
+      104
+    ],
+    "eligibleUniqueModels": 5
+  },
+  "eligible": [
+    {
+      "race": "Slime Giant",
+      "raceIds": [
+        104
+      ],
+      "model": "custom/slimegiant/unknown/3490792.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "boneCount": 208,
+      "chain": [
+        94,
+        112,
+        117,
+        157,
+        185
+      ],
+      "appended": false,
+      "rest": "flare",
+      "geosets1502_1510": [
+        1502,
+        1503,
+        1504,
+        1505,
+        1506
+      ]
+    },
+    {
+      "race": "Venthyr",
+      "raceIds": [
+        101
+      ],
+      "model": "custom/venthyr/native/vampire_female.m2",
+      "archive": "races-extras/intermediates/kv_out/patch",
+      "boneCount": 212,
+      "chain": [
+        37,
+        51,
+        85,
+        108,
+        123
+      ],
+      "appended": false,
+      "rest": "flare",
+      "geosets1502_1510": []
+    },
+    {
+      "race": "Venthyr",
+      "raceIds": [
+        101
+      ],
+      "model": "custom/venthyr/native/vampire_male.m2",
+      "archive": "races-extras/intermediates/kv_out/patch",
+      "boneCount": 223,
+      "chain": [
+        49,
+        58,
+        95,
+        119,
+        134
+      ],
+      "appended": false,
+      "rest": "flare",
+      "geosets1502_1510": []
+    },
+    {
+      "race": "Slime Giant",
+      "raceIds": [
+        104
+      ],
+      "model": "custom/slimegiant/unknown/3490792.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "boneCount": 208,
+      "chain": [
+        94,
+        112,
+        117,
+        157,
+        185
+      ],
+      "appended": false,
+      "rest": "flare",
+      "geosets1502_1510": [
+        1502,
+        1503,
+        1504,
+        1505,
+        1506
+      ]
+    },
+    {
+      "race": null,
+      "raceIds": [],
+      "model": "Character/NightElf/Male/NightElfMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "boneCount": 235,
+      "chain": [
+        22,
+        28,
+        36,
+        44,
+        108
+      ],
+      "appended": false,
+      "rest": "flare",
+      "geosets1502_1510": []
+    },
+    {
+      "race": "Thin Human / Forgotten, Thin Twins",
+      "raceIds": [
+        96
+      ],
+      "model": "custom/thintwins/native/male/thintwinsmirrormale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "boneCount": 192,
+      "chain": [
+        24,
+        31,
+        41,
+        50,
+        101
+      ],
+      "appended": false,
+      "rest": "flare",
+      "geosets1502_1510": [
+        1502,
+        1503,
+        1504,
+        1505,
+        1506,
+        1507,
+        1508,
+        1509,
+        1510
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "kind": "model",
+      "race": "Banshee",
+      "raceIds": [
+        90
+      ],
+      "raceMatch": "path-token:banshee",
+      "model": "Creature/Banshee/BansheePlayer.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "source": "loose",
+      "boneCount": 156,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 4,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Creature/Banshee/BansheePlayer00.skin",
+        "missing:Creature/Banshee/BansheePlayer01.skin",
+        "missing:Creature/Banshee/BansheePlayer02.skin",
+        "missing:Creature/Banshee/BansheePlayer03.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Faceless One",
+      "raceIds": [
+        87
+      ],
+      "raceMatch": "path-token:facelessone",
+      "model": "Creature/FacelessOne/FacelessPlayer.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "source": "loose",
+      "boneCount": 118,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 4,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Creature/FacelessOne/FacelessPlayer00.skin",
+        "missing:Creature/FacelessOne/FacelessPlayer01.skin",
+        "missing:Creature/FacelessOne/FacelessPlayer02.skin",
+        "missing:Creature/FacelessOne/FacelessPlayer03.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Centaur",
+      "raceIds": [
+        75,
+        102
+      ],
+      "raceMatch": "path-token:centaur",
+      "model": "custom/centaur/unknown/4036647.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "source": "loose",
+      "boneCount": 208,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [
+        0,
+        3101,
+        3102,
+        3103,
+        3104,
+        3105,
+        3106,
+        3107,
+        3701,
+        4001,
+        4002,
+        4003,
+        6901
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/centaur/unknown/403664700.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Centaur",
+      "raceIds": [
+        75,
+        102
+      ],
+      "raceMatch": "path-token:centaur",
+      "model": "custom/centaur/unknown/4081379.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "source": "loose",
+      "boneCount": 208,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [
+        0,
+        3101,
+        3201,
+        3701,
+        4001,
+        4002,
+        4003,
+        4004,
+        4005,
+        4006,
+        4007,
+        4299,
+        6901
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/centaur/unknown/408137900.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Ethereal",
+      "raceIds": [
+        109
+      ],
+      "raceMatch": "path-token:ethereal",
+      "model": "custom/ethereal/e/etherial.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "source": "loose",
+      "boneCount": 138,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 4,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:custom/ethereal/e/etherial00.skin",
+        "missing:custom/ethereal/e/etherial01.skin",
+        "missing:custom/ethereal/e/etherial02.skin",
+        "missing:custom/ethereal/e/etherial03.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Hozen",
+      "raceIds": [
+        112
+      ],
+      "raceMatch": "path-token:hozen",
+      "model": "custom/hozen/unknown/536927.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "source": "loose",
+      "boneCount": 141,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 4,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:custom/hozen/unknown/53692700.skin",
+        "missing:custom/hozen/unknown/53692701.skin",
+        "missing:custom/hozen/unknown/53692702.skin",
+        "missing:custom/hozen/unknown/53692703.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Kyrian",
+      "raceIds": [
+        107
+      ],
+      "raceMatch": "path-token:kyrian",
+      "model": "custom/kyrian/native/kyrianfemale.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "source": "loose",
+      "boneCount": 251,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:custom/kyrian/native/kyrianfemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Kyrian",
+      "raceIds": [
+        107
+      ],
+      "raceMatch": "path-token:kyrian",
+      "model": "custom/kyrian/native/kyrianmale.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "source": "loose",
+      "boneCount": 251,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:custom/kyrian/native/kyrianmale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Mantid",
+      "raceIds": [
+        106
+      ],
+      "raceMatch": "path-token:mantid",
+      "model": "custom/mantid/mt00/mantid.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "source": "loose",
+      "boneCount": 128,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 4,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:custom/mantid/mt00/mantid00.skin",
+        "missing:custom/mantid/mt00/mantid01.skin",
+        "missing:custom/mantid/mt00/mantid02.skin",
+        "missing:custom/mantid/mt00/mantid03.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Slime Giant",
+      "raceIds": [
+        104
+      ],
+      "raceMatch": "path-token:slimegiant",
+      "model": "custom/slimegiant/unknown/3490792.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "source": "loose",
+      "boneCount": 208,
+      "keys": [
+        {
+          "key": 36,
+          "index": 94,
+          "parent": 8,
+          "pivot": [
+            -0.40717360377311707,
+            0.0,
+            2.0364506244659424
+          ]
+        },
+        {
+          "key": 37,
+          "index": 112,
+          "parent": 94,
+          "pivot": [
+            -0.40717360377311707,
+            0.0,
+            1.6462794542312622
+          ]
+        },
+        {
+          "key": 38,
+          "index": 117,
+          "parent": 112,
+          "pivot": [
+            -0.40717360377311707,
+            0.0,
+            1.3621490001678467
+          ]
+        },
+        {
+          "key": 39,
+          "index": 157,
+          "parent": 117,
+          "pivot": [
+            -0.40717360377311707,
+            0.0,
+            1.028211236000061
+          ]
+        },
+        {
+          "key": 40,
+          "index": 185,
+          "parent": 157,
+          "pivot": [
+            -0.40717360377311707,
+            0.0,
+            0.693817675113678
+          ]
+        }
+      ],
+      "tips": [
+        [
+          -0.40717360377311707,
+          0.0,
+          1.6462794542312622
+        ],
+        [
+          -0.40717360377311707,
+          0.0,
+          1.3621490001678467
+        ],
+        [
+          -0.40717360377311707,
+          0.0,
+          1.028211236000061
+        ],
+        [
+          -0.40717360377311707,
+          0.0,
+          0.693817675113678
+        ],
+        [
+          -0.40717360377311707,
+          0.0,
+          0.4238176643848419
+        ]
+      ],
+      "spine": {
+        "key": 4,
+        "found": true,
+        "index": 2,
+        "parent": 1,
+        "pivot": [
+          -0.030171675607562065,
+          0.0006660514627583325,
+          1.3900542259216309
+        ]
+      },
+      "checks": {
+        "keysPresent": true,
+        "parentOrder": true,
+        "rootParent": true,
+        "pivotDescending": true,
+        "pivotY": true
+      },
+      "missingKeys": [],
+      "appended": false,
+      "eligible": true,
+      "skip": null,
+      "skipDetail": "",
+      "rest": "flare",
+      "geosets1502_1510": [
+        1502,
+        1503,
+        1504,
+        1505,
+        1506
+      ],
+      "geosetsAll": [
+        0,
+        401,
+        402,
+        403,
+        404,
+        501,
+        502,
+        503,
+        504,
+        505,
+        802,
+        803,
+        902,
+        903,
+        1002,
+        1102,
+        1104,
+        1202,
+        1301,
+        1302,
+        1502,
+        1503,
+        1504,
+        1505,
+        1506,
+        1801,
+        1802,
+        6901
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/slimegiant/unknown/349079200.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Sylvari",
+      "raceIds": [
+        110
+      ],
+      "raceMatch": "path-token:vorkai",
+      "model": "custom/vorkai/fmm/faunmale.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "source": "loose",
+      "boneCount": 191,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [
+        0,
+        104,
+        301,
+        302,
+        303,
+        304,
+        305,
+        306,
+        401,
+        501,
+        502,
+        601,
+        701,
+        702,
+        703,
+        802,
+        1002,
+        1302,
+        3101,
+        3102,
+        3103,
+        3201,
+        3202,
+        3203
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/vorkai/fmm/faunmale00.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Sylvari",
+      "raceIds": [
+        110
+      ],
+      "raceMatch": "path-token:vorkai",
+      "model": "custom/vorkai/fnf00/faunfemale.m2",
+      "archive": "races-extras/assets/faun_fix_patch",
+      "source": "loose",
+      "boneCount": 185,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [
+        0,
+        104,
+        301,
+        302,
+        303,
+        402,
+        403,
+        404,
+        502,
+        503,
+        504,
+        602,
+        603,
+        604,
+        702,
+        703,
+        801,
+        802,
+        1002,
+        1302,
+        3101,
+        3102,
+        3103,
+        3201,
+        3202,
+        3203,
+        3701,
+        3802
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/vorkai/fnf00/faunfemale00.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Furbolg",
+      "raceIds": [
+        50
+      ],
+      "raceMatch": "path-token:furbolg",
+      "model": "Character/Furbolg/FurbolgRace.m2",
+      "archive": "races-extras/intermediates/kv_out/patch",
+      "source": "loose",
+      "boneCount": 73,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Furbolg/FurbolgRace00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Tuskarr",
+      "raceIds": [
+        15
+      ],
+      "raceMatch": "path-token:tuskarr",
+      "model": "Character/Tuskarr/Male/TuskarrMale.m2",
+      "archive": "races-extras/intermediates/kv_out/patch",
+      "source": "loose",
+      "boneCount": 112,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Tuskarr/Male/TuskarrMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Vrykul",
+      "raceIds": [
+        18
+      ],
+      "raceMatch": "path-token:vrykul",
+      "model": "Character/Vrykul/Male/VrykulMale.m2",
+      "archive": "races-extras/intermediates/kv_out/patch",
+      "source": "loose",
+      "boneCount": 134,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 3,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Vrykul/Male/VrykulMale00.skin",
+        "missing:Character/Vrykul/Male/VrykulMale01.skin",
+        "missing:Character/Vrykul/Male/VrykulMale02.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Murloc",
+      "raceIds": [
+        30,
+        31
+      ],
+      "raceMatch": "path-token:murloc",
+      "model": "Creature/Murloc/MurlocPlayer.m2",
+      "archive": "races-extras/intermediates/kv_out/patch",
+      "source": "loose",
+      "boneCount": 57,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 2,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Creature/Murloc/MurlocPlayer00.skin",
+        "missing:Creature/Murloc/MurlocPlayer01.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Murloc",
+      "raceIds": [
+        30,
+        31
+      ],
+      "raceMatch": "path-token:murloc",
+      "model": "Creature/WhimMurloc/WhimPlayer.m2",
+      "archive": "races-extras/intermediates/kv_out/patch",
+      "source": "loose",
+      "boneCount": 64,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Creature/WhimMurloc/WhimPlayer00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Kyrian",
+      "raceIds": [
+        107
+      ],
+      "raceMatch": "path-token:kyrian",
+      "model": "custom/kyrian/native/kyrianfemale.m2",
+      "archive": "races-extras/intermediates/kv_out/patch",
+      "source": "loose",
+      "boneCount": 251,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [
+        0,
+        1302,
+        3101,
+        3102,
+        3103,
+        3201,
+        3202,
+        3203,
+        3204,
+        3301,
+        3302,
+        3303,
+        3401,
+        3402,
+        3403,
+        20002,
+        20010,
+        20011,
+        20012,
+        20013,
+        20014,
+        20030,
+        20031,
+        20032,
+        20033,
+        20102,
+        20104,
+        20112,
+        20113,
+        20122,
+        20132,
+        20200
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/kyrian/native/kyrianfemale00.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Kyrian",
+      "raceIds": [
+        107
+      ],
+      "raceMatch": "path-token:kyrian",
+      "model": "custom/kyrian/native/kyrianmale.m2",
+      "archive": "races-extras/intermediates/kv_out/patch",
+      "source": "loose",
+      "boneCount": 251,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [
+        0,
+        1302,
+        3101,
+        3102,
+        3201,
+        3202,
+        3203,
+        3204,
+        3301,
+        3302,
+        3303,
+        3401,
+        3402,
+        3403,
+        20002,
+        20010,
+        20011,
+        20012,
+        20013,
+        20014,
+        20030,
+        20031,
+        20032,
+        20033,
+        20102,
+        20104,
+        20112,
+        20113,
+        20122,
+        20132,
+        20200
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/kyrian/native/kyrianmale00.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Venthyr",
+      "raceIds": [
+        101
+      ],
+      "raceMatch": "path-token:vampire",
+      "model": "custom/venthyr/native/vampire_female.m2",
+      "archive": "races-extras/intermediates/kv_out/patch",
+      "source": "loose",
+      "boneCount": 212,
+      "keys": [
+        {
+          "key": 36,
+          "index": 37,
+          "parent": 23,
+          "pivot": [
+            -0.3447735011577606,
+            0.0,
+            2.46086049079895
+          ]
+        },
+        {
+          "key": 37,
+          "index": 51,
+          "parent": 37,
+          "pivot": [
+            -0.3736686706542969,
+            0.0,
+            2.0687859058380127
+          ]
+        },
+        {
+          "key": 38,
+          "index": 85,
+          "parent": 51,
+          "pivot": [
+            -0.4245682954788208,
+            0.0,
+            1.7319254875183105
+          ]
+        },
+        {
+          "key": 39,
+          "index": 108,
+          "parent": 85,
+          "pivot": [
+            -0.510280430316925,
+            0.0,
+            1.3095548152923584
+          ]
+        },
+        {
+          "key": 40,
+          "index": 123,
+          "parent": 108,
+          "pivot": [
+            -0.6659187078475952,
+            0.0,
+            0.7763127088546753
+          ]
+        }
+      ],
+      "tips": [
+        [
+          -0.3736686706542969,
+          0.0,
+          2.0687859058380127
+        ],
+        [
+          -0.4245682954788208,
+          0.0,
+          1.7319254875183105
+        ],
+        [
+          -0.510280430316925,
+          0.0,
+          1.3095548152923584
+        ],
+        [
+          -0.6659187078475952,
+          0.0,
+          0.7763127088546753
+        ],
+        [
+          -0.6659187078475952,
+          0.0,
+          0.5063127279281616
+        ]
+      ],
+      "spine": {
+        "key": 4,
+        "found": true,
+        "index": 9,
+        "parent": 7,
+        "pivot": [
+          0.0037131644785404205,
+          0.0,
+          1.794599175453186
+        ]
+      },
+      "checks": {
+        "keysPresent": true,
+        "parentOrder": true,
+        "rootParent": true,
+        "pivotDescending": true,
+        "pivotY": true
+      },
+      "missingKeys": [],
+      "appended": false,
+      "eligible": true,
+      "skip": null,
+      "skipDetail": "",
+      "rest": "flare",
+      "geosets1502_1510": [],
+      "geosetsAll": [
+        0,
+        1302,
+        3101,
+        3102,
+        3103,
+        3104,
+        3201,
+        3202,
+        3203,
+        3204,
+        3402,
+        3403,
+        3404,
+        3405,
+        3406,
+        3502,
+        3503,
+        3504,
+        3505,
+        3506,
+        3507,
+        3508,
+        3509,
+        3602,
+        3603,
+        3604,
+        3605,
+        3606,
+        3607,
+        3608,
+        20002,
+        20003,
+        20020,
+        20021,
+        20022,
+        20023,
+        20024,
+        20030,
+        20031,
+        20032,
+        20033,
+        20102,
+        20104,
+        20112,
+        20113,
+        20122,
+        20132,
+        20200
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/venthyr/native/vampire_female00.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Venthyr",
+      "raceIds": [
+        101
+      ],
+      "raceMatch": "path-token:vampire",
+      "model": "custom/venthyr/native/vampire_male.m2",
+      "archive": "races-extras/intermediates/kv_out/patch",
+      "source": "loose",
+      "boneCount": 223,
+      "keys": [
+        {
+          "key": 36,
+          "index": 49,
+          "parent": 36,
+          "pivot": [
+            -0.3447735011577606,
+            0.0,
+            2.46086049079895
+          ]
+        },
+        {
+          "key": 37,
+          "index": 58,
+          "parent": 49,
+          "pivot": [
+            -0.3736686706542969,
+            0.0,
+            2.0687859058380127
+          ]
+        },
+        {
+          "key": 38,
+          "index": 95,
+          "parent": 58,
+          "pivot": [
+            -0.4245682954788208,
+            0.0,
+            1.7319254875183105
+          ]
+        },
+        {
+          "key": 39,
+          "index": 119,
+          "parent": 95,
+          "pivot": [
+            -0.510280430316925,
+            0.0,
+            1.3095548152923584
+          ]
+        },
+        {
+          "key": 40,
+          "index": 134,
+          "parent": 119,
+          "pivot": [
+            -0.6659187078475952,
+            0.0,
+            0.7763127088546753
+          ]
+        }
+      ],
+      "tips": [
+        [
+          -0.3736686706542969,
+          0.0,
+          2.0687859058380127
+        ],
+        [
+          -0.4245682954788208,
+          0.0,
+          1.7319254875183105
+        ],
+        [
+          -0.510280430316925,
+          0.0,
+          1.3095548152923584
+        ],
+        [
+          -0.6659187078475952,
+          0.0,
+          0.7763127088546753
+        ],
+        [
+          -0.6659187078475952,
+          0.0,
+          0.5063127279281616
+        ]
+      ],
+      "spine": {
+        "key": 4,
+        "found": true,
+        "index": 11,
+        "parent": 7,
+        "pivot": [
+          0.0037131644785404205,
+          0.0,
+          1.794599175453186
+        ]
+      },
+      "checks": {
+        "keysPresent": true,
+        "parentOrder": true,
+        "rootParent": true,
+        "pivotDescending": true,
+        "pivotY": true
+      },
+      "missingKeys": [],
+      "appended": false,
+      "eligible": true,
+      "skip": null,
+      "skipDetail": "",
+      "rest": "flare",
+      "geosets1502_1510": [],
+      "geosetsAll": [
+        0,
+        1302,
+        3101,
+        3102,
+        3103,
+        3104,
+        3105,
+        3106,
+        3202,
+        3203,
+        3204,
+        3205,
+        3206,
+        3207,
+        3208,
+        3302,
+        3303,
+        3304,
+        3402,
+        3403,
+        3404,
+        3405,
+        3406,
+        3502,
+        3503,
+        20002,
+        20003,
+        20020,
+        20021,
+        20022,
+        20023,
+        20024,
+        20030,
+        20031,
+        20032,
+        20033,
+        20102,
+        20104,
+        20112,
+        20113,
+        20122,
+        20132,
+        20200
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/venthyr/native/vampire_male00.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Banshee",
+      "raceIds": [
+        90
+      ],
+      "raceMatch": "path-token:banshee",
+      "model": "Creature/Banshee/BansheePlayer.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "source": "mpq",
+      "boneCount": 156,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 4,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Creature/Banshee/BansheePlayer00.skin",
+        "missing:Creature/Banshee/BansheePlayer01.skin",
+        "missing:Creature/Banshee/BansheePlayer02.skin",
+        "missing:Creature/Banshee/BansheePlayer03.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Faceless One",
+      "raceIds": [
+        87
+      ],
+      "raceMatch": "path-token:facelessone",
+      "model": "Creature/FacelessOne/FacelessPlayer.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "source": "mpq",
+      "boneCount": 118,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 4,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Creature/FacelessOne/FacelessPlayer00.skin",
+        "missing:Creature/FacelessOne/FacelessPlayer01.skin",
+        "missing:Creature/FacelessOne/FacelessPlayer02.skin",
+        "missing:Creature/FacelessOne/FacelessPlayer03.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Centaur",
+      "raceIds": [
+        75,
+        102
+      ],
+      "raceMatch": "path-token:centaur",
+      "model": "custom/centaur/unknown/4036647.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "source": "mpq",
+      "boneCount": 208,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [
+        0,
+        3101,
+        3102,
+        3103,
+        3104,
+        3105,
+        3106,
+        3107,
+        3701,
+        4001,
+        4002,
+        4003,
+        6901
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/centaur/unknown/403664700.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Centaur",
+      "raceIds": [
+        75,
+        102
+      ],
+      "raceMatch": "path-token:centaur",
+      "model": "custom/centaur/unknown/4081379.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "source": "mpq",
+      "boneCount": 208,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [
+        0,
+        3101,
+        3201,
+        3701,
+        4001,
+        4002,
+        4003,
+        4004,
+        4005,
+        4006,
+        4007,
+        4299,
+        6901
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/centaur/unknown/408137900.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Ethereal",
+      "raceIds": [
+        109
+      ],
+      "raceMatch": "path-token:ethereal",
+      "model": "custom/ethereal/e/etherial.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "source": "mpq",
+      "boneCount": 138,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 4,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:custom/ethereal/e/etherial00.skin",
+        "missing:custom/ethereal/e/etherial01.skin",
+        "missing:custom/ethereal/e/etherial02.skin",
+        "missing:custom/ethereal/e/etherial03.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Hozen",
+      "raceIds": [
+        112
+      ],
+      "raceMatch": "path-token:hozen",
+      "model": "custom/hozen/unknown/536927.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "source": "mpq",
+      "boneCount": 141,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 4,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:custom/hozen/unknown/53692700.skin",
+        "missing:custom/hozen/unknown/53692701.skin",
+        "missing:custom/hozen/unknown/53692702.skin",
+        "missing:custom/hozen/unknown/53692703.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Kyrian",
+      "raceIds": [
+        107
+      ],
+      "raceMatch": "path-token:kyrian",
+      "model": "custom/kyrian/native/kyrianfemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "source": "mpq",
+      "boneCount": 251,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:custom/kyrian/native/kyrianfemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Kyrian",
+      "raceIds": [
+        107
+      ],
+      "raceMatch": "path-token:kyrian",
+      "model": "custom/kyrian/native/kyrianmale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "source": "mpq",
+      "boneCount": 251,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:custom/kyrian/native/kyrianmale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Mantid",
+      "raceIds": [
+        106
+      ],
+      "raceMatch": "path-token:mantid",
+      "model": "custom/mantid/mt00/mantid.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "source": "mpq",
+      "boneCount": 128,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 4,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:custom/mantid/mt00/mantid00.skin",
+        "missing:custom/mantid/mt00/mantid01.skin",
+        "missing:custom/mantid/mt00/mantid02.skin",
+        "missing:custom/mantid/mt00/mantid03.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Slime Giant",
+      "raceIds": [
+        104
+      ],
+      "raceMatch": "path-token:slimegiant",
+      "model": "custom/slimegiant/unknown/3490792.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "source": "mpq",
+      "boneCount": 208,
+      "keys": [
+        {
+          "key": 36,
+          "index": 94,
+          "parent": 8,
+          "pivot": [
+            -0.40717360377311707,
+            0.0,
+            2.0364506244659424
+          ]
+        },
+        {
+          "key": 37,
+          "index": 112,
+          "parent": 94,
+          "pivot": [
+            -0.40717360377311707,
+            0.0,
+            1.6462794542312622
+          ]
+        },
+        {
+          "key": 38,
+          "index": 117,
+          "parent": 112,
+          "pivot": [
+            -0.40717360377311707,
+            0.0,
+            1.3621490001678467
+          ]
+        },
+        {
+          "key": 39,
+          "index": 157,
+          "parent": 117,
+          "pivot": [
+            -0.40717360377311707,
+            0.0,
+            1.028211236000061
+          ]
+        },
+        {
+          "key": 40,
+          "index": 185,
+          "parent": 157,
+          "pivot": [
+            -0.40717360377311707,
+            0.0,
+            0.693817675113678
+          ]
+        }
+      ],
+      "tips": [
+        [
+          -0.40717360377311707,
+          0.0,
+          1.6462794542312622
+        ],
+        [
+          -0.40717360377311707,
+          0.0,
+          1.3621490001678467
+        ],
+        [
+          -0.40717360377311707,
+          0.0,
+          1.028211236000061
+        ],
+        [
+          -0.40717360377311707,
+          0.0,
+          0.693817675113678
+        ],
+        [
+          -0.40717360377311707,
+          0.0,
+          0.4238176643848419
+        ]
+      ],
+      "spine": {
+        "key": 4,
+        "found": true,
+        "index": 2,
+        "parent": 1,
+        "pivot": [
+          -0.030171675607562065,
+          0.0006660514627583325,
+          1.3900542259216309
+        ]
+      },
+      "checks": {
+        "keysPresent": true,
+        "parentOrder": true,
+        "rootParent": true,
+        "pivotDescending": true,
+        "pivotY": true
+      },
+      "missingKeys": [],
+      "appended": false,
+      "eligible": true,
+      "skip": null,
+      "skipDetail": "",
+      "rest": "flare",
+      "geosets1502_1510": [
+        1502,
+        1503,
+        1504,
+        1505,
+        1506
+      ],
+      "geosetsAll": [
+        0,
+        401,
+        402,
+        403,
+        404,
+        501,
+        502,
+        503,
+        504,
+        505,
+        802,
+        803,
+        902,
+        903,
+        1002,
+        1102,
+        1104,
+        1202,
+        1301,
+        1302,
+        1502,
+        1503,
+        1504,
+        1505,
+        1506,
+        1801,
+        1802,
+        6901
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/slimegiant/unknown/349079200.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Sylvari",
+      "raceIds": [
+        110
+      ],
+      "raceMatch": "path-token:vorkai",
+      "model": "custom/vorkai/fmm/faunmale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "source": "mpq",
+      "boneCount": 191,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [
+        0,
+        104,
+        301,
+        302,
+        303,
+        304,
+        305,
+        306,
+        401,
+        501,
+        502,
+        601,
+        701,
+        702,
+        703,
+        802,
+        1002,
+        1302,
+        3101,
+        3102,
+        3103,
+        3201,
+        3202,
+        3203
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/vorkai/fmm/faunmale00.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": "Sylvari",
+      "raceIds": [
+        110
+      ],
+      "raceMatch": "path-token:vorkai",
+      "model": "custom/vorkai/fnf00/faunfemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZA.MPQ",
+      "source": "mpq",
+      "boneCount": 185,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [
+        0,
+        104,
+        301,
+        302,
+        303,
+        402,
+        403,
+        404,
+        502,
+        503,
+        504,
+        602,
+        603,
+        604,
+        702,
+        703,
+        801,
+        802,
+        1002,
+        1302,
+        3101,
+        3102,
+        3103,
+        3201,
+        3202,
+        3203,
+        3701,
+        3802
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/vorkai/fnf00/faunfemale00.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/BloodElf/Female/BloodElfFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 262,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/BloodElf/Female/BloodElfFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/BloodElf/Male/BloodElfMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 260,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/BloodElf/Male/BloodElfMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Draenei/Female/DraeneiFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 235,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Draenei/Female/DraeneiFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Draenei/Male/DraeneiMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 239,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Draenei/Male/DraeneiMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Dwarf/Female/DwarfFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 234,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Dwarf/Female/DwarfFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Dwarf/Male/DwarfMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 231,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Dwarf/Male/DwarfMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Gnome/Female/GnomeFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 211,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Gnome/Female/GnomeFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Gnome/Male/GnomeMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 198,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Gnome/Male/GnomeMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Human/Female/HumanFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 219,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Human/Female/HumanFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Human/Male/HumanMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 228,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Human/Male/HumanMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/NightElf/Female/NightElfFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 248,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/NightElf/Female/NightElfFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/NightElf/Male/NightElfMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 235,
+      "keys": [
+        {
+          "key": 36,
+          "index": 22,
+          "parent": 16,
+          "pivot": [
+            -0.24182012677192688,
+            0.0,
+            1.9015276432037354
+          ]
+        },
+        {
+          "key": 37,
+          "index": 28,
+          "parent": 22,
+          "pivot": [
+            -0.24182002246379852,
+            0.0,
+            1.6043055057525635
+          ]
+        },
+        {
+          "key": 38,
+          "index": 36,
+          "parent": 28,
+          "pivot": [
+            -0.24181991815567017,
+            0.0,
+            1.3070833683013916
+          ]
+        },
+        {
+          "key": 39,
+          "index": 44,
+          "parent": 36,
+          "pivot": [
+            -0.2418198138475418,
+            0.0,
+            1.0098612308502197
+          ]
+        },
+        {
+          "key": 40,
+          "index": 108,
+          "parent": 44,
+          "pivot": [
+            -0.24181969463825226,
+            0.0,
+            0.7126390337944031
+          ]
+        }
+      ],
+      "tips": [
+        [
+          -0.24182002246379852,
+          0.0,
+          1.6043055057525635
+        ],
+        [
+          -0.24181991815567017,
+          0.0,
+          1.3070833683013916
+        ],
+        [
+          -0.2418198138475418,
+          0.0,
+          1.0098612308502197
+        ],
+        [
+          -0.24181969463825226,
+          0.0,
+          0.7126390337944031
+        ],
+        [
+          -0.24181969463825226,
+          0.0,
+          0.442639023065567
+        ]
+      ],
+      "spine": {
+        "key": 4,
+        "found": true,
+        "index": 3,
+        "parent": 1,
+        "pivot": [
+          -0.0023429940920323133,
+          0.0,
+          1.53706955909729
+        ]
+      },
+      "checks": {
+        "keysPresent": true,
+        "parentOrder": true,
+        "rootParent": true,
+        "pivotDescending": true,
+        "pivotY": true
+      },
+      "missingKeys": [],
+      "appended": false,
+      "eligible": true,
+      "skip": null,
+      "skipDetail": "",
+      "rest": "flare",
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/NightElf/Male/NightElfMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Orc/Female/OrcFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 234,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Orc/Female/OrcFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Orc/Male/OrcMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 238,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Orc/Male/OrcMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Scourge/Female/ScourgeFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 216,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Scourge/Female/ScourgeFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Scourge/Male/ScourgeMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 255,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Scourge/Male/ScourgeMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Tauren/Female/TaurenFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 239,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Tauren/Female/TaurenFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Tauren/Male/TaurenMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 236,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Tauren/Male/TaurenMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Troll/Female/TrollFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 229,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Troll/Female/TrollFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Troll/Male/TrollMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZ-HD.MPQ",
+      "source": "mpq",
+      "boneCount": 245,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Troll/Male/TrollMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/BloodElf/Female/BloodElfFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 162,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/BloodElf/Female/BloodElfFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/BloodElf/Male/BloodElfMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 151,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/BloodElf/Male/BloodElfMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Draenei/Female/DraeneiFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 149,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Draenei/Female/DraeneiFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Draenei/Male/DraeneiMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 154,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Draenei/Male/DraeneiMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Dwarf/Female/DwarfFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 143,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Dwarf/Female/DwarfFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Dwarf/Male/DwarfMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 148,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Dwarf/Male/DwarfMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Gnome/Female/GnomeFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 128,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Gnome/Female/GnomeFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Gnome/Male/GnomeMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 127,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Gnome/Male/GnomeMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Human/Female/HumanFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 122,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Human/Female/HumanFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Human/Male/HumanMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 138,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Human/Male/HumanMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/NightElf/Female/NightElfFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 147,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/NightElf/Female/NightElfFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/NightElf/Male/NightElfMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 134,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/NightElf/Male/NightElfMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Orc/Female/OrcFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 135,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Orc/Female/OrcFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Orc/Male/OrcMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 137,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Orc/Male/OrcMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Scourge/Female/ScourgeFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 140,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Scourge/Female/ScourgeFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Scourge/Male/ScourgeMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 143,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Scourge/Male/ScourgeMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Tauren/Female/TaurenFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 148,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Tauren/Female/TaurenFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Tauren/Male/TaurenMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 145,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Tauren/Male/TaurenMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Troll/Female/TrollFemale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 128,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Troll/Female/TrollFemale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": null,
+      "raceIds": [],
+      "raceMatch": null,
+      "model": "Character/Troll/Male/TrollMale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 130,
+      "keys": [
+        {
+          "key": 36,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 37,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 38,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 39,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        },
+        {
+          "key": 40,
+          "index": null,
+          "parent": null,
+          "pivot": null
+        }
+      ],
+      "tips": null,
+      "spine": null,
+      "checks": {
+        "keysPresent": false,
+        "parentOrder": false,
+        "rootParent": false,
+        "pivotDescending": false,
+        "pivotY": false
+      },
+      "missingKeys": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "appended": false,
+      "eligible": false,
+      "skip": "missing-key:36,37,38,39,40",
+      "skipDetail": "missing bone key(s) 36,37,38,39,40; Detect returns not found",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": 1,
+      "skinFiles": [],
+      "skinNotes": [
+        "missing:Character/Troll/Male/TrollMale00.skin"
+      ]
+    },
+    {
+      "kind": "model",
+      "race": "Thin Human / Forgotten, Thin Twins",
+      "raceIds": [
+        96
+      ],
+      "raceMatch": "path-token:thintwins",
+      "model": "custom/thintwins/native/male/thintwinsmirrormale.m2",
+      "archive": "races-extras/assets/mpq/patch-ZZZZZY.MPQ",
+      "source": "mpq",
+      "boneCount": 192,
+      "keys": [
+        {
+          "key": 36,
+          "index": 24,
+          "parent": 16,
+          "pivot": [
+            -0.12990759313106537,
+            -0.0,
+            1.4271914958953857
+          ]
+        },
+        {
+          "key": 37,
+          "index": 31,
+          "parent": 24,
+          "pivot": [
+            -0.12771190702915192,
+            -0.0,
+            1.2771297693252563
+          ]
+        },
+        {
+          "key": 38,
+          "index": 41,
+          "parent": 31,
+          "pivot": [
+            -0.12794263660907745,
+            -0.0,
+            1.0372424125671387
+          ]
+        },
+        {
+          "key": 39,
+          "index": 50,
+          "parent": 41,
+          "pivot": [
+            -0.12969379127025604,
+            -0.0,
+            0.7873910069465637
+          ]
+        },
+        {
+          "key": 40,
+          "index": 101,
+          "parent": 50,
+          "pivot": [
+            -0.13440757989883423,
+            -0.0,
+            0.5436615347862244
+          ]
+        }
+      ],
+      "tips": [
+        [
+          -0.12771190702915192,
+          -0.0,
+          1.2771297693252563
+        ],
+        [
+          -0.12794263660907745,
+          -0.0,
+          1.0372424125671387
+        ],
+        [
+          -0.12969379127025604,
+          -0.0,
+          0.7873910069465637
+        ],
+        [
+          -0.13440757989883423,
+          -0.0,
+          0.5436615347862244
+        ],
+        [
+          -0.13440757989883423,
+          -0.0,
+          0.2736615240573883
+        ]
+      ],
+      "spine": {
+        "key": 4,
+        "found": true,
+        "index": 3,
+        "parent": 1,
+        "pivot": [
+          0.01966235414147377,
+          -0.0005550429341383278,
+          1.2601654529571533
+        ]
+      },
+      "checks": {
+        "keysPresent": true,
+        "parentOrder": true,
+        "rootParent": true,
+        "pivotDescending": true,
+        "pivotY": true
+      },
+      "missingKeys": [],
+      "appended": false,
+      "eligible": true,
+      "skip": null,
+      "skipDetail": "",
+      "rest": "flare",
+      "geosets1502_1510": [
+        1502,
+        1503,
+        1504,
+        1505,
+        1506,
+        1507,
+        1508,
+        1509,
+        1510
+      ],
+      "geosetsAll": [
+        2,
+        3,
+        4,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        302,
+        303,
+        304,
+        401,
+        402,
+        403,
+        404,
+        501,
+        502,
+        503,
+        504,
+        505,
+        802,
+        903,
+        1002,
+        1102,
+        1104,
+        1202,
+        1302,
+        1502,
+        1503,
+        1504,
+        1505,
+        1506,
+        1507,
+        1508,
+        1509,
+        1510,
+        1802,
+        2002,
+        9901,
+        10000
+      ],
+      "skinProfiles": 1,
+      "skinFiles": [
+        "custom/thintwins/native/male/thintwinsmirrormale00.skin"
+      ],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Zandalari Troll",
+      "raceIds": [
+        12
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Worgen",
+      "raceIds": [
+        13
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "High Elf",
+      "raceIds": [
+        14
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Kul Tiran",
+      "raceIds": [
+        16
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Taunka",
+      "raceIds": [
+        17
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Vulpera (classic)",
+      "raceIds": [
+        19
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Pandaren",
+      "raceIds": [
+        20,
+        29
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Naga",
+      "raceIds": [
+        21
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Broken",
+      "raceIds": [
+        22
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Fel Orc",
+      "raceIds": [
+        23
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Forest Troll",
+      "raceIds": [
+        24
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Ice Troll",
+      "raceIds": [
+        25
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Skeleton",
+      "raceIds": [
+        26
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Earthen (classic)",
+      "raceIds": [
+        27
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Drakkari Troll",
+      "raceIds": [
+        28
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Forgotten",
+      "raceIds": [
+        32,
+        33
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Northrend Skeleton",
+      "raceIds": [
+        42
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Leper Troll",
+      "raceIds": [
+        45
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Troglodyte",
+      "raceIds": [
+        46
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Alpha Worgen",
+      "raceIds": [
+        47
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Dark Iron Dwarf",
+      "raceIds": [
+        48
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Mag'har Orc",
+      "raceIds": [
+        49
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Undead Gnome",
+      "raceIds": [
+        51
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Orc (alt)",
+      "raceIds": [
+        52
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Ogre",
+      "raceIds": [
+        53
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Dracthyr",
+      "raceIds": [
+        54,
+        58
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Eredar",
+      "raceIds": [
+        55
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Harpy",
+      "raceIds": [
+        56
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Alpha Goblin",
+      "raceIds": [
+        57
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Void Elf",
+      "raceIds": [
+        59
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Illidari Blood Elf",
+      "raceIds": [
+        60
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Illidari Night Elf",
+      "raceIds": [
+        61
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Lightforged Draenei",
+      "raceIds": [
+        62
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Nightborne",
+      "raceIds": [
+        63
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Highmountain Tauren",
+      "raceIds": [
+        66
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Mechagnome",
+      "raceIds": [
+        67
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Earthen",
+      "raceIds": [
+        68,
+        69
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Haranir",
+      "raceIds": [
+        70,
+        71
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Skyborne",
+      "raceIds": [
+        72,
+        77
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Vulpera",
+      "raceIds": [
+        74
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Jinyu",
+      "raceIds": [
+        78
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Arakkoa",
+      "raceIds": [
+        79
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Darkfallen",
+      "raceIds": [
+        80,
+        81
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Sethrak",
+      "raceIds": [
+        82
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Gnoll",
+      "raceIds": [
+        83
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Two-Headed Ogre",
+      "raceIds": [
+        85
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Sureki",
+      "raceIds": [
+        86
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Qiraji",
+      "raceIds": [
+        88
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Dreadlord",
+      "raceIds": [
+        89
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Titan (F)",
+      "raceIds": [
+        91
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Wretched",
+      "raceIds": [
+        92
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Fungarian",
+      "raceIds": [
+        93
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Snagtooth",
+      "raceIds": [
+        94
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Saberon",
+      "raceIds": [
+        97
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Drakonid",
+      "raceIds": [
+        98,
+        100
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Drakkin",
+      "raceIds": [
+        99
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Grummle",
+      "raceIds": [
+        103
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Gilgoblin (Unshackled)",
+      "raceIds": [
+        105
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Quillboar",
+      "raceIds": [
+        108
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Sporeling",
+      "raceIds": [
+        111
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Stormforged",
+      "raceIds": [
+        114
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Satyr",
+      "raceIds": [
+        117
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Elune's Chosen",
+      "raceIds": [
+        118
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Mo'arg",
+      "raceIds": [
+        119
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Nerubian",
+      "raceIds": [
+        120
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Lich",
+      "raceIds": [
+        122
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Mogu",
+      "raceIds": [
+        123
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Lost One",
+      "raceIds": [
+        125
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    },
+    {
+      "kind": "missing-model",
+      "race": "Tortollan",
+      "raceIds": [
+        126
+      ],
+      "raceMatch": "RACES.md",
+      "model": null,
+      "archive": null,
+      "source": "missing",
+      "boneCount": null,
+      "keys": [],
+      "tips": null,
+      "spine": null,
+      "checks": null,
+      "missingKeys": [],
+      "appended": null,
+      "eligible": false,
+      "skip": "missing-model",
+      "skipDetail": "no model file found in the scanned roots (no known virtual path convention)",
+      "rest": null,
+      "geosets1502_1510": [],
+      "geosetsAll": [],
+      "skinProfiles": null,
+      "skinFiles": [],
+      "skinNotes": []
+    }
+  ],
+  "notes": [
+    "race ids come from RACES.md; race attribution for loose/MPQ models is a path-token heuristic (raceMatch records the token).",
+    "missing-model means no file was found in the scanned roots, not that the race has no model.",
+    "TECHNICAL.md section 7 says 8 keys, but Detect only reads 6 keys: chain 36..40 and spine key 4; this report lists those 6.",
+    "Path(id) in the C++ headers is called with a body FileDataID (Ethereal/Centaur/SlimeGiant Bodies), not a race id; both spellings were tried as candidate virtual paths.",
+    "geosets 1502..1510 are recorded only and never affect eligible."
+  ]
+}

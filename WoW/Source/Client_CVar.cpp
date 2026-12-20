@@ -42,6 +42,7 @@
 #include "WoW/Source/WorldClient/HD/HdSky.h"
 #include "WoW/Source/WorldClient/HD/HdWater.h"
 #include "WoW/Source/WorldClient/HD/HdWater.h"
+#include "Engine/Source/Retail/CapePhysicsRig.h"
 #include "WoW/Source/WowSysMessageOutput.h"
 
 // STATIC: 0x00AB6004
@@ -709,6 +710,7 @@ void ClientRegisterConsoleCommands() {
     HD::AO::RegisterCVars();
     HD::Bloom::RegisterCVars();
     HD::Fog::RegisterCVars();
+    CapePhysics::RegisterCVar();
     HD::Grade::RegisterCVars();
     HD::RegisterTimeCVars();
     HD::RegisterContactShadowCVars();

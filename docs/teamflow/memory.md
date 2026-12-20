@@ -14,7 +14,10 @@
 - 20261220-r20（B-1 判据评估）：上游三条判据（sky 口径 raw>=0.99999||zv>=c_cam.w、天空零雾、水面只切天）只做 `hdPostfxFogRef` 位掩码 0..7 的第二分支，默认 "0"；BoundSun/C1 肩部只能被 C2 天空直通旁路、不得删；天空零雾必须连带 Composite 直通（否则 ×0.75+肩部把天空压暗 → 与 AC-6 无新暗块冲突）；判据加位走 Parameters 新增 `flags` 行，不新增 binding/工作图。是否转正默认值为用户裁决。详见 docs/teamflow/20261220-r20-hd-fog-sky-ab/TECH-CHANGE.md。
 - 20261220-r20 交付（dev）：T1/T2 已落 —— `Parameters` 37 行（新增 `flags`，位掩码只在 `RefBit()` 单点解码）、`Composite(sceneRGB,fogLT,sky)` 天空直通且 `c_vp.z<=2.5` 不直通（保 debug3）、默认 0 由契约闸 54 asserts + `Spirv.inc` 重编逐字节相等共同钉死；八组 A/B 与碎块同源仍待实机。回滚=把 `hdPostfxFogRef` 改回 0（与 `hdFog` 同在 Config.wtf）。
 
+- 20261220-r21 斗篷弹簧：纯头 `Engine/Source/Retail/CapePhysics.h`（模板算法，nowSeconds 注入）+ `CapePhysicsRig.h`（`coaCapePhysics` flags=0 默认 "0"、`coaCapeSet` 18 名、独立 `States()`）；`Unit_C.cpp` PreAnimate 末尾对全部 unit 挂钩，只写/清 0x80、不复用 BodyShape 状态表；空链/坏链安全跳过；默认关。审计脚本 `Tools/coa/audit_cape_chains.py` 判定与 Detect 逐条同构，M2 布局只取 `M2Data.h`。
+
 ## 待办
+- 待办（未开始）：r21 已离线验收为 ⚠️ 有条件通过 —— 按 `docs/teamflow/20261220-r21-spring-cloak-physics/VERIFY-GUIDE.md` 六步实机回填 AC-7/13/14/16 及 AC-8/9/10 运行期半边（AC-15 验收副本）；回填前一律「待人工实机验证」不得写通过。既有红 `DxvkTest.cpp:92`、`StreamlineTest.cpp:111` 挡 `check.bat` exit 0（r19 已记，非 r21）。
 - 待办（未开始）：① 核心（管线 last-hit、PaletteVersions 分段写、描述符跨帧保留、缓存 v2 融合、Shaders 审计表）。
 - 待办（未开始）：② FrameBudget/TurnCosts/PerfFrame(10s) → ③ GxRecording 异步录制 → ④ Rigid M2 实例化 → ⑤ 地形可见性/地平线/流送。
 - 待办（可选）：移植 `Tools/VulkanTests/{rigid_device,terrain_window}` 作为 ④⑤ 无窗口回归装置。

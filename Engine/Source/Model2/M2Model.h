@@ -267,6 +267,12 @@ class CM2Model {
     uint32_t GetBoneCount();
     uint32_t FindBoneIndexByKey(uint32_t boneId);
     bool GetBoneInfoByIndex(uint32_t index, int32_t& boneId, int32_t& parent, C3Vector& pivot);
+    // Last frame's animated model-space bone matrix, procedural slot included.
+    bool GetBoneAnimatedMatrix(uint32_t index, C44Matrix& out) {
+        if (index >= GetBoneCount() || m_boneMatrices == nullptr) return false;
+        out = m_boneMatrices[index];
+        return true;
+    }
     uint32_t GetBindVertexCount();
     bool GetBindVertex(uint32_t index, C3Vector& position, C3Vector& normal);
     void SetBodyShapeVertices(float* vertices); // takes ownership (delete[]); nullptr restores the shared pose
@@ -534,8 +540,7 @@ extern void (*g_m2ReleaseHook)(CM2Model* model);
 // AscGeosets.cpp:0x101A1440 -- replaces SetGeometryVisible's loaded-model branch (CoA::GeosetsClient sets it).
 extern void (*g_m2SetGeometryVisibleHook)(CM2Model* model, uint32_t first, uint32_t last, int32_t visible);
 // CoA: AscCrashContext.cpp (installer FUN_1019dc80) -- the crash report's M2 recorders: called with the hooked
-// function's address (0x821C77 for CM2Scene::Animate's IsDrawable call, 0x81F8F0 for CM2Scene::CreateModel) and the
-// model's file name ("" without shared data).
+// function's address (0x821C77 Animate IsDrawable, 0x81F8F0 CreateModel) and the model's file name ("" without shared data).
 extern void (*g_m2CrashRecordHook)(uint32_t origHook, const char* name);
 // The model's file name for the recorders (shared +0x3C), "" without shared data.
 const char* M2CrashName(const CM2Model* model);

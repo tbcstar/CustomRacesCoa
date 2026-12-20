@@ -37,6 +37,7 @@
 #include "Engine/Source/Gxu/GxuLight.h"
 #include "Engine/Source/lua-5.1/src/lua.h"
 #include "Engine/Source/Model2/M2Cache.h"
+#include "Engine/Source/Retail/CapePhysicsRig.h"
 #include "Engine/Source/Os/Gui.h"
 #include "Engine/Source/Os/Input.h"
 #include "Engine/Source/Os/OsFile.h"
@@ -218,8 +219,7 @@ static const uint8_t s_signatureModulus[256] = {
     0xE8, 0xFD, 0xA6, 0x33, 0x10, 0xD1, 0x12, 0x8F, 0x05, 0x80, 0xDA, 0x42, 0x57, 0x0C, 0xEB, 0xC0,
 };
 // STATIC: 0x00AB6158
-// CoA: AscRealmData.cpp:SetPath (Extensions.dll patch 0xAB6160) -- not static: the realm data path replaces [2]
-// (0xAB6160; read only with an install location string).
+// CoA: AscRealmData.cpp:SetPath (Extensions.dll patch 0xAB6160) -- not static: the realm data path replaces [2] (0xAB6160; read only with an install location string).
 const char* s_dataDirectories[3] = { "Data\\", "..\\Data\\", "Data\\" };
 
 // STATIC: 0x00AB6350
@@ -1736,10 +1736,8 @@ void ForEveryRunOnceWTF::Execute(int32_t (*callback)(const char*)) {
 // VERIFY: f4d6d325 manual
 // OFFSET: 0x004067F0
 bool InitializeGlobal() {
-    // CoA: AscMemoryBridge.cpp:StartupDetour (orig hook 0x4067F0) -- after this function the DLL starts MMgr64.exe and runs
-    // its allocate / write / read / free self-test (fatal on failure, "MemoryBridge communication test passed." in
-    // MemoryBridge.log). The x64 client keeps the bridged tables in its own memory (BridgeStore), so there is nothing to
-    // start or test (Ruling).
+    // CoA: AscMemoryBridge.cpp:StartupDetour (orig hook 0x4067F0) -- after this function the DLL starts MMgr64.exe and its
+    // allocate/write/read/free self-test (MemoryBridge.log, fatal on failure). x64 keeps bridged tables in its own BridgeStore (Ruling).
     SCmdRegisterArgList(s_wowArgList, sizeof(s_wowArgList) / sizeof(s_wowArgList[0]));
     CmdLineProcess();
     LoadMFIL("WoW.mfil");
@@ -1820,6 +1818,7 @@ bool InitializeGlobal() {
     CVar* timingMethod = CVar::Register("timingMethod", "Desired method for game timing", 2, "0", TimingMethodCallback, CATEGORY_DEFAULT, false, timingTestError, false);
     OsTimeStartup(static_cast<OsTimeManager::TimingMethod>(timingMethod->m_intValue));
     ConsoleCommandRegister("timingInfo", CCommand_TimingInfo, CATEGORY_DEBUG, nullptr);
+    CapePhysics::RegisterCommands();
 
     s_timeTestError = OsTimeGetTestError();
 
