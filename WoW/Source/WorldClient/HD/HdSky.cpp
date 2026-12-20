@@ -45,6 +45,9 @@ float4 c_parm       : register(c22);  // PS: x = glow strength above the horizon
 float4 c_cloudLight : register(c23);  // PS: xyz = direction to the sun (unit), w = cloud sun scatter strength
 float4 c_cloudSun   : register(c24);  // PS: rgb = cloud sun colour (gamma, 0..1)
 float4 c_view       : register(c25);  // PS: xy = half the render target size in pixels
+float4 c_fix        : register(c26);  // PS: x = 1 = rebuild the dome colour per pixel (hdSkyFix, Forever only)
+float4 c_zenith     : register(c27);  // PS: rgb = sky band 0 (zenith) colour, gamma
+float4 c_horizon    : register(c28);  // PS: rgb = sky band 5 (horizon and below) colour, gamma
 
 sampler2D s_cloud   : register(s0);   // the client's cloud texture (DNClouds), with the client's sampler state
 
@@ -87,6 +90,12 @@ SkyVertex SkyVS(float3 p : POSITION, float4 col : COLOR0) {
 // dnsky: glow toward the sun, cubic from the cone edge to the sun, stronger at the horizon; then the dither.
 float4 SkyPS(SkyVertex i) : COLOR0 {
     float3 c = i.col.rgb;
+    // r22 hdSkyFix: the 24-segment dome's vertex colours are interpolated per triangle (band + face highlight),
+    // so the band edges show as shards; rebuild the gradient per pixel from the elevation instead.
+    if (c_fix.x > 0.5) {
+        float3 d = normalize(i.dir.xyz);
+        c = lerp(c_horizon.rgb, c_zenith.rgb, sqrt(saturate(d.z)));
+    }
     float t = saturate(dot(normalize(i.dir.xyz), normalize(c_sun.xyz)) - c_sun.w);
     float k = 0.0;
     if (t > 0.0) {
@@ -132,7 +141,7 @@ float4 CloudPS(CloudVertex i) : COLOR0 {
     const uint32_t kVsFirst = 240;
     const uint32_t kVsCount = 4;
     const uint32_t kPsFirst = 20;
-    const uint32_t kPsCount = 6;
+    const uint32_t kPsCount = 9;
 
     const float kNightStart = 0.9236111f;  // the client's sun/moon switch (DNClouds::SetupBumpMap, hdSunPath): 22:10
     const float kNightEnd = 0.2013889f;    // 4:50
@@ -163,6 +172,7 @@ float4 CloudPS(CloudVertex i) : COLOR0 {
     CVar* s_glowSize = nullptr;
     CVar* s_cloudSun = nullptr;
     CVar* s_dither = nullptr;
+    CVar* s_fix = nullptr;
     CVar* s_info = nullptr;
 
     void SetInfo(const char* text) {
@@ -295,6 +305,7 @@ void HD::RegisterSkyCVars() {
     s_glowSize = OptionCVars::Register("hdSkyGlowSize", "HD: sun glow cone half-angle in degrees", "50");
     s_cloudSun = OptionCVars::Register("hdSkyCloudSun", "HD: sun shining through thin clouds near the sun (0 = off)", "1");
     s_dither = OptionCVars::Register("hdSkyDither", "HD: sky dither in 1/255 steps (0 = off)", "1");
+    s_fix = OptionCVars::Register("hdSkyFix", "HD: 1 = reconstruct the sky dome colour per pixel from the elevation (hdSky 1/3 only), 0 = the vertex colours", "1");
     s_info = CVar::Register("hdSkyInfo", "HD: hdSky status (read only)", 0, "not started", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 }
 
@@ -322,6 +333,7 @@ bool HD::SkyBeginDraw(int32_t pass) {
     if (glow <= 0.0f && glowHorizon <= 0.0f) glowCos = 2.0f;
     float cloudSun = forever ? CVarValue(s_cloudSun, 1.0f, 0.0f, 8.0f) * fade : 0.0f;
     float dither = forever ? CVarValue(s_dither, 1.0f, 0.0f, 8.0f) * (1.0f / 255.0f) : 0.0f;
+    float fix = forever && OptionCVars::Bool(s_fix, true) ? 1.0f : 0.0f;
     if (pass == HD::SkyPass_Dome) s_frame = (s_frame + 1) & 63;  // Forever moves its noise every frame
 
     uint32_t targetW = 1920, targetH = 1080;
@@ -329,6 +341,8 @@ bool HD::SkyBeginDraw(int32_t pass) {
 
     const CImVector& sun = info.m_bands.m_sunCloudColors[0];         // sun and moon colour (band 9): the glow colour
     const CImVector& cloudColor = info.m_bands.m_sunCloudColors[1];  // cloud sun colour (band 10)
+    const CImVector& zenith = info.m_bands.m_skyColors[0];           // the dome's top band colour (gamma)
+    const CImVector& horizon = info.m_bands.m_skyColors[5];          // the dome's horizon/bottom band colour (gamma)
     float ps[kPsCount * 4] = {
         dir[0], dir[1], dir[2], glowCos,
         Linear(sun.r), Linear(sun.g), Linear(sun.b), glowHorizon,
@@ -336,6 +350,9 @@ bool HD::SkyBeginDraw(int32_t pass) {
         dir[0], dir[1], dir[2], cloudSun,
         cloudColor.r * (1.0f / 255.0f), cloudColor.g * (1.0f / 255.0f), cloudColor.b * (1.0f / 255.0f), 0.0f,
         targetW * 0.5f, targetH * 0.5f, 0.0f, 0.0f,
+        fix, 0.0f, 0.0f, 0.0f,
+        zenith.r * (1.0f / 255.0f), zenith.g * (1.0f / 255.0f), zenith.b * (1.0f / 255.0f), 0.0f,
+        horizon.r * (1.0f / 255.0f), horizon.g * (1.0f / 255.0f), horizon.b * (1.0f / 255.0f), 0.0f,
     };
 
     // world * view * projection, as the fixed-function pipeline gets them (rows; the shader does x*r0 + y*r1 + z*r2 + r3)

@@ -15,6 +15,7 @@
 - 20261220-r20 交付（dev）：T1/T2 已落 —— `Parameters` 37 行（新增 `flags`，位掩码只在 `RefBit()` 单点解码）、`Composite(sceneRGB,fogLT,sky)` 天空直通且 `c_vp.z<=2.5` 不直通（保 debug3）、默认 0 由契约闸 54 asserts + `Spirv.inc` 重编逐字节相等共同钉死；八组 A/B 与碎块同源仍待实机。回滚=把 `hdPostfxFogRef` 改回 0（与 `hdFog` 同在 Config.wtf）。
 
 - 20261220-r21 斗篷弹簧：纯头 `Engine/Source/Retail/CapePhysics.h`（模板算法，nowSeconds 注入）+ `CapePhysicsRig.h`（`coaCapePhysics` flags=0 默认 "0"、`coaCapeSet` 18 名、独立 `States()`）；`Unit_C.cpp` PreAnimate 末尾对全部 unit 挂钩，只写/清 0x80、不复用 BodyShape 状态表；空链/坏链安全跳过；默认关。审计脚本 `Tools/coa/audit_cape_chains.py` 判定与 Detect 逐条同构，M2 布局只取 `M2Data.h`。
+- 20261220-r22 HD 天空碎块 P0 + 帧优化（tech 合同）：改在天空路径（HdSky SkyPS/CloudPS、Fog.comp 天空射线分类），不靠 Composite/ambient 压暗掩盖；新 cvar `hdSkyFix`（默认 1，0=回 r21）/`hdFogFast`（默认 1，0=原 32 步），`hdPostfxFogRef` 默认仍 "0"、r18 BoundSun/C1 与 r19 HdStages 顺序不回退。性能口径：同机位 2402×1382、A/B 交替各 3×60s PresentMon，p50 帧时间 ≤基线 1.01×、目标 ≤0.95×，p99 ≤1.05×。改 HdSky HLSL 须 `install_hd_shaders.py --client` 重译模块。详见 docs/teamflow/20261220-r22-hd-sky-fragment-perf/TECH-CHANGE.md。
 
 ## 待办
 - 待办（未开始）：r21 已离线验收为 ⚠️ 有条件通过 —— 按 `docs/teamflow/20261220-r21-spring-cloak-physics/VERIFY-GUIDE.md` 六步实机回填 AC-7/13/14/16 及 AC-8/9/10 运行期半边（AC-15 验收副本）；回填前一律「待人工实机验证」不得写通过。既有红 `DxvkTest.cpp:92`、`StreamlineTest.cpp:111` 挡 `check.bat` exit 0（r19 已记，非 r21）。
@@ -22,6 +23,7 @@
 - 待办（未开始）：② FrameBudget/TurnCosts/PerfFrame(10s) → ③ GxRecording 异步录制 → ④ Rigid M2 实例化 → ⑤ 地形可见性/地平线/流送。
 - 待办（可选）：移植 `Tools/VulkanTests/{rigid_device,terrain_window}` 作为 ④⑤ 无窗口回归装置。
 - 待办（未开始）：r20 B-1 需 8 组位掩码同机位截图 + R18-QA-01 碎块同源判定才能出结论表；未回填前记「待人工实机验证」，P0 不得关。验收（2026-12-20）为⚠️有条件通过，附加三项：①人工实机回填 §3.5 并做同源判定；②订正 TECH-CHANGE §5.1 两处旧结论（重复「2.」条目 / 「仓库未 ignore」与 `.gitignore:424-425` 相抵）；③bit1 单独开使 0.998..0.99999 带被踢出天空类，不得记作修复项。
+- 待办（未开始）：r22 T1 定因门（`hdSky 0`/glow 0/cloudsun 0 A/B + `hdFogDebug 5`）、V1–V5 画质回填与 §6.3 性能 CSV 均未做，回填前一律「待人工实机验证」；r22 新 cvar 默认开属行为变化，用户若要默认关需回 §8 A1 重裁。
 - 待办（未开始）：r20 既有红项清理——`HD/HdStages.cpp:1`（5 行）与 `HD/HdStages.h:1`（11 行）连续头注释超 2 行上限（`b953f428` 引入），使 `node --test` 默认基 `HEAD~1` 判红；二者受契约闸「相对 BASE 零 diff」约束，须独立需求拆到 ≤2 行并视需要同步 `Tools/comment_budget.json`（r20 TECH-CHANGE §8.1）。
 - 20261220-r19：B-0=编排层 HdStages + 雾模块最小打通（默认零视觉变化，判据边界见 docs/teamflow/20261220-r19-hd-postfx-port/TECH-CHANGE.md）；M1 起 AO→Bloom/Grade→天空/水体→阴影 逐模块追平，每模块独立需求+实机验收。
 - 20261219-r6：原版 Vulkan 挂起未定案（先查 stock `psLiquidWater` 液面 draw 后的路径；r6 已用 GxRecording 默认关止血）；HD ambient band 已修（85 settings）。

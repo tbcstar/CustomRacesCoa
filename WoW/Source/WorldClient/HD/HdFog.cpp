@@ -79,6 +79,7 @@ namespace {
     CVar* s_ambient = nullptr;
     CVar* s_shadow = nullptr;
     CVar* s_ref = nullptr;
+    CVar* s_fast = nullptr;
     CVar* s_debug = nullptr;
     CVar* s_info = nullptr;
     CVar* s_depthProbe = nullptr;
@@ -281,6 +282,7 @@ namespace {
     // The donor's BuildLive: camera, sun, debug mode and the three layers' rows.
     void BuildLayers(const HD::ForeverFog& fog, float weight, int32_t mode, int32_t refMask, Parameters& p) {
         p.flags.x = float(refMask);
+        p.flags.y = OptionCVars::Bool(s_fast, true) ? 1.0f : 0.0f;
         const DayNight::DNInfo& dn = DayNight::g_dnInfo;
         p.r[5] = { dn.m_cameraPos.x, dn.m_cameraPos.y, dn.m_cameraPos.z, dn.m_farClip > 50 ? dn.m_farClip : 1000 };
         C3Vector sun = DayNight::g_planets.m_sun.m_position;
@@ -468,6 +470,7 @@ void HD::Fog::RegisterCVars() {
     s_ambient = OptionCVars::Register("hdFogAmbient", "HD: ambient fog multiplier, 0..5", "4.75");
     s_shadow = OptionCVars::Register("hdFogShadow", "HD: sun shadow cascades in the fog", "1");
     s_ref = OptionCVars::Register("hdPostfxFogRef", "HD: upstream fog/sky criteria bits 1 sky criterion, 2 sky keeps colour, 4 water cuts sky only; 0 = off", "0");
+    s_fast = OptionCVars::Register("hdFogFast", "HD: 1 = sky pixels keep their colour and each ray stops at its distance, 0 = the 32-step relative march", "1");
     s_debug = CVar::Register("hdFogDebug", "HD: 1 distance, 2 depth, 3 fog alone, 4 sun shadows, 5 raw depth", 0, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_info = CVar::Register("hdFogInfo", "HD: fog status", 0, "off", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     s_depthProbe = CVar::Register("hdDepthProbe", "HD: 1 log sky depth snapshots at WorldFrame stages", 0, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);

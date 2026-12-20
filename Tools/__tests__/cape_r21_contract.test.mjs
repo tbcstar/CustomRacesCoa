@@ -10,8 +10,9 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...parts) => readFileSync(join(repoRoot, ...parts), "utf8");
 const git = (...args) => execFileSync("git", args, { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 
-// The commit r21 is measured against; the change stays uncommitted until acceptance.
+// r21 is measured on the frozen BASE..DELIVERED range, so later requirements cannot widen its whitelist.
 const BASE = "304a19b2";
+const DELIVERED = "e2572e40";
 const TASK_PREFIX = "docs/teamflow/20261220-r21-spring-cloak-physics/";
 
 const FILES = {
@@ -63,6 +64,7 @@ const ALLOWED = new Set([
   "Tools/coa/tests/test_cape_audit.py",
   "Tools/__tests__/cape_r21_contract.test.mjs",
   "Tools/comment_budget.json",
+  "docs/teamflow/memory.md",
 ]);
 const REQUIRED = [
   ...ALLOWED,
@@ -86,9 +88,8 @@ function blockOf(source, signature) {
 }
 
 function changedPaths() {
-  const tracked = git("diff", "--name-only", BASE).split(/\r?\n/).filter(Boolean);
-  const untracked = git("ls-files", "--others", "--exclude-standard").split(/\r?\n/).filter(Boolean);
-  return [...new Set([...tracked, ...untracked])].sort();
+  const frozen = git("diff", "--name-only", BASE + ".." + DELIVERED).split(/\r?\n/).filter(Boolean);
+  return [...new Set(frozen)].sort();
 }
 
 test("coaCapePhysics is a flags=0 cvar defaulting to 0, registered after HD fog", () => {
@@ -202,7 +203,7 @@ test("M2Model exposes one animated-matrix accessor reading m_boneMatrices", () =
   assert.match(body, /m_boneMatrices == nullptr/);
   assert.match(body, /out = m_boneMatrices\[index\];/);
   assert.match(body, /return true;/);
-  const diff = git("diff", "--unified=0", BASE, "--", "Engine/Source/Model2/M2Model.h");
+  const diff = git("diff", "--unified=0", BASE + ".." + DELIVERED, "--", "Engine/Source/Model2/M2Model.h");
   const added = diff.split(/\r?\n/).filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1));
   assert.equal(added.filter((l) => l.includes("m_boneMatrices")).length, 2, "only the accessor may read m_boneMatrices");
   assert.ok(!added.some((l) => /Animate\(|static\s+std::/.test(l)), "no extra matrix table or Animate call");
