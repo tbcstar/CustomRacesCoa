@@ -1,0 +1,7 @@
+{
+  "reqId": "req-30",
+  "runId": "tf-mxx96znn-nhxpar",
+  "title": "用户要求：把客户端默认垂直同步关闭。背景：用户本机（170Hz 显示器，Config.wtf 里 gxRefresh 170、maxFPS 300）在 Vulk",
+  "mode": "patch",
+  "createdAt": 1797856253953
+}

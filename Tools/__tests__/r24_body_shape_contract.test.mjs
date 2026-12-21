@@ -15,6 +15,7 @@ const PREFIXES = [
   "docs/teamflow/20261221-r27-mpq-read-nonfatal/",
   "docs/teamflow/20261221-r28-r27-login-av-regression/",
   "docs/teamflow/20261221-r29-r28-terrain-missing-fix/",
+  "docs/teamflow/20261221-r30-vsync-default-off/",
 ];
 const inTaskFolder = (rel) => PREFIXES.some((pre) => rel.startsWith(pre));
 // R24_SOURCE_REV lets the same suite read baseline sources for the red proof.
@@ -91,6 +92,11 @@ const ALLOWED_PATHS = new Set([
   "Tools/coa/tests/test_sfile_read_nonfatal.py",
   // r29 terrain missing: the real ADT header regression test (the gate lives under the task-folder prefix).
   "Tools/__tests__/r29_terrain_mver_contract.test.mjs",
+  // r30 vsync default off: ConsoleDevice default seeds and the hwDetect preserve line only.
+  "WoW/Source/ConsoleDevice/ConsoleDevice.cpp",
+  "WoW/Source/ConsoleDevice/ConsoleDevice_CVar.cpp",
+  "WoW/Source/ConsoleDevice/ConsoleDetect.cpp",
+  "Tools/__tests__/r30_vsync_default_off.test.mjs",
 ]);
 const REQUIRED_T1 = ["Engine/Source/Model2/M2Model.cpp", "Engine/Source/Model2/M2Shared.cpp"];
 const REQUIRED_T2 = [

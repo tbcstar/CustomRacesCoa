@@ -64,10 +64,10 @@ CGxFormat s_requestedFormat;
 static TSGrowableArray<void (*)(OPTION_PAGE)> s_defaultCallbacks;
 
 // STATIC: 0x00CABD40
-CGxFormat s_desktopFormat(true, { 800, 600 }, CGxFormat::Fmt_ArgbX888, CGxFormat::Fmt_Ds24X, 60, 1, true, false, true, true, 0);
+CGxFormat s_desktopFormat(true, { 800, 600 }, CGxFormat::Fmt_ArgbX888, CGxFormat::Fmt_Ds24X, 60, 0, true, false, true, true, 0);
 
 // STATIC: 0x00CABDA8
-CGxFormat s_fallbackFormat(false, { 640, 480 }, CGxFormat::Fmt_Rgb565, CGxFormat::Fmt_Ds160, 60, 1, true, false, true, true, 0);
+CGxFormat s_fallbackFormat(false, { 640, 480 }, CGxFormat::Fmt_Rgb565, CGxFormat::Fmt_Ds160, 60, 0, true, false, true, true, 0);
 
 // STATIC: 0x00CABE00
 CGxFormat s_lastGoodFormat;
@@ -372,6 +372,8 @@ void ConsoleDeviceInitialize(const char* title, bool unused_a2, bool unused_a3) 
         s_requestedFormat = *s_defaults.m_format;
         s_requestedFormat.m_window = s_cvGxWindow->m_intValue != 0;
         s_requestedFormat.m_maximize = s_cvGxMaximize->m_intValue != 0;
+        CVar* vsyncVar = CVar::Lookup("gxVSync");
+        s_requestedFormat.m_vsync = vsyncVar && vsyncVar->m_intValue != 0;
         SetGxCVars(s_requestedFormat);
     }
 

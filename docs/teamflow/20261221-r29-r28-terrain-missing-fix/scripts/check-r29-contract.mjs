@@ -19,10 +19,16 @@ const MEMORY = "docs/teamflow/memory.md";
 const PY_TEST = "Tools/coa/tests/test_sfile_read_nonfatal.py";
 
 // r29 authorised face only: the single-line fix, the new source test/gate, lineage gate sync and memory.
-const ALLOW_EXACT = new Set([MAP_AREA, TEST, MEMORY, R27_GATE, R26_GATE, R24_TEST, R23_GATE, PY_TEST]);
-const ALLOW_PREFIX = [TASK];
+const R30_FACE = [
+  "WoW/Source/ConsoleDevice/ConsoleDevice.cpp",
+  "WoW/Source/ConsoleDevice/ConsoleDevice_CVar.cpp",
+  "WoW/Source/ConsoleDevice/ConsoleDetect.cpp",
+  "Tools/__tests__/r30_vsync_default_off.test.mjs",
+];
+const ALLOW_EXACT = new Set([MAP_AREA, TEST, MEMORY, R27_GATE, R26_GATE, R24_TEST, R23_GATE, PY_TEST, ...R30_FACE]);
+const ALLOW_PREFIX = [TASK, "docs/teamflow/20261221-r30-vsync-default-off/"];
 const REQUIRED = [MAP_AREA, TEST, GATE, MEMORY];
-const CLEAN_FACE = [MAP_AREA, TEST, GATE, MEMORY, R27_GATE, R26_GATE, R24_TEST, R23_GATE, PY_TEST];
+const CLEAN_FACE = [MAP_AREA, TEST, GATE, MEMORY, R27_GATE, R26_GATE, R24_TEST, R23_GATE, PY_TEST, ...R30_FACE];
 
 const SELF_TEST = process.argv.includes("--self-test");
 const failures = [];

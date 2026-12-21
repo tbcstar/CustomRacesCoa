@@ -65,8 +65,15 @@ const R28_FACE = [
 const R29_FACE = [
   "Tools/__tests__/r29_terrain_mver_contract.test.mjs",
 ];
-const ALLOW_EXACT = new Set([CORE, PY_TEST, SELF, "docs/teamflow/memory.md", ...CLOSEOUT, ...R27_FACE, ...R28_FACE, ...R29_FACE]);
-const ALLOW_PREFIX = ["docs/teamflow/20261221-r26-hairtex-nullguard/", "docs/teamflow/20261221-r27-mpq-read-nonfatal/", "docs/teamflow/20261221-r28-r27-login-av-regression/", "docs/teamflow/20261221-r29-r28-terrain-missing-fix/"];
+// r30 vsync default off lands on ConsoleDevice defaults and its source contract test.
+const R30_FACE = [
+  "WoW/Source/ConsoleDevice/ConsoleDevice.cpp",
+  "WoW/Source/ConsoleDevice/ConsoleDevice_CVar.cpp",
+  "WoW/Source/ConsoleDevice/ConsoleDetect.cpp",
+  "Tools/__tests__/r30_vsync_default_off.test.mjs",
+];
+const ALLOW_EXACT = new Set([CORE, PY_TEST, SELF, "docs/teamflow/memory.md", ...CLOSEOUT, ...R27_FACE, ...R28_FACE, ...R29_FACE, ...R30_FACE]);
+const ALLOW_PREFIX = ["docs/teamflow/20261221-r26-hairtex-nullguard/", "docs/teamflow/20261221-r27-mpq-read-nonfatal/", "docs/teamflow/20261221-r28-r27-login-av-regression/", "docs/teamflow/20261221-r29-r28-terrain-missing-fix/", "docs/teamflow/20261221-r30-vsync-default-off/"];
 const REQUIRED = [CORE, PY_TEST, SELF];
 
 const failures = [];
@@ -205,11 +212,22 @@ function checkCoreZeroDiff() {
   else pass("core zero diff", ZERO_DIFF.length + " files vs " + BASE);
 }
 
-function checkCvarZeroDiff() {
-  const text = git("diff", BASE).replace(/\r/g, "");
-  const touched = text.split("\n").filter((line) => /^[-+]/.test(line) && !/^(---|\+\+\+)/.test(line) && /CVar::Register\(/.test(line));
-  if (touched.length) fail("cvar defaults zero diff", touched.length + " CVar::Register line(s) changed: " + touched[0].trim().slice(0, 80));
-  else pass("cvar defaults zero diff", "no CVar::Register default touched");
+// r30 intentionally flips one registration default (gxVSync 1 -> 0); every other CVar::Register line stays byte-identical.
+function cvarRegistrationProblems(diffText) {
+  const touched = diffText.replace(/\r/g, "").split("\n").filter((line) => /^[-+]/.test(line) && !/^(---|\+\+\+)/.test(line) && /CVar::Register\(/.test(line));
+  if (!touched.length) return [];
+  const gxOld = '-    s_cvGxVSync = CVar::Register("gxVSync", "vsync on or off", 3, "1", CVGxVSyncCallback, CATEGORY_GRAPHICS, false, nullptr, false);';
+  const gxNew = gxOld.replace(/^-/, '+').replace('3, "1",', '3, "0",');
+  const minus = touched.filter((line) => line.startsWith('-'));
+  const plus = touched.filter((line) => line.startsWith('+'));
+  if (touched.length === 2 && minus[0].slice(1).trim() === gxOld.slice(1).trim() && plus[0].slice(1).trim() === gxNew.slice(1).trim()) return [];
+  return [touched.length + " CVar::Register line(s) changed beyond the gxVSync default 1 -> 0: " + touched[0].trim().slice(0, 110)];
+}
+
+function checkCvarDefaultChange() {
+  const problems = cvarRegistrationProblems(git("diff", BASE, "--", "WoW/Source/ConsoleDevice/ConsoleDevice_CVar.cpp"));
+  if (problems.length) fail("cvar defaults: only gxVSync 1 -> 0", problems.join("; "));
+  else pass("cvar defaults: only gxVSync 1 -> 0", "no other CVar::Register line touched");
 }
 
 function checkRenderZeroDiff() {
@@ -247,6 +265,8 @@ function selfTest(src) {
     const derefAt = hair.indexOf(derefLine);
     return hair.slice(0, guardAt) + derefLine + "\n" + hair.slice(guardAt, derefAt) + hair.slice(derefAt + derefLine.length);
   })() : null;
+  const gxOld = '    s_cvGxVSync = CVar::Register("gxVSync", "vsync on or off", 3, "1", CVGxVSyncCallback, CATEGORY_GRAPHICS, false, nullptr, false);';
+  const gxNew = gxOld.replace('3, "1",', '3, "0",');
   const cases = [
     ["clean source", () => GUARDED.every(([, signature]) => guardProblems(signature, src).length === 0) && keepRecProblems(src).length === 0],
     ["missing !rec guard", () => hair !== null && bodyProblems(hair.replace("if (!rec) {", "if (false) {")).length > 0],
@@ -259,6 +279,10 @@ function selfTest(src) {
     ["stray Gx file still banned", () => allowProblems(["Engine/Source/Gx/CGxDeviceVulkan/Other.cpp"]).length > 0],
     ["r28 face accepted", () => allowProblems([...REQUIRED, ...R28_FACE]).length === 0],
     ["r29 face accepted", () => allowProblems([...REQUIRED, ...R29_FACE]).length === 0],
+    ["r30 face accepted", () => allowProblems([...REQUIRED, ...R30_FACE]).length === 0],
+    ["r30 cvar default-only diff accepted", () => cvarRegistrationProblems("-" + gxOld + "\n+" + gxNew + "\n").length === 0],
+    ["r30 cvar stray registration rejected", () => cvarRegistrationProblems("-" + gxOld + "\n+" + gxNew + "\n-    s_cvGxOther = CVar::Register(\"gxOther\", \"x\", 0, \"1\", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);\n+    s_cvGxOther = CVar::Register(\"gxOther\", \"x\", 0, \"0\", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);\n").length > 0],
+    ["r30 cvar stray option change rejected", () => cvarRegistrationProblems("-" + gxOld + "\n+" + gxNew.replace('3, "0",', '2, "0",') + "\n").length > 0],
     ["allow-list accepts the fix face", () => allowProblems(REQUIRED).length === 0],
   ];
   for (const [label, run] of cases) {
@@ -280,7 +304,7 @@ function main() {
   checkNoRawChain(src);
   checkPrevFacialKeepRec(src);
   checkCoreZeroDiff();
-  checkCvarZeroDiff();
+  checkCvarDefaultChange();
   checkRenderZeroDiff();
   checkAllowList();
   if (failures.length) {
