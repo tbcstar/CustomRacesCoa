@@ -5950,12 +5950,15 @@ void CM2Model::AnimateMTUnsafe(const C44Matrix* view, const C3Vector& diffuse, c
                 local.Scale(bone->m_scale.m_currentValue);
             }
 
+            bool bindAxisScale = false;
+            C44Matrix animLinear;
             if ((boneFlags & 0x80) && bone->m_proceduralTransform) {
                 const C44Matrix& procedural = *bone->m_proceduralTransform;
 
                 if (boneFlags & 0x100) {
                     // Body shape: apply the linear part before the animation so a limb scales along its own
                     // bind axes at any pose; the translation stays in model space.
+                    animLinear = local;
                     C44Matrix linear = procedural;
                     linear.d0 = 0.0f;
                     linear.d1 = 0.0f;
@@ -5964,6 +5967,7 @@ void CM2Model::AnimateMTUnsafe(const C44Matrix* view, const C3Vector& diffuse, c
                     local.d0 += procedural.d0;
                     local.d1 += procedural.d1;
                     local.d2 += procedural.d2;
+                    bindAxisScale = true;
                 } else {
                     local *= procedural;
                 }
@@ -5989,6 +5993,16 @@ void CM2Model::AnimateMTUnsafe(const C44Matrix* view, const C3Vector& diffuse, c
             local.d2 = offset.z + local.d2;
             local.Translate(C3Vector(-boneData->m_pivot.x, -boneData->m_pivot.y, -boneData->m_pivot.z));
             boneMatrix = local * *parentMatrix;
+            if (bindAxisScale) {
+                // Parents are already scaled, so the rest pivot is off the joint: scale about the joint's
+                // animated world position or blended seams tear apart.
+                C3Vector restPivot = boneData->m_pivot;
+                C3Vector joint = (restPivot * animLinear + (offset - restPivot)) * *parentMatrix;
+                C3Vector at = joint * boneMatrix;
+                boneMatrix.d0 += joint.x - at.x;
+                boneMatrix.d1 += joint.y - at.y;
+                boneMatrix.d2 += joint.z - at.z;
+            }
         } else {
             boneMatrix = *parentMatrix;
         }
