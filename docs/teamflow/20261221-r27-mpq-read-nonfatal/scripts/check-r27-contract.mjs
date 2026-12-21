@@ -214,7 +214,7 @@ function checkMapArea(texts, notes) {
     need(errors, failedAt >= 0 && load.text.indexOf('return;', failedAt) > failedAt, 'Load must return on the failure path');
     const process = block(texts.mapAreaCpp, 'void CMapArea::ProcessIffChunks()');
     if (process.error) return errors.concat(process.error);
-    const magic = process.text.indexOf('memcmp(&version->m_token, "MVER", 4)');
+    const magic = process.text.indexOf('version->m_token != 0x4D564552u');
     const table = process.text.indexOf('this->m_chunkInfo = reinterpret_cast');
     need(errors, magic >= 0, 'ProcessIffChunks must validate the IFF magic (MVER)');
     need(errors, magic >= 0 && (table < 0 || magic < table), 'ProcessIffChunks must validate the magic before using header fields');

@@ -61,8 +61,12 @@ const R28_FACE = [
   "Tools/__tests__/r28_gxlog_noinline.test.mjs",
   "docs/teamflow/20261221-r23-hd-sky-fogfast-rework/scripts/check-r23-contract.mjs",
 ];
-const ALLOW_EXACT = new Set([CORE, PY_TEST, SELF, "docs/teamflow/memory.md", ...CLOSEOUT, ...R27_FACE, ...R28_FACE]);
-const ALLOW_PREFIX = ["docs/teamflow/20261221-r26-hairtex-nullguard/", "docs/teamflow/20261221-r27-mpq-read-nonfatal/", "docs/teamflow/20261221-r28-r27-login-av-regression/"];
+// r29 terrain-missing fix lands on the one MVER token line, its new source test, lineage gates and memory.
+const R29_FACE = [
+  "Tools/__tests__/r29_terrain_mver_contract.test.mjs",
+];
+const ALLOW_EXACT = new Set([CORE, PY_TEST, SELF, "docs/teamflow/memory.md", ...CLOSEOUT, ...R27_FACE, ...R28_FACE, ...R29_FACE]);
+const ALLOW_PREFIX = ["docs/teamflow/20261221-r26-hairtex-nullguard/", "docs/teamflow/20261221-r27-mpq-read-nonfatal/", "docs/teamflow/20261221-r28-r27-login-av-regression/", "docs/teamflow/20261221-r29-r28-terrain-missing-fix/"];
 const REQUIRED = [CORE, PY_TEST, SELF];
 
 const failures = [];
@@ -254,6 +258,7 @@ function selfTest(src) {
     ["stray change", () => allowProblems(["WoW/Source/WorldClient/HD/HdFog.cpp"]).length > 0],
     ["stray Gx file still banned", () => allowProblems(["Engine/Source/Gx/CGxDeviceVulkan/Other.cpp"]).length > 0],
     ["r28 face accepted", () => allowProblems([...REQUIRED, ...R28_FACE]).length === 0],
+    ["r29 face accepted", () => allowProblems([...REQUIRED, ...R29_FACE]).length === 0],
     ["allow-list accepts the fix face", () => allowProblems(REQUIRED).length === 0],
   ];
   for (const [label, run] of cases) {

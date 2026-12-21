@@ -335,7 +335,7 @@ void CMapArea::ProcessIffChunks() {
 
     // Zeroed buffer from a failed async read, or a truncated/foreign tile: leave the area empty
     // rather than reading header fields out of it.
-    if (!version || memcmp(&version->m_token, "MVER", 4) != 0 || static_cast<int64_t>(this->m_fileSize) < need) {
+    if (!version || version->m_token != 0x4D564552u || static_cast<int64_t>(this->m_fileSize) < need) {
         this->m_header = nullptr;
         this->m_chunkInfo = nullptr;
         this->m_doodadDefCount = 0;

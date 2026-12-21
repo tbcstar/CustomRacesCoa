@@ -119,9 +119,9 @@ class TestSFileReadNonFatal(unittest.TestCase):
         self.assertLess(failed, load.find('return;', failed))
 
         process = brace_block(src, 'void CMapArea::ProcessIffChunks()')
-        magic = process.find('memcmp(&version->m_token, "MVER", 4)')
+        magic = process.find('version->m_token != 0x4D564552u')
         table = process.find('this->m_chunkInfo = reinterpret_cast')
-        self.assertNotEqual(-1, magic, 'must validate the IFF magic first')
+        self.assertNotEqual(-1, magic, 'must validate the IFF magic first (numeric MVER token)')
         self.assertLess(magic, table)
         self.assertIn('this->m_chunkInfo = nullptr;', process)
 

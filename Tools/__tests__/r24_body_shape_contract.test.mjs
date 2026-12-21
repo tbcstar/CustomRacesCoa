@@ -14,6 +14,7 @@ const PREFIXES = [
   "docs/teamflow/20261221-r26-hairtex-nullguard/",
   "docs/teamflow/20261221-r27-mpq-read-nonfatal/",
   "docs/teamflow/20261221-r28-r27-login-av-regression/",
+  "docs/teamflow/20261221-r29-r28-terrain-missing-fix/",
 ];
 const inTaskFolder = (rel) => PREFIXES.some((pre) => rel.startsWith(pre));
 // R24_SOURCE_REV lets the same suite read baseline sources for the red proof.
@@ -88,6 +89,8 @@ const ALLOWED_PATHS = new Set([
   "WoW/Source/WorldClient/MapArea.h",
   "WoW/Source/WorldClient/MapLowDetail.cpp",
   "Tools/coa/tests/test_sfile_read_nonfatal.py",
+  // r29 terrain missing: the real ADT header regression test (the gate lives under the task-folder prefix).
+  "Tools/__tests__/r29_terrain_mver_contract.test.mjs",
 ]);
 const REQUIRED_T1 = ["Engine/Source/Model2/M2Model.cpp", "Engine/Source/Model2/M2Shared.cpp"];
 const REQUIRED_T2 = [

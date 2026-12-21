@@ -35,10 +35,51 @@ const ALLOW = [
   /^docs\/teamflow\/memory\.md$/,
   /^docs\/teamflow\/20261220-r22-hd-sky-fragment-perf\/ACCEPTANCE\.md$/,
 ];
+// Accepted descendant faces (r24..r29): exact task folders and exact product/test files only.
+const ALLOW_DESCENDANT_DIRS = [
+  'docs/teamflow/20261221-r24/',
+  'docs/teamflow/20261221-r25-r24-anchor-rework/',
+  'docs/teamflow/20261221-r26-hairtex-nullguard/',
+  'docs/teamflow/20261221-r27-mpq-read-nonfatal/',
+  'docs/teamflow/20261221-r28-r27-login-av-regression/',
+  'docs/teamflow/20261221-r29-r28-terrain-missing-fix/',
+];
+const ALLOW_DESCENDANT_FILES = new Set([
+  'CoA/Source/Modules/AttachFixes.cpp',
+  'CoA/Source/Modules/AttachFixes.h',
+  'CoA/Source/Modules/AttachFixesClient.cpp',
+  'CoA/Source/Runtime/Logger.cpp',
+  'Engine/Source/BlizzardCore/SFile2-Core.cpp',
+  'Engine/Source/BlizzardCore/SFile2-Core.h',
+  'Engine/Source/BLPFile/blp.cpp',
+  'Engine/Source/Gx/CGxDevice/CGxDevice.cpp',
+  'Engine/Source/Gx/CGxDevice/CGxDevice.h',
+  'Engine/Source/Gx/CGxDeviceD3d/CGxDeviceD3d.cpp',
+  'Engine/Source/Gx/CGxDeviceD3d9Ex/CGxDeviceD3d9Ex.cpp',
+  'Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.cpp',
+  'Engine/Source/Model2/M2Model.cpp',
+  'Engine/Source/Model2/M2Model.h',
+  'Engine/Source/Retail/BodyShape.h',
+  'Engine/Source/Services/AsyncFile.cpp',
+  'Tools/WowClient/CMakeLists.txt',
+  'Tools/__tests__/r24_body_shape_contract.test.mjs',
+  'Tools/__tests__/r28_gxlog_noinline.test.mjs',
+  'Tools/__tests__/r29_terrain_mver_contract.test.mjs',
+  'Tools/coa/audit_skin_binding.py',
+  'Tools/coa/check.bat',
+  'Tools/coa/tests/test_character_component_null_guards.py',
+  'Tools/coa/tests/test_r24_skin_binding_audit.py',
+  'Tools/coa/tests/test_sfile_read_nonfatal.py',
+  'WoW/Common/ComponentCore/CharacterComponent.cpp',
+  'WoW/Source/WorldClient/Map.cpp',
+  'WoW/Source/WorldClient/MapArea.cpp',
+  'WoW/Source/WorldClient/MapArea.h',
+  'WoW/Source/WorldClient/MapLowDetail.cpp',
+]);
 const tracked = git('diff', '--name-only', BASE).split(/\r?\n/).filter(Boolean);
 const untracked = git('ls-files', '--others', '--exclude-standard').split(/\r?\n/).filter(Boolean);
 const changed = [...new Set([...tracked, ...untracked])].sort();
-const outside = changed.filter((p) => !(p.startsWith(TASK) || ALLOW.some((r) => r.test(p))));
+const outside = changed.filter((p) => !(p.startsWith(TASK) || ALLOW_DESCENDANT_DIRS.some((d) => p.startsWith(d)) || ALLOW_DESCENDANT_FILES.has(p) || ALLOW.some((r) => r.test(p))));
 check('whitelist: every changed path is under the r23 task folder or an owned file', outside.length === 0, outside.join(', '));
 const frozen = git('diff', '--name-only', BASE, '--', 'WoW/Source/WorldClient/DayNight.cpp', 'WoW/Source/WorldClient/DayNightRender.cpp', 'WoW/Source/WorldClient/World.cpp', 'WoW/Source/Ui/WorldFrame.cpp', 'WoW/Source/WorldClient/HD/HdStages.h', 'WoW/Source/WorldClient/HD/HdStages.cpp', 'WoW/Source/Client_CVar.cpp').split(/\r?\n/).filter(Boolean);
 check('T1 boundary: DayNight/World/WorldFrame/HdStages/Client_CVar have no diff vs BASE', frozen.length === 0, frozen.join(', '));
