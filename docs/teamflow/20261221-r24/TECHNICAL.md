@@ -33,24 +33,30 @@ node docs/teamflow/20261221-r24/scripts/check-r24-contract.mjs                  
 
 > 注：QA 的 `qa_r24_palette_index_probe.py` 在源断言两项为 True 后，仍把**原始** data 全局号与 palette 比较来判 FAIL（`data-global idx >= palette` 恒 >0），这是把已由 `skin->m_bones[j]` 完成翻译前的中间量当成最终顶点值，属探针判据自相矛盾/不可满足；其 source 断言与 `boneCombos ... 0 bad` 两项已通过。dev 新增 `check-r24-skin-semantics.py` 按源码实际重映射后的**有效索引**验证：female/male 0 越界、0 映射失配。未改 QA 探针。
 
-### 0.4 第三轮（dev，2026-12-21）：真实根因已定位并修复 —— BindAxisScale 绕 rest pivot 缩放
+### 0.4 第三轮（dev，2026-12-21）：BindAxisScale 的关节锚定 —— 锚点取错，已被 r25 返工取代
 
-**根因**：`Engine/Source/Model2/M2Model.cpp` `CM2Model::AnimateMTUnsafe()` 的 `boneFlags & 0x100`（BodyShape `BindAxisScale`）分支先做 `local = L·A0`，再 `local.d += offset`、`Translate(-pivot)`，最后 `boneMatrix = local * *parentMatrix`。世界变换形如 `world(p) = L·(A0·P·p) + (I−L)·offset + proc.d`：**缩放绕的是静止姿态 pivot**，而 `P`（父链）已被祖先滑杆缩放/平移，rest pivot 早已不是关节的当前位置。12 项骨滑杆同时生效时父链先被放大（root 1.25 × spine 1.2 × …），子骨仍绕旧 pivot 再做 1.35× 缩放 → 骨头被推到错误的世界位置；混权顶点的一部分权重留在未缩放的祖先骨上，接缝被拉开成尖刺/拉丝。
-- 触发：任意骨滑杆（截图 12 项全 100%；**不需要** Breast/Butt > 0，也不需要进 shaped 路径）。`CharacterCreation.cpp:203` 与 `Unit_C.cpp:1723` 每帧 `BodyShape::ApplyEdited` → `SetBoneProceduralTransformByIndex`（`BodyShape.h:601` 设 `ProcedurallyDriven|BindAxisScale`）。
-- 已排除：data↔skin 索引映射（281,356 条 0 失配，QA-01/02 关闭）；AutoMesh 位移 0.127 m；key→骨映射；shaped 缓冲其余字段（真实根因不经过 shaped 路径）。
-- 量化（`logs/teamflow/tf-mxw539l0-89t1h1/scripts/r24_pivot_fix_sim.py`，按引擎同一矩阵公式离线蒙皮；'engine' = 现状，'fixed' = 绕当前关节；全 12 项滑杆 = 1.0）：
+> **本节结论已被取代（2026-12-21 r25 返工；`docs/teamflow/20261221-r25-r24-anchor-rework/TECH-CHANGE.md` §1/§3.1–§3.2）。** r24 自称的「根因已定位并修复」不成立：交付的修正把锚点取在 `joint`（父链缩放后的关节点又乘一次本骨矩阵），真实模型离线复算 13/13 对 scaled 关节仍撕裂。§0.2 末段「真实根因在 §0.4 定位并修复」随之失效，只作历史记录（历史夹不重写，本节就地更正）。
 
-| 模型 | 现状 max 边拉伸 / >3× 边 / >5× 边 / maxDisp / zmax | 修复后 max 边拉伸 / >3× 边 / >5× 边 / maxDisp / zmax |
+**根因（成立，未被 r25 推翻）**：`Engine/Source/Model2/M2Model.cpp` `CM2Model::AnimateMTUnsafe()` 的 `boneFlags & 0x100`（BodyShape `BindAxisScale`）分支先做 `local = L·A0`，再 `local.d += offset`、`Translate(-pivot)`，最后 `boneMatrix = local * *parentMatrix`；世界变换形如 `world(p) = L·(A0·P·p) + (I−L)·offset + proc.d`：**缩放绕的是静止姿态 pivot**，而 `P`（父链）已被祖先滑杆缩放/平移，rest pivot 早已不是关节当前位置 → 父链先放大、子骨仍绕旧 pivot 再缩放，混权顶点中留在未缩放祖先骨上的那部分权重把接缝拉成尖刺/拉丝。触发与排除项同 §0.1–§0.3（`CharacterCreation.cpp:203`、`Unit_C.cpp:1723` → `BodyShape::ApplyEdited`；data↔skin 映射 281,356 条 0 失配、AutoMesh 0.127 m、key→骨映射均无缺陷）。
+
+**修复形状（r25 定案，取代本节旧写法）**：`joint = (restPivot * animLinear + (offset − restPivot)) * *parentMatrix` 是不动点目标（动画/父链之后的关节世界位置），锚点必须是 `restPivot * boneMatrix`；把 `joint` 再乘一次本骨矩阵等于把父链已放大的世界位置当成本骨局部点，正是 r24 的错误。0x100 前乘路径与 `local *= procedural` 后乘路径（BodyShape twist）共用同一条世界空间收尾 `boneMatrix.d += joint − at`；锚定意图与矩阵同一次写入（`M2ModelBone::m_proceduralFlags` bit0、`SetBoneProceduralTransformByIndex(index, matrix, anchorPivot)`），cape/轮子默认 `false`。
+
+**r25 复算（dev 重算，取代本节旧「现状/修复后」表；离线 A=I 静止姿态、procedural 只含 BodyShape 轴向缩放+平移，不含动画旋转）**：
+
+- 命令：`python logs/teamflow/tf-mxwweb9c-q2m44u/scripts/r25_anchor_recompute.py`（engine/joint/anchored 三模式同脚本；run 结束由 host 归档到 `$DSH_HOME/teamflow/<workspace>/logs/tf-mxwweb9c-q2m44u/scripts/`）。锚点来源与 jointGap 断言由 r25 门禁 `docs/teamflow/20261221-r25-r24-anchor-rework/scripts/q25_pivot_anchor_check.py` 承担。
+
+| 模型 | r24 锚点 = joint：jointGap / maxRatio / >3× 边 / >5× 边 / maxDisp / zmax | r25 锚点 = restPivot：同列 |
 |---|---|---|
-| female | 45.1× / 5586 / 3221 / 3.556 m / 6.332 | 9.7× / 1933 / 187 / 1.565 m / 3.554 |
-| male | 171.6× / 7662 / 3012 / 4.426 m / 7.796 | 31.2× / 3253 / 188 / 2.274 m / 4.960 |
+| female | 1.0009 m（worst (8,16)）/ 9.7× / 1933 / 187 / 1.565 m / 3.554 | **0.0000 m** / 4.6× / 121 / **0** / 1.769 m / 4.242 |
+| male | 1.1107 m（worst (28,38)）/ 31.2× / 3253 / 188 / 2.274 m / 4.960 | **0.0000 m** / 15.0× / 147 / **17** / 2.639 m / 5.667 |
 
-最差边：female 现状 v10916–v10828（sec 135376）0.0106→0.4762 m，修复后 v2166–v2094（sec 149674）0.0374→0.3639 m；male 现状/修复后同一条 v7472–v7439（sec 67045）0.0052→0.9009 与 0.0052→0.1640 m。这是静止姿态 A=I 的离线量化，不含动画旋转。
+- 13 对（17 根 scaled 骨里父/子同时 scaled 的配对）scaled 关节在 anchored 下全部 gap = 0，与 r24 QA `anchored` 预期（0/17、4.6×/15.0×）逐项一致。最差边 anchored：female v10827–v10914（sec 135376）0.0154→0.0707 m；male v7472–v7439（sec 67045）0.0052→0.0785 m（同一 male 边在 joint 锚点下为 0.0052→0.1640 m）。
 
-- 修复（只改 `Engine/Source/Model2/M2Model.cpp`，+16 行；无新 cvar、无开关）：0x100 分支在改 `local` 前保存 `animLinear = local`（仅动画线性部分，d=0）并置 `bindAxisScale = true`；在 `boneMatrix = local * *parentMatrix` **之后**，取未缩放动画链上关节的世界位置 `joint = (restPivot * animLinear + (offset − restPivot)) * *parentMatrix`，其当前像 `at = joint * boneMatrix`，把世界空间平移修正 `joint − at` 加到 `boneMatrix.d0..d2`（世界空间平移不会被父线性再乘掉；等价于把缩放基准从 rest pivot 换成父链/动画后的实际关节位置，不动点 `w'(joint)=joint`）。`A0 = I, offset = pivot` 时退化为正确的层级缩放 `L·(P·p − P·pivot) + P·pivot`。
-- 残留（如实）：`BodyShape.h:606` 的转身 twist 分支只用 `ProcedurallyDriven`（不走 0x100 分支），未套用该修正；只在 twistSet 的转身帧存在，创建预览与静止无 twist。列为未决，不偷改 twist 语义。
-- 构建：`bin/Win/CoA64.exe` mtime 2026-12-21 08:44:55，20,495,872 B，SHA256 `C2C7E619B3BC722FC8270F84F1D42F6FD38275B049CC71EB1FF59E1C7105129D`；部署件 `D:\Game\ascension-live - 副本\CoA64.exe` 未动（`B95EA8C2…096F`）。
-- 门禁：`Tools/__tests__/r24_body_shape_contract.test.mjs` 新增断言（`R24_SOURCE_REV=aa446694` 下红：`bindAxisScale marker missing`；当前绿）。
+**残留（如实）**：① 离线复算不含动画旋转，动画帧下的表现只能实机核（AC-2..AC-12 仍为待人工实机验证）；② anchored 仍有非零残差：女 maxRatio 4.6×、121 条 >3×、>5× 为 0，男 15.0×、147 条 >3×、17 条 >5× —— 来自跨骨重权重顶点与 AutoMesh/滑杆对大位移的放大，离线数据里没有任何旋转项，故不归因于某一分支；③ maxDisp/zmax 比 joint 锚点略增（女 1.565→1.769 m、男 2.274→2.639 m；zmax 3.554→4.242 / 4.960→5.667），关节钉回父链位置后缩放向外展开，属预期几何而非撕裂（>5× 边 3221/3012 → 0/17）。
+
+**转身帧（twist）**：`BodyShape.h:606` 原降为 `ProcedurallyDriven`、走后乘路径且完全不经过锚点修正；r25 T2 让它带锚定意图（`anchorPivot=true`），乘序 `local = A·(R·M)` 不变，cape/轮子调用点默认不锚定，因此不再作为「已知残留」留在本节。
+
+**构建与门禁（r24 时点，已被 r25 §5 取代）**：exe SHA256 `C2C7E619…5129D` 与「契约测试当前绿」只描述 r24 交付时状态；r25 重出后的构建/门禁/部署件结论以 `docs/teamflow/20261221-r25-r24-anchor-rework/TECH-CHANGE.md` §5 为准。
 
 ## 1. 根因结论（历史：已被 §0.1/§0.2 撤回，勿据此处改码）
 

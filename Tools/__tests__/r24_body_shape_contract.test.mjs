@@ -8,6 +8,9 @@ import { existsSync, readFileSync } from "node:fs";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BASE = "aa446694";
 const TASK_PREFIX = "docs/teamflow/20261221-r24/";
+// r25 rework folder (technical change sheet + its checkers) belongs to this requirement's face too.
+const R25_PREFIX = "docs/teamflow/20261221-r25-r24-anchor-rework/";
+const inTaskFolder = (rel) => rel.startsWith(TASK_PREFIX) || rel.startsWith(R25_PREFIX);
 // R24_SOURCE_REV lets the same suite read baseline sources for the red proof.
 const SOURCE_REV = process.env.R24_SOURCE_REV || null;
 
@@ -41,12 +44,16 @@ const SLIDER_NAMES = [
 
 const ALLOWED_PATHS = new Set([
   "Engine/Source/Model2/M2Model.cpp",
+  "Engine/Source/Model2/M2Model.h",
   "Engine/Source/Model2/M2Shared.cpp",
+  "Engine/Source/Retail/BodyShape.h",
   "Tools/coa/audit_skin_binding.py",
   "Tools/coa/tests/test_r24_skin_binding_audit.py",
   "Tools/__tests__/r24_body_shape_contract.test.mjs",
   "Tools/__tests__/r22_sky_contract.test.mjs",
   "Tools/comment_budget.json",
+  "Tools/coa/check.bat",
+  "Tools/WowClient/CMakeLists.txt",
   "docs/teamflow/memory.md",
 ]);
 const REQUIRED_T1 = ["Engine/Source/Model2/M2Model.cpp", "Engine/Source/Model2/M2Shared.cpp"];
@@ -58,15 +65,17 @@ const REQUIRED_T2 = [
 const FORBIDDEN = [
   /^Engine\/Source\/WorldClient\/HD\//,
   /^Engine\/Source\/Gx\//,
-  /HdFog|HdStages|Spirv\.inc|WorldFrame\.cpp|CapePhysics|BodyShape\.h|hdPostfxFogRef/,
+  // BodyShape.h is no longer banned outright: r25 pins it to the twist anchor lines instead (see its own test).
+  /HdFog|HdStages|Spirv\.inc|WorldFrame\.cpp|CapePhysics|hdPostfxFogRef/,
   /^docs\/teamflow\/2026(1220-r(19|20|21|22)|1221-r23)/,
   /^logs\//,
-  /\.(out|log|txt)$/,
+  /\.(out|log)$/,
+  // Tools/WowClient/CMakeLists.txt is the one allowed .txt source (Lumenveil link fix); other .txt stay banned.
+  /^(?!Tools\/WowClient\/CMakeLists\.txt$).*\.txt$/,
 ];
 
-// Palette semantics: data vertex m_indices are model-global; the shader uploads only
-// min(section->m_boneCount, 75) entries from boneCombos[boneComboIndex + i], so the vertex buffer
-// must hold the section-local skin->m_bones[j] byte. Dropping that remap leaves global indices.
+// Palette semantics: data m_indices are model-global; the shader uploads only min(boneCount, 75) boneCombos
+// entries, so the vertex buffer must hold the section-local skin->m_bones[j] byte (dropping it leaves globals).
 test("BindBodyShapeVertices remaps data vertex globals to section-local skin bone bytes", () => {
   const model = sourceAt("Engine/Source/Model2/M2Model.cpp");
   const body = blockOf(model, "int32_t CM2Model::BindBodyShapeVertices()");
@@ -98,10 +107,20 @@ test("SetVertices remaps skin bone slots and keeps the per-instance byte offset"
   assert.match(body, /for \(uint32_t instance = 0; instance < this->m_instances; instance\+\+\)/, "instance loop missing");
 });
 
-test("BodyShape sliders and AutoMesh coefficients are unchanged", { skip: !!SOURCE_REV }, () => {
-  const baselineHash = git("rev-parse", BASE + ":Engine/Source/Retail/BodyShape.h").trim();
-  const currentHash = git("hash-object", "Engine/Source/Retail/BodyShape.h").trim();
-  assert.equal(currentHash, baselineHash, "BodyShape.h must be byte-identical to baseline");
+test("BodyShape sliders and AutoMesh coefficients are unchanged and only the twist anchor/comment lines differ", { skip: !!SOURCE_REV }, () => {
+  // r25 adds one anchor flag, so the file cannot be byte-pinned: a changed line must be an anchor line or a
+  // comment trim (touching the file spends its grandfathering, so pre-existing 3-line runs come down to 2).
+  const headerDiff = git("diff", "-U0", "--no-renames", BASE, "--", "Engine/Source/Retail/BodyShape.h").replace(/\r/g, "");
+  const changed = headerDiff.split("\n").filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l));
+  const ALLOWED_LINES = [
+    /^[+-]\s*bool anchorPivot = false;\s*$/,
+    /^[+-]\s*anchorPivot = true;\s*$/,
+    /^[+-]\s*model->SetBoneProceduralTransformByIndex\(index, matrix(, anchorPivot)?\);\s*$/,
+    /^[+-]\s*\/\//,
+  ];
+  const forced = changed.filter((l) => !ALLOWED_LINES.some((re) => re.test(l)));
+  assert.deepEqual(forced, [], "BodyShape.h may only differ on the r25 twist anchor lines");
+  assert.ok(changed.some((l) => /^\+\s*anchorPivot = true;\s*$/.test(l)), "the twist branch must ask for the anchor weld");
   const header = readRepo("Engine/Source/Retail/BodyShape.h");
   const start = header.indexOf("inline const std::vector<Slider>& Sliders() {");
   const end = header.indexOf("return table;", start);
@@ -128,18 +147,19 @@ test("T2 deliverables stay inside the whitelist and only the pivot fix differs i
   for (const rel of REQUIRED_T2) {
     assert.ok(existsSync(join(repoRoot, rel)), rel + " must exist");
   }
-  const stray = delivered.filter((rel) => !ALLOWED_PATHS.has(rel) && !rel.startsWith(TASK_PREFIX));
-  assert.deepEqual(stray, [], "delivered files outside the r24 whitelist");
+  const allowed = (rel) => ALLOWED_PATHS.has(rel) || inTaskFolder(rel);
+  const stray = delivered.filter((rel) => !allowed(rel));
+  assert.deepEqual(stray, [], "delivered files outside the r24/r25 whitelist");
   const banned = delivered.filter((rel) => FORBIDDEN.some((re) => re.test(rel)));
   assert.deepEqual(banned, [], "unrelated HD/Gx/render files must have zero diff");
   const untracked = git("ls-files", "--others", "--exclude-standard", "--", "Engine", "WoW", "Tools", "docs")
     .split(/\r?\n/).filter(Boolean);
-  const untrackedStray = untracked.filter((rel) => !ALLOWED_PATHS.has(rel) && !rel.startsWith(TASK_PREFIX));
-  assert.deepEqual(untrackedStray, [], "untracked product files outside the r24 whitelist");
+  const untrackedStray = untracked.filter((rel) => !allowed(rel));
+  assert.deepEqual(untrackedStray, [], "untracked product files outside the r24/r25 whitelist");
   const modelDiff = git("diff", "--name-only", "--no-renames", BASE, "--", "Engine/Source/Model2")
     .split(/\r?\n/).filter(Boolean).sort();
-  assert.deepEqual(modelDiff, ["Engine/Source/Model2/M2Model.cpp"],
-    "only M2Model.cpp (BindAxisScale pivot fix) may differ; the reverted vertex-index edits stay reverted");
+  assert.deepEqual(modelDiff, ["Engine/Source/Model2/M2Model.cpp", "Engine/Source/Model2/M2Model.h"],
+    "only M2Model.cpp (anchor + twist weld) and its header (anchor intent slot) may differ; the reverted vertex-index edits stay reverted");
 });
 
 // BodyShape BindAxisScale scales about the rest pivot, which the already-scaled parent chain moved away
@@ -154,15 +174,47 @@ test("BindAxisScale scales about the animated joint position, not the rest pivot
     body.includes("C3Vector joint = (restPivot * animLinear + (offset - restPivot)) * *parentMatrix;"),
     "joint world position (animated pivot through the parent chain) missing",
   );
+  // r24 anchored at `joint` and re-applied the parent chain; the rest pivot's image is the weld point.
   assert.ok(
-    body.includes("C3Vector at = joint * boneMatrix;"),
-    "current world position of the joint missing",
+    body.includes("C3Vector at = restPivot * boneMatrix;"),
+    "the anchor must be the rest pivot's image, never the joint's",
   );
+  assert.doesNotMatch(body, /C3Vector at = joint \* boneMatrix;/, "the r24 joint anchor is the defect being reverted");
   assert.match(body, /boneMatrix\.d0 \+= joint\.x - at\.x;/, "fixed-point translation correction missing");
   assert.ok(
-    body.indexOf("if (bindAxisScale)") > body.indexOf("boneMatrix = local * *parentMatrix;"),
+    body.indexOf("if (bindAxisScale || anchorJoint)") > body.indexOf("boneMatrix = local * *parentMatrix;"),
     "correction must shift the final bone matrix translation after the parent multiply",
   );
+});
+
+
+// The twist frame is a post-multiplied procedural as well, so it leaves the parent chain exactly like the
+// 0x100 scale path does. The writer declares the weld intent; cape and wheel writers keep the default.
+test("the post-multiplied procedural path welds the joint only when the writer asks", () => {
+  const model = sourceAt("Engine/Source/Model2/M2Model.cpp");
+  const body = blockOf(model, "void CM2Model::AnimateMTUnsafe(");
+  assert.match(body, /bool anchorJoint = false;/, "anchorJoint marker missing");
+  assert.match(body, /animLinear = local;[\s\S]*?local \*= procedural;/,
+    "the animation-only local matrix must be captured before the post multiply");
+  assert.match(body, /anchorJoint = \(bone->m_proceduralFlags & 1\) != 0;/,
+    "the post-multiplied path must honour the anchor intent bit");
+  assert.doesNotMatch(body, /anchorJoint = true;/, "the engine may not infer the intent from the matrix");
+
+  const header = readRepo("Engine/Source/Model2/M2Model.h");
+  assert.match(header, /void SetBoneProceduralTransformByIndex\(uint32_t index, const C44Matrix& matrix, bool anchorPivot = false\);/,
+    "the intent must default to false so every existing writer clears it");
+  assert.match(header, /uint32_t m_proceduralFlags;/,
+    "the intent lives in the procedural slot, not in the data-copied bone flags");
+
+  const setter = blockOf(model, "void CM2Model::SetBoneProceduralTransformByIndex(");
+  assert.match(setter, /bone->m_proceduralFlags = anchorPivot \? 1u : 0u;/,
+    "the intent must be written together with the matrix, never inherited");
+  const legacy = blockOf(model, "void CM2Model::SetBoneProceduralTransform(uint32_t boneId");
+  assert.match(legacy, /bone->m_proceduralFlags = 0;/, "the boneId entry point must clear any stale intent");
+
+  const shape = readRepo("Engine/Source/Retail/BodyShape.h");
+  const twist = shape.slice(shape.indexOf("twistBase[t] * matrix"));
+  assert.match(twist, /anchorPivot = true;/, "only the twist frame asks for the weld");
 });
 
 

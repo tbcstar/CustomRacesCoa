@@ -18,8 +18,14 @@ if not defined VCVARS (
 )
 call "!VCVARS!" >nul || exit /b 1
 
+rem cl prints its localized /showIncludes prefix as UTF-8, but CMake decodes it with the console code
+rem page active at CONFIGURE time: a CP936 tree stores a prefix ninja never matches, every object gets #deps 0 and header edits stop rebuilding consumers. Probe cl, re-detect under UTF-8 when they disagree.
+chcp 65001 >nul
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $b=Join-Path (Get-Location) 'out\build\x64-Release'; $rules=Join-Path $b 'CMakeFiles\rules.ninja'; if (Test-Path $rules) { $line=(Get-Content -LiteralPath $rules -Encoding UTF8 | Where-Object { $_ -like 'msvc_deps_prefix*' } | Select-Object -First 1); if ($line) { $stored=$line.Substring($line.IndexOf('=')+1).Trim(); $p=Join-Path $env:TEMP 'coa_showincludes_probe'; New-Item -ItemType Directory -Force -Path $p | Out-Null; Set-Content -LiteralPath (Join-Path $p 'p.h') -Value '#pragma once' -Encoding Ascii; Set-Content -LiteralPath (Join-Path $p 'p.cpp') -Value ('#include ' + [char]34 + 'p.h' + [char]34) -Encoding Ascii; Push-Location $p; cmd /c 'cl /nologo /showIncludes /c p.cpp > out.txt 2>&1'; $txt=[Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Join-Path $p 'out.txt'))); Pop-Location; $live=$null; foreach ($l0 in $txt.Split([char]10)) { $l=$l0.TrimEnd(); if ($l -match '^(.*?:\s+)([A-Za-z]:\\.*\.[hH])$') { $live=$Matches[1].Trim(); break } }; if ($live -and $live -ne $stored) { Write-Host ('header-dep tracking BROKEN: stored [' + $stored + '] vs cl [' + $live + ']'); Get-ChildItem -Directory -LiteralPath (Join-Path $b 'CMakeFiles') | Where-Object { $_.Name -like '*-msvc*' } | Remove-Item -Recurse -Force; & cmake -B $b | Out-Null; $l2=(Get-Content -LiteralPath $rules -Encoding UTF8 | Where-Object { $_ -like 'msvc_deps_prefix*' } | Select-Object -First 1); $s2=if ($l2) { $l2.Substring($l2.IndexOf('=')+1).Trim() } else { '' }; if ($s2 -eq $live) { Write-Host 'header-dep tracking REPAIRED: objects built before now keep #deps 0, recompile them once' } else { Write-Host ('header-dep tracking STILL BROKEN: [' + $s2 + ']') } } elseif ($live) { Write-Host 'header-dep tracking OK' } } }"
+
 cmake --build out\build\x64-Release > out\check-build.log 2>&1
-if errorlevel 1 (
+rem A failed link can exit with a negative code, which "errorlevel 1" does not catch.
+if not "!ERRORLEVEL!"=="0" (
     powershell -NoProfile -Command "Get-Content out\check-build.log | Select-String -Pattern 'error|FAILED' | Select-Object -First 30"
     echo BUILD FAILED
     exit /b 1

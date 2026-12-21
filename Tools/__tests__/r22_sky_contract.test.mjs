@@ -12,7 +12,6 @@ const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxB
 const BASE = 'e2572e40';
 const TASK = 'docs/teamflow/20261220-r22-hd-sky-fragment-perf/';
 const R23_TASK = 'docs/teamflow/20261221-r23-hd-sky-fogfast-rework/';
-const R24_TASK = 'docs/teamflow/20261221-r24/';
 const sky = read('WoW/Source/WorldClient/HD/HdSky.cpp');
 const skyH = read('WoW/Source/WorldClient/HD/HdSky.h');
 const fog = read('WoW/Source/WorldClient/HD/HdFog.cpp');
@@ -30,15 +29,6 @@ const ALLOW = [
   /^docs\/teamflow\/memory\.md$/,
 ];
 
-// r24 body-shape fix owns only its two Model2 sources, its audit/tests and its task folder (see r24 contract test).
-const R24_ALLOW = [
-  /^Engine\/Source\/Model2\/M2Model\.cpp$/,
-  /^Engine\/Source\/Model2\/M2Shared\.cpp$/,
-  /^Tools\/coa\/audit_skin_binding\.py$/,
-  /^Tools\/coa\/tests\/test_r24_[^/]+\.py$/,
-  /^Tools\/__tests__\/r24_[^/]+\.test\.mjs$/,
-];
-
 // r21 post-delivery edits (live backfill + frozen-range test) landed after r22 dev; pin exact bytes, never the path alone.
 const R21_CARRYOVER = new Map([
   ['Tools/__tests__/cape_r21_contract.test.mjs', 'fbc5f1327f29534ad45d6b7952a60c065d3f0db69be0f232f4a4771a5f7be563'],
@@ -53,8 +43,8 @@ function changedPaths() {
   return [...new Set([...tracked, ...untracked])].sort();
 }
 
-test('r22 whitelist: changes since BASE stay inside the r22/r23/r24 owner sets and task folders', () => {
-  const outside = changedPaths().filter((p) => !(p.startsWith(TASK) || p.startsWith(R23_TASK) || p.startsWith(R24_TASK) || ALLOW.some((r) => r.test(p)) || R24_ALLOW.some((r) => r.test(p)) || r21Pinned(p)));
+test('r22 whitelist: only the sky/fog owners, the r22 test + task folder and memory changed', () => {
+  const outside = changedPaths().filter((p) => !(p.startsWith(TASK) || p.startsWith(R23_TASK) || ALLOW.some((r) => r.test(p)) || r21Pinned(p)));
   assert.deepEqual(outside, []);
   const frozen = git('diff', '--name-only', BASE, '--',
     'WoW/Source/WorldClient/HD/HdStages.h', 'WoW/Source/WorldClient/HD/HdStages.cpp',

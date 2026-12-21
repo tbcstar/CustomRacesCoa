@@ -284,7 +284,7 @@ class CM2Model {
     void ReleaseBodyShapeBuffer();
     uint32_t GetBoneNameCrcByIndex(uint32_t index);
     void SetBoneFlagsByIndex(uint32_t index, uint32_t flags, uint32_t mask);
-    void SetBoneProceduralTransformByIndex(uint32_t index, const C44Matrix& matrix);
+    void SetBoneProceduralTransformByIndex(uint32_t index, const C44Matrix& matrix, bool anchorPivot = false);
     void SetBoneSequenceSpeed(uint32_t boneId, float speed);
     void SetBoneSequenceTime(uint32_t boneId, uint32_t time);
     void SetupBoneSequence(uint16_t sequenceIndex, M2SequenceFallback fallback, uint32_t time, float speed, M2ModelBoneSeq* boneSequence);
@@ -464,6 +464,7 @@ class M2ModelBone {
     /* 00A0 */ float m_invBlendDuration;
     /* 00A4 */ float m_blendWeightMax;
     /* 00A8 */ float m_blendFactor;
+    /* 00AC */ uint32_t m_proceduralFlags;
 
     M2ModelBone();
 };

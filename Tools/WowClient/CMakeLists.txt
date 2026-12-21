@@ -55,6 +55,7 @@ target_link_libraries(WowClient
         Gx
         Gxu
         Images
+        Lumenveil
         Model2
         Os
         Scrn

@@ -19,9 +19,8 @@
 #include "Engine/Source/Retail/BodyShapeData/Deform.hpp"
 #include "Engine/Source/Tempest/C44Matrix.h"
 
-// Local-only body sliders for Retail humanoid skeletons. Each slider drives bone transforms through the
-// model's procedural-transform slot; nothing is stored in the mesh. Key-bone ids are shared by male and
-// female skeletons, so one table serves both. The probe reaches any raw bone index (face bones have no key).
+// Local-only body sliders for Retail humanoid skeletons: each drives the model's procedural slot, no mesh data.
+// Key-bone ids are shared by male and female skeletons, so one table serves both; the probe reaches any raw index.
 namespace BodyShape {
 
 constexpr uint32_t ProcedurallyDriven = 0x80;
@@ -142,9 +141,8 @@ struct RegionCache {
     float allCentre[3] = {};
 };
 
-// CoA: breast / rear sliders for meshes without an audited profile (every custom race). The Esteria deformation (BodyShapeData/Deform.hpp, calibrated on the
-// audited human female) is reused: the model's coordinates are mapped onto the human frame through its spine and head bones, so the same chest and
-// rear fields land on the model's own chest and hips. Female bodies only.
+// CoA: breast / rear sliders for meshes without an audited profile (every custom race): Esteria's deformation
+// (BodyShapeData/Deform.hpp, calibrated on the audited human female) is mapped through spine/head bones. Female only.
 struct AutoMesh {
     bool valid = false;
     body_shape::Profile profile{};
@@ -599,17 +597,19 @@ inline void Apply(CM2Model* model, const Values& vals, const bool twistSet[2], c
         }
         C44Matrix matrix = ToMatrix(accum);
         uint32_t flags = ProcedurallyDriven | BindAxisScale;
+        bool anchorPivot = false;
         for (int t = 0; t < 2; ++t) {
             if (index == twistIndex[t] && twistSet[t]) {
                 // The engine is also turning this bone this frame: stack ours on its rotation, post-multiplied.
                 matrix = twistBase[t] * matrix;
                 flags = ProcedurallyDriven;
+                anchorPivot = true;
             }
         }
         if (index >= model->GetBoneCount()) {
             continue; // an index of another model's bones must never reach this one
         }
-        model->SetBoneProceduralTransformByIndex(index, matrix);
+        model->SetBoneProceduralTransformByIndex(index, matrix, anchorPivot);
         model->SetBoneFlagsByIndex(index, flags, ProcedurallyDriven | BindAxisScale);
         s.applied.insert(index);
     }

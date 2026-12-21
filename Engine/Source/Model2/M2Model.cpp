@@ -2112,6 +2112,7 @@ void CM2Model::SetBoneProceduralTransform(uint32_t boneId, const C44Matrix& matr
     }
 
     *bone->m_proceduralTransform = matrix;
+    bone->m_proceduralFlags = 0; // this entry point carries no anchor intent, so never inherit one
 }
 
 bool CM2Model::IsLoaded() const {
@@ -2278,7 +2279,7 @@ void CM2Model::SetBoneFlagsByIndex(uint32_t index, uint32_t flags, uint32_t mask
     }
 }
 
-void CM2Model::SetBoneProceduralTransformByIndex(uint32_t index, const C44Matrix& matrix) {
+void CM2Model::SetBoneProceduralTransformByIndex(uint32_t index, const C44Matrix& matrix, bool anchorPivot) {
     if (index >= this->GetBoneCount()) {
         return;
     }
@@ -2290,6 +2291,7 @@ void CM2Model::SetBoneProceduralTransformByIndex(uint32_t index, const C44Matrix
     }
 
     *bone->m_proceduralTransform = matrix;
+    bone->m_proceduralFlags = anchorPivot ? 1u : 0u; // intent travels with the matrix, never alone
 }
 
 // VERIFY: 9445f766 auto
@@ -4192,6 +4194,7 @@ M2ModelBone::M2ModelBone() {
     this->m_invBlendDuration = 0.0f;
     this->m_blendFactor = 0.0f;
     this->m_proceduralTransform = nullptr;
+    this->m_proceduralFlags = 0;
     this->m_flags = 0;
     this->m_blendWeightMax = 1.0f;
     this->m_sequenceId = 0xFFFFFFFF;
@@ -5951,6 +5954,7 @@ void CM2Model::AnimateMTUnsafe(const C44Matrix* view, const C3Vector& diffuse, c
             }
 
             bool bindAxisScale = false;
+            bool anchorJoint = false;
             C44Matrix animLinear;
             if ((boneFlags & 0x80) && bone->m_proceduralTransform) {
                 const C44Matrix& procedural = *bone->m_proceduralTransform;
@@ -5969,7 +5973,10 @@ void CM2Model::AnimateMTUnsafe(const C44Matrix* view, const C3Vector& diffuse, c
                     local.d2 += procedural.d2;
                     bindAxisScale = true;
                 } else {
+                    // A twist rotates the bone off its parent chain too; the writer can ask for the same weld.
+                    animLinear = local;
                     local *= procedural;
+                    anchorJoint = (bone->m_proceduralFlags & 1) != 0;
                 }
             }
 
@@ -5993,12 +6000,12 @@ void CM2Model::AnimateMTUnsafe(const C44Matrix* view, const C3Vector& diffuse, c
             local.d2 = offset.z + local.d2;
             local.Translate(C3Vector(-boneData->m_pivot.x, -boneData->m_pivot.y, -boneData->m_pivot.z));
             boneMatrix = local * *parentMatrix;
-            if (bindAxisScale) {
-                // Parents are already scaled, so the rest pivot is off the joint: scale about the joint's
-                // animated world position or blended seams tear apart.
+            if (bindAxisScale || anchorJoint) {
+                // Parents are already scaled or twisted, so the rest pivot is off the joint: pin it back to
+                // the animated joint's world position or blended seams tear apart.
                 C3Vector restPivot = boneData->m_pivot;
                 C3Vector joint = (restPivot * animLinear + (offset - restPivot)) * *parentMatrix;
-                C3Vector at = joint * boneMatrix;
+                C3Vector at = restPivot * boneMatrix;
                 boneMatrix.d0 += joint.x - at.x;
                 boneMatrix.d1 += joint.y - at.y;
                 boneMatrix.d2 += joint.z - at.z;
