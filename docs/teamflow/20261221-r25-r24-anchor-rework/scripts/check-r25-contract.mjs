@@ -24,6 +24,8 @@ const FIX_FACE = [
   "Engine/Source/Model2/M2Model.h",
   "Engine/Source/Retail/BodyShape.h",
 ];
+// r27's map-load guards live under WorldClient but are not render; exempt exactly these four paths.
+const R27_MAP_FACE = ["WoW/Source/WorldClient/Map.cpp", "WoW/Source/WorldClient/MapArea.cpp", "WoW/Source/WorldClient/MapArea.h", "WoW/Source/WorldClient/MapLowDetail.cpp"];
 
 const failures = [];
 const pass = (label, detail) => console.log(`[r25] ${label} ..... PASS${detail ? " (" + detail + ")" : ""}`);
@@ -85,6 +87,7 @@ function r24Face() {
 
 // The face may widen with later requirements, but it must never reach the r22/r23 render tree.
 const RENDER_FACE = /^(Engine\/Source\/(Gx|WorldClient)\/|WoW\/Source\/(Ui|WorldClient)\/)/;
+const isRenderFace = (rel) => RENDER_FACE.test(rel) && !R27_MAP_FACE.includes(rel);
 
 export function assertStrayShape(stray) {
   const { paths, prefixes } = r24Face();
@@ -95,9 +98,9 @@ export function assertStrayShape(stray) {
   for (const rel of FIX_FACE) {
     if (!stray.includes(rel)) throw new Error("stray omits " + rel + ": the fix would be invisible to the r22 gate");
   }
-  const render = stray.filter((rel) => RENDER_FACE.test(rel));
+  const render = stray.filter(isRenderFace);
   if (render.length) throw new Error("stray reaches the r22/r23 render face: " + render.join(", "));
-  const clean = paths.every((rel) => !RENDER_FACE.test(rel));
+  const clean = paths.every((rel) => !isRenderFace(rel));
   if (!clean) throw new Error("the r24 face may not cover render paths");
   return { stray, face: paths.length + " paths + " + prefixes.length + " prefixes" };
 }

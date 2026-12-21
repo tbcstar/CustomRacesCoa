@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include "Engine/Source/Services/AsyncFile.h"
 #include "Engine/Source/Base/Prop.h"
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
@@ -450,6 +451,10 @@ uint32_t STORMAPI AsyncFileReadThread(void* param) {
                     char error[512];
                     SErrGetErrorStr(SErrGetLastError(), error, sizeof(error));
                     DebugLog("AsyncFileReadThread() failed reading %s: %s", name, error);
+                    // CoA: no fatal box on read failure; zero the buffer so postload parses a deterministic empty payload.
+                    if (object->m_buffer && object->m_size) {
+                        memset(object->m_buffer, 0, object->m_size);
+                    }
                 }
             }
 

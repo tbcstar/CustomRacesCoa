@@ -2100,7 +2100,7 @@ void CMap::PreUpdateAreas(bool addToScene) {
     for (int32_t i = 0; i < entryCount; i++) {
         CMapArea* area = entries[i].m_area;
 
-        if (!area->m_fileBuffer) {
+        if (!area->m_fileBuffer && !area->m_loadFailed) {
             TurnCosts::Scope timer(TurnCosts::TileLoad);
             CMap::LoadArea(area);
         }
@@ -2968,28 +2968,40 @@ void CMap::LoadWdt() {
     SFileOpenFile(CMap::wdtFilename, &file);
 
     if (!file) {
-        SErrDisplayAppFatal("CMap::LoadWdt() failed %s\n", CMap::wdtFilename);
+        memset(&CMap::version, 0, sizeof(CMap::version));
+        memset(&CMap::header, 0, sizeof(CMap::header));
+        memset(CMap::m_areaInfo, 0, sizeof(CMap::m_areaInfo));
+        return;
     }
 
     SIffChunk iffChunk;
     iffChunk.m_token = 0;
     iffChunk.m_size = 0;
 
-    SFileReadFile(file, &iffChunk, offsetof(SIffChunk, m_data), nullptr, nullptr, 0);
-    SFileReadFile(file, &CMap::version, sizeof(CMap::version), nullptr, nullptr, 0);
-    SFileReadFile(file, &iffChunk, offsetof(SIffChunk, m_data), nullptr, nullptr, 0);
-    SFileReadFile(file, &CMap::header, sizeof(CMap::header), nullptr, nullptr, 0);
-    SFileReadFile(file, &iffChunk, offsetof(SIffChunk, m_data), nullptr, nullptr, 0);
-    SFileReadFile(file, CMap::m_areaInfo, sizeof(CMap::m_areaInfo), nullptr, nullptr, 0);
+    if (!SFileReadFile(file, &iffChunk, offsetof(SIffChunk, m_data), nullptr, nullptr, 0) ||
+        !SFileReadFile(file, &CMap::version, sizeof(CMap::version), nullptr, nullptr, 0) ||
+        !SFileReadFile(file, &iffChunk, offsetof(SIffChunk, m_data), nullptr, nullptr, 0) ||
+        !SFileReadFile(file, &CMap::header, sizeof(CMap::header), nullptr, nullptr, 0) ||
+        !SFileReadFile(file, &iffChunk, offsetof(SIffChunk, m_data), nullptr, nullptr, 0) ||
+        !SFileReadFile(file, CMap::m_areaInfo, sizeof(CMap::m_areaInfo), nullptr, nullptr, 0)) {
+        SFileCloseFile(file);
+        memset(&CMap::version, 0, sizeof(CMap::version));
+        memset(&CMap::header, 0, sizeof(CMap::header));
+        memset(CMap::m_areaInfo, 0, sizeof(CMap::m_areaInfo));
+        return;
+    }
 
     if (CMap::header.m_flags & 1) {
         char fileName[256];
-        SFileReadFile(file, &iffChunk, offsetof(SIffChunk, m_data), nullptr, nullptr, 0);
-        SFileReadFile(file, fileName, iffChunk.m_size, nullptr, nullptr, 0);
-        SFileReadFile(file, &iffChunk, offsetof(SIffChunk, m_data), nullptr, nullptr, 0);
-
         SMMapObjDef def;
-        SFileReadFile(file, &def, sizeof(def), nullptr, nullptr, 0);
+
+        if (!SFileReadFile(file, &iffChunk, offsetof(SIffChunk, m_data), nullptr, nullptr, 0) ||
+            !SFileReadFile(file, fileName, iffChunk.m_size, nullptr, nullptr, 0) ||
+            !SFileReadFile(file, &iffChunk, offsetof(SIffChunk, m_data), nullptr, nullptr, 0) ||
+            !SFileReadFile(file, &def, sizeof(def), nullptr, nullptr, 0)) {
+            SFileCloseFile(file);
+            return;
+        }
         def.m_uniqueId = CMap::uniqueId--;
 
         CMapObjDef* mapObjDef = CMap::mapObjDefHash.Ptr(def.m_uniqueId, CMap::s_mapObjDefHashKey);

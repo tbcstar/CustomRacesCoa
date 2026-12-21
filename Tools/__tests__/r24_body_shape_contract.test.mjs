@@ -12,6 +12,7 @@ const PREFIXES = [
   "docs/teamflow/20261221-r24/",
   "docs/teamflow/20261221-r25-r24-anchor-rework/",
   "docs/teamflow/20261221-r26-hairtex-nullguard/",
+  "docs/teamflow/20261221-r27-mpq-read-nonfatal/",
 ];
 const inTaskFolder = (rel) => PREFIXES.some((pre) => rel.startsWith(pre));
 // R24_SOURCE_REV lets the same suite read baseline sources for the red proof.
@@ -61,6 +62,20 @@ const ALLOWED_PATHS = new Set([
   "Tools/WowClient/CMakeLists.txt",
   "docs/teamflow/memory.md",
   "WoW/Common/ComponentCore/CharacterComponent.cpp",
+  // r27 mpq-read-nonfatal: only the read-failure degradation face.
+  "CoA/Source/Modules/AttachFixes.cpp",
+  "CoA/Source/Modules/AttachFixes.h",
+  "CoA/Source/Modules/AttachFixesClient.cpp",
+  "CoA/Source/Runtime/Logger.cpp",
+  "Engine/Source/BlizzardCore/SFile2-Core.cpp",
+  "Engine/Source/BlizzardCore/SFile2-Core.h",
+  "Engine/Source/BLPFile/blp.cpp",
+  "Engine/Source/Services/AsyncFile.cpp",
+  "WoW/Source/WorldClient/Map.cpp",
+  "WoW/Source/WorldClient/MapArea.cpp",
+  "WoW/Source/WorldClient/MapArea.h",
+  "WoW/Source/WorldClient/MapLowDetail.cpp",
+  "Tools/coa/tests/test_sfile_read_nonfatal.py",
 ]);
 const REQUIRED_T1 = ["Engine/Source/Model2/M2Model.cpp", "Engine/Source/Model2/M2Shared.cpp"];
 const REQUIRED_T2 = [

@@ -56,7 +56,7 @@ class CMapArea : public CMapBaseObj {
     /* 0080 */ void* m_fileBuffer;
     /* 0084 */ int32_t m_fileSize;
     /* 0088 */ SMChunkInfo* m_chunkInfo;
-    /* 008C */ int32_t unused_008C;
+    /* 008C */ int32_t m_loadFailed;
     /* 0090 */ SMDoodadDef* m_doodadDef;
     /* 0094 */ SMMapObjDef* m_mapObjDef;
     /* 0098 */ int32_t m_doodadDefCount;

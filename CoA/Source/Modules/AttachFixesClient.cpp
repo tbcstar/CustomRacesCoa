@@ -91,6 +91,10 @@ namespace {
         CoA::AttachFixes::LogMissingFileOnce(name);
     }
 
+    void ReadFailed(const char* name, const char* archive) {
+        CoA::AttachFixes::LogReadFailedOnce(name, archive);
+    }
+
     const char* MarkerModelPath() {
         return CoA::AttachFixes::CurrentMarkerModel();
     }
@@ -408,6 +412,7 @@ void CoA::AttachFixesClient::Init() {
 
     g_registerScriptEventHook = RegisterScriptEvent;
     g_sfileOpenFailedHook = OpenFailed;
+    g_sfileReadFailedHook = ReadFailed;
     g_m2DuplicateModelHook = MarkerModelPath;
     g_gxDeviceSetFormatHook = CentreOnMonitor;
     g_luaPushCClosureHook = PushCClosure;

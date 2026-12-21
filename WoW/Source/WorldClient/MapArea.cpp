@@ -215,6 +215,11 @@ void CMapArea::PurgeChunks(CiRect* chunkRect) {
 // VERIFY: 4696cf2f manual
 // OFFSET: 0x007D6B30
 CMapChunk* CMapArea::PrepareChunk(int32_t chunkX, int32_t chunkY) {
+    // Empty tile: no chunkInfo/fileBuffer, so nothing to point the chunk at.
+    if (!this->m_chunkInfo || !this->m_fileBuffer) {
+        return nullptr;
+    }
+
     int32_t index = chunkX + 16 * chunkY;
 
     bool firstUse = true;
@@ -245,6 +250,11 @@ CMapChunk* CMapArea::PrepareChunk(int32_t chunkX, int32_t chunkY) {
 // VERIFY: b5606f47 manual
 // OFFSET: 0x007D6BF0
 void CMapArea::Update(int32_t addToScene, CiRect* chunkRect) {
+    // Empty tile (see Load / ProcessIffChunks): no chunk can be prepared or purged.
+    if (!this->m_chunkInfo || !this->m_fileBuffer) {
+        return;
+    }
+
     const bool visible = addToScene && CWorldScene::InsideFrustumRect(chunkRect);
     for (int32_t chunkY = chunkRect->minY; chunkY <= chunkRect->maxY; chunkY++) {
         int32_t localY = chunkY & 0xF;
@@ -318,7 +328,21 @@ void CMapArea::LoadTextures(char* fileNames, uint32_t fileNamesSize) {
 // VERIFY: 2e3ea90a manual
 // OFFSET: 0x007D6EF0
 void CMapArea::ProcessIffChunks() {
-    SIffChunk* version = static_cast<SIffChunk*>(this->m_fileBuffer);
+    SIffChunk* version = this->m_fileBuffer ? static_cast<SIffChunk*>(this->m_fileBuffer) : nullptr;
+    const int32_t chunkHeaderSize = static_cast<int32_t>(offsetof(SIffChunk, m_data));
+    const int64_t need = static_cast<int64_t>(chunkHeaderSize) * 2 + (version ? static_cast<int64_t>(version->m_size) : 0) +
+                         static_cast<int64_t>(sizeof(SMAreaHeader));
+
+    // Zeroed buffer from a failed async read, or a truncated/foreign tile: leave the area empty
+    // rather than reading header fields out of it.
+    if (!version || memcmp(&version->m_token, "MVER", 4) != 0 || static_cast<int64_t>(this->m_fileSize) < need) {
+        this->m_header = nullptr;
+        this->m_chunkInfo = nullptr;
+        this->m_doodadDefCount = 0;
+        this->m_mapObjDefCount = 0;
+        return;
+    }
+
     uint8_t* header = reinterpret_cast<uint8_t*>(&version->m_data) + version->m_size + offsetof(SIffChunk, m_data);
 
     this->m_header = reinterpret_cast<SMAreaHeader*>(header);
@@ -376,7 +400,7 @@ CMapArea::CMapArea() {
     memset(this->m_mapChunks, 0, sizeof(this->m_mapChunks));
     this->m_fileBuffer = nullptr;
     this->m_fileSize = 0;
-    this->unused_008C = 0;
+    this->m_loadFailed = 0;
     this->m_doodadDef = nullptr;
     this->m_mapObjDef = nullptr;
     this->m_chunkInfo = nullptr;
@@ -394,9 +418,36 @@ CMapArea::CMapArea() {
 // VERIFY: 09d8cf56 auto
 // OFFSET: 0x007D7150
 void CMapArea::Load(const char* fileName) {
-    CMap::SafeOpen(fileName, &this->m_file);
-    this->m_fileSize = SFileGetFileSize(this->m_file, nullptr);
-    this->m_fileBuffer = CMapArea::AllocAsyncLoadBuffer(this->m_fileSize);
+    bool ok = CMap::SafeOpen(fileName, &this->m_file) != 0;
+
+    if (ok) {
+        this->m_fileSize = SFileGetFileSize(this->m_file, nullptr);
+        ok = this->m_fileSize >= static_cast<int32_t>(sizeof(SIffChunk) + sizeof(SMAreaHeader));
+    }
+
+    if (ok) {
+        this->m_fileBuffer = CMapArea::AllocAsyncLoadBuffer(this->m_fileSize);
+        ok = this->m_fileBuffer != nullptr;
+    }
+
+    if (!ok) {
+        // m_loadFailed stops PreUpdateAreas from re-opening a missing ADT every frame.
+        this->m_loadFailed = 1;
+
+        if (this->m_fileBuffer) {
+            CMapArea::FreeAsyncLoadBuffer(this->m_fileBuffer, this->m_fileSize);
+            this->m_fileBuffer = nullptr;
+        }
+
+        if (this->m_file) {
+            SFileCloseFile(this->m_file);
+            this->m_file = nullptr;
+        }
+
+        this->m_asyncObject = nullptr;
+        return;
+    }
+
     this->m_asyncObject = AsyncFileReadAllocObject();
     this->m_asyncObject->m_file = this->m_file;
     this->m_asyncObject->m_buffer = this->m_fileBuffer;
@@ -620,7 +671,7 @@ CMapArea::~CMapArea() {
         CMapArea::FreeAsyncLoadBuffer(this->m_fileBuffer, this->m_fileSize);
     }
 
-    this->unused_008C = 0;
+    this->m_loadFailed = 0;
     this->m_doodadDef = nullptr;
     this->m_mapObjDef = nullptr;
     this->m_chunkInfo = nullptr;

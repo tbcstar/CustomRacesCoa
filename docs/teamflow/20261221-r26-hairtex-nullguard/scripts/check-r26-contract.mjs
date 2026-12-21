@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// r26 gate: the three CharSections lookups must go through ComponentGetSectionsRecord (the seam repeats the
-// index rewrite the raw `s_chrVarArray[...]` chain skips), null-check the record before dereferencing it, and
-// leave the current texture in place on a hole; keepRec must be guarded too, and every other file is a red line.
+// r26 gate: the three CharSections lookups go through ComponentGetSectionsRecord (it repeats the raw index rewrite),
+// null-check the record before deref, keep the texture on a hole; keepRec guarded too.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -33,8 +32,25 @@ const CLOSEOUT = [
   "docs/teamflow/20261221-r25-r24-anchor-rework/scripts/check-r25-contract.mjs",
   "docs/teamflow/20261221-r25-r24-anchor-rework/scripts/check-r25-header-deps.mjs",
 ];
-const ALLOW_EXACT = new Set([CORE, PY_TEST, SELF, "docs/teamflow/memory.md", ...CLOSEOUT]);
-const ALLOW_PREFIX = ["docs/teamflow/20261221-r26-hairtex-nullguard/"];
+// r27 mpq-read-nonfatal lands on the Engine read-failure / async-zero / map-tile / CoA log face.
+const R27_FACE = [
+  "CoA/Source/Modules/AttachFixes.cpp",
+  "CoA/Source/Modules/AttachFixes.h",
+  "CoA/Source/Modules/AttachFixesClient.cpp",
+  "CoA/Source/Runtime/Logger.cpp",
+  "Engine/Source/BlizzardCore/SFile2-Core.cpp",
+  "Engine/Source/BlizzardCore/SFile2-Core.h",
+  "Engine/Source/BLPFile/blp.cpp",
+  "Engine/Source/Services/AsyncFile.cpp",
+  "WoW/Source/WorldClient/Map.cpp",
+  "WoW/Source/WorldClient/MapArea.cpp",
+  "WoW/Source/WorldClient/MapArea.h",
+  "WoW/Source/WorldClient/MapLowDetail.cpp",
+  "Tools/coa/tests/test_sfile_read_nonfatal.py",
+  "Tools/comment_budget.json",
+];
+const ALLOW_EXACT = new Set([CORE, PY_TEST, SELF, "docs/teamflow/memory.md", ...CLOSEOUT, ...R27_FACE]);
+const ALLOW_PREFIX = ["docs/teamflow/20261221-r26-hairtex-nullguard/", "docs/teamflow/20261221-r27-mpq-read-nonfatal/"];
 const REQUIRED = [CORE, PY_TEST, SELF];
 
 const failures = [];

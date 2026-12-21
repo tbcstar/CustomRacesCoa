@@ -10,12 +10,14 @@ namespace CoA::AttachFixes {
     // 0x424B50 (SFile::OpenEx): a failed open logged once to C_Logger MissingFiles (channel 6).
     void LogMissingFileOnce(const char* name);
 
+    // A failed MPQ/decompress read, logged once to the same MissingFiles list; archive (may be null) names the source.
+    void LogReadFailedOnce(const char* name, const char* archive);
+
     // 0x70CDF0 (CGGameObject_C::GetObjectName): a name holding "$CN" has its first three characters (position 0, not
     // where the token is, as the original) replaced by guidName. False (unchanged) without a token or a guidName.
     bool ReplaceNameToken(std::string& name, const char* guidName);
-    // The name copy kept for a game object's stats record (owner): replaces and frees that owner's previous copy, so a
-    // "$CN" token left past position 0 (renamed again on every GetObjectName) does not pile up copies. The original
-    // wrote into the cached string instead.
+    // The owner's kept name copy: replaces/frees the previous copy so a "$CN" token left past position 0 does not pile
+    // up copies. The original wrote into the cached string instead.
     char* KeepName(const void* owner, const std::string& text);
     // Tests only.
     size_t KeptNameCount();

@@ -42,6 +42,25 @@ void CoA::AttachFixes::LogMissingFileOnce(const char* name) {
     CoA::Logger::WriteOnce(CoA::Logger::MissingFiles, name ? name : "");
 }
 
+void CoA::AttachFixes::LogReadFailedOnce(const char* name, const char* archive) {
+    std::string line = name ? name : "";
+
+    if (archive && *archive) {
+        std::string source(archive);
+        size_t eol = source.find_first_of("\r\n");
+
+        if (eol != std::string::npos) {
+            source.erase(eol);
+        }
+
+        line += " (from '";
+        line += source;
+        line += "')";
+    }
+
+    CoA::Logger::WriteOnce(CoA::Logger::MissingFiles, line);
+}
+
 bool CoA::AttachFixes::ReplaceNameToken(std::string& name, const char* guidName) {
     if (name.size() < 3 || name.find("$CN") == std::string::npos || !guidName) {
         return false;

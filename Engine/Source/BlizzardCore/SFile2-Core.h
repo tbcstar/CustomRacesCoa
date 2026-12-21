@@ -213,4 +213,7 @@ extern bool (*g_sfileOpenArchiveHook)(const char* path);
 // CoA: AscAttachFixes.cpp:FUN_10a6b960 (orig hook 0x424B50) -- called with the name of each failed SFile::OpenEx.
 extern void (*g_sfileOpenFailedHook)(const char* name);
 
+// CoA: AscAttachFixes.cpp:LogReadFailedOnce -- failed read; archive is the ErrorStack text naming the source MPQ.
+extern void (*g_sfileReadFailedHook)(const char* name, const char* archive);
+
 #endif

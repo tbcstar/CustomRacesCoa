@@ -243,6 +243,9 @@ bool (*g_sfileOpenArchiveHook)(const char* path);
 // CoA: AscAttachFixes.cpp:FUN_10a6b960 (orig hook 0x424B50).
 void (*g_sfileOpenFailedHook)(const char* name);
 
+// CoA: AscAttachFixes.cpp:LogReadFailedOnce -- failed read; archive is the source MPQ text.
+void (*g_sfileReadFailedHook)(const char* name, const char* archive);
+
 // VERIFY: 2f5c6797 manual
 // OFFSET: 0x00421950
 int32_t STORMAPI SFile::OpenArchive(const char* path, int32_t priority, uint32_t flags, SArchive** archive) {
@@ -846,21 +849,11 @@ int32_t STORMAPI SFileReadFile(SFileImpl* file, void* buffer, uint32_t count, ui
                     return result;
                 }
             } else {
-                bool fatal = static_cast<System_SFile2::SFileFatalInfo&>(System_SFile2::s_fatalInfo).m_fatal;
                 Blizzard::Debug::ErrorStackRecord* stack = Blizzard::File::GetLastErrorStack();
 
-                if ((!stack || !stack->FindCategoryCode(1, 10)) && fatal) {
-                    bool stormError = SErrGetLastError() != 0;
-                    char message[256];
-                    SErrGetErrorStr(SErrGetLastError(), message, sizeof(message));
-
-                    if (stack->FindCategory(21)) {
-                        const char* format = stormError ? "Failed to read data from the network. Please check your Internet connection and try again.\n\nDebug Details:\n\n%sStorm Error Msg:%s" : "Failed to read data from the network. Please check your Internet connection and try again.\n\nDebug Details:\n\n%s";
-                        SErrDisplayAppFatal(format, Blizzard::Debug::ErrorStackAsText(stack), message);
-                    }
-
-                    const char* format = stormError ? "Failed to read file %s.\n\nDebug Details:\n\n%sStorm Error Msg:%s" : "Failed to read file %s.\n\nDebug Details:\n\n%s";
-                    SErrDisplayAppFatal(format, file->m_name, Blizzard::Debug::ErrorStackAsText(stack), message);
+                // CoA: read failures are non-fatal -- one log line; the SErrSetLastError(38) contract below is unchanged.
+                if (g_sfileReadFailedHook) {
+                    g_sfileReadFailedHook(file->m_name, Blizzard::Debug::ErrorStackAsText(stack));
                 }
             }
 

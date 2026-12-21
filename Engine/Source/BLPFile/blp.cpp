@@ -936,7 +936,12 @@ int32_t CBLPFile::Open(const char* fileName, int32_t flags) {
     s_blpFileLoadBuffer.SetCount(SFileGetFileSize(file, nullptr));
 
     uint32_t bytesRead;
-    SFileReadFile(file, s_blpFileLoadBuffer.Ptr(), s_blpFileLoadBuffer.Count(), &bytesRead, nullptr, 0);
+
+    if (!SFileReadFile(file, s_blpFileLoadBuffer.Ptr(), s_blpFileLoadBuffer.Count(), &bytesRead, nullptr, 0)) {
+        SFileCloseFile(file);
+        return 0;
+    }
+
     SFileCloseFile(file);
 
     return this->Source(s_blpFileLoadBuffer.Ptr());
