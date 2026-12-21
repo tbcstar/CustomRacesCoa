@@ -55,6 +55,8 @@ const COMPAT_GLOBALS = [
 const NATIVES = [
   'GetState', 'Invite', 'AcceptInvite', 'DeclineInvite', 'RemoveFriend',
   'SetNote', 'Whisper', 'CountCodePoints', 'LimitText', 'ValidateTarget',
+  // r33: the native BN bridge publishes its own takeover state so Lua can stand down.
+  'NativeBridgeActive',
 ];
 
 const EVENTS = ['COA_REALID_STATE', 'COA_REALID_RESULT', 'COA_REALID_WHISPER'];

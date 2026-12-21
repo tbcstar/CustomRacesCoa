@@ -35,6 +35,10 @@ const R28_FACE = [
   "Engine/Source/Gx/CGxDeviceD3d/CGxDeviceD3d.cpp",
   "WoW/Source/WorldClient/HD/HdSky.cpp",
 ];
+// r32 widened the r24 face with the Gx boundary (already exempt in r24's FORBIDDEN); exempt exactly these paths.
+const R32_FACE = ["Engine/Source/Gx/Gx.h", "Engine/Source/Gx/Gx.cpp"];
+// r33 mounts the native BN* bridge from GameUI's init sequence: UI init wiring, not render; exempt exactly this path.
+const R33_FACE = ["WoW/Source/Ui/GameUI.cpp"];
 
 const failures = [];
 const pass = (label, detail) => console.log(`[r25] ${label} ..... PASS${detail ? " (" + detail + ")" : ""}`);
@@ -96,7 +100,7 @@ function r24Face() {
 
 // The face may widen with later requirements, but it must never reach the r22/r23 render tree.
 const RENDER_FACE = /^(Engine\/Source\/(Gx|WorldClient)\/|WoW\/Source\/(Ui|WorldClient)\/)/;
-const isRenderFace = (rel) => RENDER_FACE.test(rel) && !R27_MAP_FACE.includes(rel) && !R28_FACE.includes(rel);
+const isRenderFace = (rel) => RENDER_FACE.test(rel) && !R27_MAP_FACE.includes(rel) && !R28_FACE.includes(rel) && !R32_FACE.includes(rel) && !R33_FACE.includes(rel);
 
 export function assertStrayShape(stray) {
   const { paths, prefixes } = r24Face();

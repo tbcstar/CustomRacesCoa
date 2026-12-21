@@ -150,6 +150,10 @@ namespace CoA::RealId {
     }
 
     void Store::OnWhisper(uint32_t presenceId, uint8_t direction, const std::string& text) {
+        // Rendering is not settlement: both directions reach the window, only the echo settles a ticket.
+        if (whisperHook_ != nullptr) {
+            whisperHook_(presenceId, direction, text);
+        }
         if (direction != 1) {
             return;
         }
@@ -249,6 +253,22 @@ namespace CoA::RealId {
 
     void Store::MarkHelloRetry() {
         helloRetrySent_ = true;
+    }
+
+    void Store::SetChangeHook(ChangeHook hook) {
+        changeHook_ = hook;
+    }
+
+    void Store::SetWhisperHook(WhisperHook hook) {
+        whisperHook_ = hook;
+    }
+
+    // Callers notify on every mutation; the null check keeps the Lua-only path at one branch.
+    void Store::NotifyChanged() {
+        if (changeHook_ == nullptr) {
+            return;
+        }
+        changeHook_();
     }
 
     bool Store::Enabled() const { return enabled_; }

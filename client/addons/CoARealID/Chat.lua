@@ -4,6 +4,15 @@ local L = UI.TEXT
 
 local PREFIX = "|cff82c5ff" .. L.CHAT_TAG .. "|r "
 
+-- The native bridge re-injects whispers as stock CHAT_MSG_BN_WHISPER; rendering here too doubles them.
+local function BridgeActive()
+  if type(CoARealID) ~= "table" then return false end
+  local fn = CoARealID.NativeBridgeActive
+  if type(fn) ~= "function" then return false end
+  local ok, active = pcall(fn)
+  return ok and active == true
+end
+
 local function post(message)
   local frame = DEFAULT_CHAT_FRAME
   if frame and frame.AddMessage then
@@ -15,6 +24,7 @@ end
 
 -- COA_REALID_WHISPER(presenceId, direction, text): direction 1 is the sender's own echo.
 function UI.OnWhisperEvent(presenceId, direction, text)
+  if BridgeActive() then return end
   local st = UI.S or UI.GetState()
   local name = UI.ContactName(st, presenceId)
   local body = UI.Escape(text or "")

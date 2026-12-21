@@ -22,8 +22,13 @@ namespace {
         return static_cast<uint64_t>(GetTickCount());
     }
 
+    // Set by Bridge::Install/Uninstall; CoARealID.NativeBridgeActive() reads it.
+    bool s_nativeBridgeActive = false;
+
     void SignalState() {
         CoA::Events::Signal("COA_REALID_STATE", nullptr);
+        // The BN bridge reads this same Store; the hook is the only place it learns state moved.
+        GetStore().NotifyChanged();
     }
 
     void SignalResult(uint8_t kind, uint8_t code, uint32_t targetId) {
@@ -75,6 +80,7 @@ namespace {
 
         Store& store = GetStore();
         const size_t before = store.Waits().size();
+        // The store feeds the bridge's render hook itself, so calling the bridge again here would print twice.
         store.OnWhisper(packet.presenceId, packet.direction, packet.text);
         const bool settled = store.Waits().size() != before;
         CoA::Events::Signal("COA_REALID_WHISPER", "%u%u%s",
@@ -298,25 +304,7 @@ namespace {
             return 1;
         }
 
-        Store& store = GetStore();
-
-        if (!store.CanSend()) {
-            lua_pushnumber(L, 2);
-            return 1;
-        }
-
-        if (!IsValidTarget(target)) {
-            store.RecordLocalResult(kWaitInvite, 1);
-            SignalResult(kWaitInvite, 1, 0);
-            SignalState();
-            lua_pushnumber(L, 1);
-            return 1;
-        }
-
-        SendInvite(target, TruncateCodePoints(note, 127));
-        store.AddWait(kWaitInvite, 0, "", NowMs());
-        SignalState();
-        lua_pushnumber(L, 0);
+        lua_pushnumber(L, static_cast<double>(CommandInvite(target, note, NowMs())));
         return 1;
     }
 
@@ -328,16 +316,7 @@ namespace {
             return 1;
         }
 
-        Store& store = GetStore();
-        const bool sent = store.CanSend() && HasInvite(store, inviteId);
-
-        if (sent) {
-            SendInviteRespond(inviteId, accept);
-            store.AddWait(kWaitRespond, inviteId, "", NowMs());
-            SignalState();
-        }
-
-        lua_pushboolean(L, sent ? 1 : 0);
+        lua_pushboolean(L, CommandRespond(inviteId, accept, NowMs()) ? 1 : 0);
         return 1;
     }
 
@@ -357,16 +336,7 @@ namespace {
             return 1;
         }
 
-        Store& store = GetStore();
-        const bool sent = store.CanSend() && store.FindFriend(presenceId) != nullptr;
-
-        if (sent) {
-            SendRemove(presenceId);
-            store.AddWait(kWaitRemove, presenceId, "", NowMs());
-            SignalState();
-        }
-
-        lua_pushboolean(L, sent ? 1 : 0);
+        lua_pushboolean(L, CommandRemove(presenceId, NowMs()) ? 1 : 0);
         return 1;
     }
 
@@ -379,22 +349,7 @@ namespace {
             return 1;
         }
 
-        Store& store = GetStore();
-        FriendRecord* friendRecord = store.CanSend() ? store.FindFriend(presenceId) : nullptr;
-        bool changed = false;
-
-        if (friendRecord) {
-            const std::string limited = TruncateCodePoints(note, 127);
-
-            if (limited != friendRecord->note) {
-                SendSetNote(presenceId, limited);
-                friendRecord->note = limited;   // optimistic; a later FRIEND_UPDATE carries the final value.
-                SignalState();
-                changed = true;
-            }
-        }
-
-        lua_pushboolean(L, changed ? 1 : 0);
+        lua_pushboolean(L, CommandSetNote(presenceId, note, NowMs()) ? 1 : 0);
         return 1;
     }
 
@@ -407,21 +362,12 @@ namespace {
             return 1;
         }
 
-        Store& store = GetStore();
-        bool sent = false;
+        lua_pushboolean(L, CommandWhisper(presenceId, text, NowMs()) ? 1 : 0);
+        return 1;
+    }
 
-        if (store.CanSend() && store.FindFriend(presenceId) != nullptr) {
-            const std::string limited = TruncateCodePoints(text, 255);
-
-            if (!limited.empty()) {
-                SendWhisper(presenceId, limited);
-                store.AddWait(kWaitWhisper, presenceId, limited, NowMs());
-                SignalState();
-                sent = true;
-            }
-        }
-
-        lua_pushboolean(L, sent ? 1 : 0);
+    int LuaNativeBridgeActive(lua_State* L) {
+        lua_pushboolean(L, NativeBridgeActive() ? 1 : 0);
         return 1;
     }
 
@@ -494,9 +440,106 @@ namespace {
         COA_NATIVE("CoARealID", "CountCodePoints", LuaCountCodePoints),
         COA_NATIVE("CoARealID", "LimitText", LuaLimitText),
         COA_NATIVE("CoARealID", "ValidateTarget", LuaValidateTarget),
+        COA_NATIVE("CoARealID", "NativeBridgeActive", LuaNativeBridgeActive),
     };
 }
 
+
+// ---- Command layer: the Lua natives above and the native Battle.net bridge share exactly one
+// validate -> send -> wait-ticket -> notify path, so AC-24 attribution cannot drift into two rules.
+uint8_t CoA::RealId::CommandInvite(const std::string& target, const std::string& note, uint64_t nowMs) {
+    Store& store = GetStore();
+
+    if (!store.CanSend()) {
+        return kInviteUnavailable;
+    }
+
+    if (!IsValidTarget(target)) {
+        store.RecordLocalResult(kWaitInvite, 1);
+        SignalResult(kWaitInvite, 1, 0);
+        SignalState();
+        return kInviteInvalid;
+    }
+
+    SendInvite(target, TruncateCodePoints(note, 127));
+    store.AddWait(kWaitInvite, 0, "", nowMs);
+    SignalState();
+    return kInviteSent;
+}
+
+bool CoA::RealId::CommandRespond(uint32_t inviteId, bool accept, uint64_t nowMs) {
+    Store& store = GetStore();
+
+    if (!store.CanSend() || !HasInvite(store, inviteId)) {
+        return false;
+    }
+
+    SendInviteRespond(inviteId, accept);
+    store.AddWait(kWaitRespond, inviteId, "", nowMs);
+    SignalState();
+    return true;
+}
+
+bool CoA::RealId::CommandRemove(uint32_t presenceId, uint64_t nowMs) {
+    Store& store = GetStore();
+
+    if (!store.CanSend() || store.FindFriend(presenceId) == nullptr) {
+        return false;
+    }
+
+    SendRemove(presenceId);
+    store.AddWait(kWaitRemove, presenceId, "", nowMs);
+    SignalState();
+    return true;
+}
+
+// Notes take no wait ticket: the server echoes the final value in FRIEND_UPDATE.
+bool CoA::RealId::CommandSetNote(uint32_t presenceId, const std::string& note, uint64_t) {
+    Store& store = GetStore();
+    FriendRecord* friendRecord = store.CanSend() ? store.FindFriend(presenceId) : nullptr;
+
+    if (friendRecord == nullptr) {
+        return false;
+    }
+
+    const std::string limited = TruncateCodePoints(note, 127);
+
+    if (limited == friendRecord->note) {
+        return false;
+    }
+
+    SendSetNote(presenceId, limited);
+    friendRecord->note = limited;   // optimistic; a later FRIEND_UPDATE carries the final value.
+    SignalState();
+    return true;
+}
+
+bool CoA::RealId::CommandWhisper(uint32_t presenceId, const std::string& text, uint64_t nowMs) {
+    Store& store = GetStore();
+
+    if (!store.CanSend() || store.FindFriend(presenceId) == nullptr) {
+        return false;
+    }
+
+    const std::string limited = TruncateCodePoints(text, 255);
+
+    if (limited.empty()) {
+        return false;
+    }
+
+    SendWhisper(presenceId, limited);
+    store.AddWait(kWaitWhisper, presenceId, limited, nowMs);
+    SignalState();
+    return true;
+}
+
+void CoA::RealId::SetNativeBridgeActive(bool active) {
+    s_nativeBridgeActive = active;
+}
+
+bool CoA::RealId::NativeBridgeActive() {
+    return s_nativeBridgeActive;
+}
 void CoA::RealId::Init() {
     COA_PACKET(SMSG_REALID_FEATURE, OnFeaturePacket);
     COA_PACKET(SMSG_REALID_LIST, OnListPacket);

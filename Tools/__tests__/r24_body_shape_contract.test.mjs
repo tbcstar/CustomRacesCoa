@@ -18,6 +18,7 @@ const PREFIXES = [
   "docs/teamflow/20261221-r30-vsync-default-off/",
   "docs/teamflow/20261221-r31-maxfps-defaults-300-60/",
   "docs/teamflow/20261221-r32-display-device-fallback/",
+  "docs/teamflow/20261221-r33-realid-native-bridge/",
 ];
 const inTaskFolder = (rel) => PREFIXES.some((pre) => rel.startsWith(pre));
 // R24_SOURCE_REV lets the same suite read baseline sources for the red proof.
@@ -109,6 +110,21 @@ const ALLOWED_PATHS = new Set([
   "WoW/Source/ConsoleDevice/DisplayFallbackPolicy.h",
   "WoW/Source/ConsoleDevice/DisplayFallbackPolicy.cpp",
   "Tools/__tests__/r32_display_fallback_contract.test.mjs",
+  // r33 Real ID native bridge: Store change hook, command layer, pure policy, thin BN adapter + its offline tests,
+  // the single GameUI mount point, and the addon's optional fallback layer.
+  "CoA/Source/Modules/RealId/RealIdState.h",
+  "CoA/Source/Modules/RealId/RealIdState.cpp",
+  "CoA/Source/Modules/RealId/RealIdClient.h",
+  "CoA/Source/Modules/RealId/RealIdClient.cpp",
+  "CoA/Source/Modules/RealId/RealIdBridgePolicy.h",
+  "CoA/Source/Modules/RealId/RealIdBattleNet.h",
+  "CoA/Source/Modules/RealId/RealIdBattleNet.cpp",
+  "CoA/Tests/RealIdBridgeTest.cpp",
+  "WoW/Source/Ui/GameUI.cpp",
+  "client/addons/CoARealID/Compat.lua",
+  "client/addons/CoARealID/Chat.lua",
+  "Tools/__tests__/realid_contract.test.mjs",
+  "Tools/__tests__/realid_native_bridge.test.mjs",
 ]);
 const REQUIRED_T1 = ["Engine/Source/Model2/M2Model.cpp", "Engine/Source/Model2/M2Shared.cpp"];
 const REQUIRED_T2 = [

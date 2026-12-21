@@ -33,6 +33,14 @@ namespace CoA::RealId {
         std::string text;
     };
 
+    // Single-subscriber change hook: the native BN bridge reads the Store after every mutation. A raw function
+    // pointer keeps notification allocation-free and ownership-free; the Store stays the only writer of state.
+    using ChangeHook = void (*)();
+
+    // Same shape for inbound whispers: the bridge renders them, the Store still owns the send tickets. Kept in the
+    // Store so CoA.lib never has to name a WoW-side symbol, which is what CoATests links against.
+    using WhisperHook = void (*)(uint32_t presenceId, uint8_t direction, const std::string& text);
+
     // In-memory authority for RealID state. SMSG_RESULT has no request id, so attribution goes through the wait
     // tickets; rules live in docs/teamflow/20261219-r5-realid-friends-client/TECHNICAL.md section 3.5.
     class Store {
@@ -54,6 +62,10 @@ namespace CoA::RealId {
         bool CanSend() const;
         bool HelloRetryDue(uint64_t nowMs) const;
         void MarkHelloRetry();
+        void SetChangeHook(ChangeHook hook);
+        void SetWhisperHook(WhisperHook hook);
+        // No-op when nothing subscribes, so the Store stays free for Lua-only callers.
+        void NotifyChanged();
 
         bool Enabled() const;
         bool SessionActive() const;
@@ -81,6 +93,8 @@ namespace CoA::RealId {
         std::vector<Invite> invites_;
         std::vector<Wait> waits_;
         ResultNotice lastResult_;
+        ChangeHook changeHook_ = nullptr;
+        WhisperHook whisperHook_ = nullptr;
     };
 
     Store& GetStore();

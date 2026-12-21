@@ -6,6 +6,7 @@
 #include "CoA/Source/Runtime/ClientHooks.h"
 #include "CoA/Source/Modules/AttachPatches.h"
 #include "CoA/Source/Modules/CVarHooks.h"
+#include "CoA/Source/Modules/RealId/RealIdBattleNet.h"
 #include "WoW/Source/DB/Rec/FileDataRec.h"
 #include "WoW/Source/DB/Rec/MovieFileDataRec.h"
 #include "WoW/Source/DB/Rec/MovieRec.h"
@@ -1755,6 +1756,8 @@ void CGGameUI::InitializeFrameXML() {
     FrameScript_Destroy();
     FrameScript_Initialize(g_scriptProfileCVar->m_intValue);
     LoadScriptFunctions();
+    // After LoadScriptFunctions (stock BN* are globals by now) and before CreateEvents (Install signals nothing).
+    CoA::RealId::Bridge::Install();
     FrameScript_CreateEvents(g_scriptEvents, NUM_SCRIPT_EVENTS);
     CGGameUI::RegisterGameCVars();
     CGUIBindings::Initialize();

@@ -3,6 +3,15 @@
 local UI = _G.CoARealIDUI
 if type(UI) ~= "table" then return end
 
+-- The C++ bridge owns BN* when installed; a second Lua producer would double every read.
+local function BridgeActive()
+  if type(CoARealID) ~= "table" then return false end
+  local fn = CoARealID.NativeBridgeActive
+  if type(fn) ~= "function" then return false end
+  local ok, active = pcall(fn)
+  return ok and active == true
+end
+
 local COMPAT_NAMES = {
   "BNGetNumFriends",
   "BNGetFriendInfo",
@@ -194,6 +203,7 @@ overrides.BNGetToonInfo = function(friendIndex, toonIndex)
 end
 
 function UI.InstallCompat()
+  if BridgeActive() then return end
   if type(CoARealID) ~= "table" then return end
   if applied then
     -- A late stock re-registration would steal the names back; reclaim only those.
@@ -226,4 +236,13 @@ function UI.RestoreCompat()
   end
   saved = {}
   applied = false
+end
+
+-- Rollback hooks: name both for callers that drop compat wholesale or query it.
+function UI.RemoveCompat()
+  return UI.RestoreCompat()
+end
+
+function UI.CompatActive()
+  return applied == true and not BridgeActive()
 end
