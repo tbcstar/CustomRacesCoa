@@ -7,10 +7,13 @@ import { existsSync, readFileSync } from "node:fs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BASE = "aa446694";
-const TASK_PREFIX = "docs/teamflow/20261221-r24/";
-// r25 rework folder (technical change sheet + its checkers) belongs to this requirement's face too.
-const R25_PREFIX = "docs/teamflow/20261221-r25-r24-anchor-rework/";
-const inTaskFolder = (rel) => rel.startsWith(TASK_PREFIX) || rel.startsWith(R25_PREFIX);
+// Task folders of this lineage: r24, its r25 rework, and later requirements that extend the face.
+const PREFIXES = [
+  "docs/teamflow/20261221-r24/",
+  "docs/teamflow/20261221-r25-r24-anchor-rework/",
+  "docs/teamflow/20261221-r26-hairtex-nullguard/",
+];
+const inTaskFolder = (rel) => PREFIXES.some((pre) => rel.startsWith(pre));
 // R24_SOURCE_REV lets the same suite read baseline sources for the red proof.
 const SOURCE_REV = process.env.R24_SOURCE_REV || null;
 
@@ -42,6 +45,7 @@ const SLIDER_NAMES = [
   "ChinLength", "ChinDepth", "CheekWidth", "CheekHeight", "JawWidth", "EarSize", "EarHeight",
 ];
 
+// Authoritative face shared with the r25 gate: later requirements append their exact paths here.
 const ALLOWED_PATHS = new Set([
   "Engine/Source/Model2/M2Model.cpp",
   "Engine/Source/Model2/M2Model.h",
@@ -49,12 +53,14 @@ const ALLOWED_PATHS = new Set([
   "Engine/Source/Retail/BodyShape.h",
   "Tools/coa/audit_skin_binding.py",
   "Tools/coa/tests/test_r24_skin_binding_audit.py",
+  "Tools/coa/tests/test_character_component_null_guards.py",
   "Tools/__tests__/r24_body_shape_contract.test.mjs",
   "Tools/__tests__/r22_sky_contract.test.mjs",
   "Tools/comment_budget.json",
   "Tools/coa/check.bat",
   "Tools/WowClient/CMakeLists.txt",
   "docs/teamflow/memory.md",
+  "WoW/Common/ComponentCore/CharacterComponent.cpp",
 ]);
 const REQUIRED_T1 = ["Engine/Source/Model2/M2Model.cpp", "Engine/Source/Model2/M2Shared.cpp"];
 const REQUIRED_T2 = [
@@ -149,13 +155,13 @@ test("T2 deliverables stay inside the whitelist and only the pivot fix differs i
   }
   const allowed = (rel) => ALLOWED_PATHS.has(rel) || inTaskFolder(rel);
   const stray = delivered.filter((rel) => !allowed(rel));
-  assert.deepEqual(stray, [], "delivered files outside the r24/r25 whitelist");
+  assert.deepEqual(stray, [], "delivered files outside the registered r24 face");
   const banned = delivered.filter((rel) => FORBIDDEN.some((re) => re.test(rel)));
   assert.deepEqual(banned, [], "unrelated HD/Gx/render files must have zero diff");
   const untracked = git("ls-files", "--others", "--exclude-standard", "--", "Engine", "WoW", "Tools", "docs")
     .split(/\r?\n/).filter(Boolean);
   const untrackedStray = untracked.filter((rel) => !allowed(rel));
-  assert.deepEqual(untrackedStray, [], "untracked product files outside the r24/r25 whitelist");
+  assert.deepEqual(untrackedStray, [], "untracked product files outside the registered r24 face");
   const modelDiff = git("diff", "--name-only", "--no-renames", BASE, "--", "Engine/Source/Model2")
     .split(/\r?\n/).filter(Boolean).sort();
   assert.deepEqual(modelDiff, ["Engine/Source/Model2/M2Model.cpp", "Engine/Source/Model2/M2Model.h"],

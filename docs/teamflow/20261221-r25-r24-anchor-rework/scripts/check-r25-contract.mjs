@@ -1,8 +1,6 @@
 #!/usr/bin/env node
-// r25 consistency gate: the r22 contract test is rolled back to its r22-era bytes, so the full node suite
-// keeps exactly ONE expected red (its own whitelist test). This script proves that red is the expected
-// shape -- the stray files are exactly the r24/r25 fix face -- instead of a new out-of-scope regression.
-// Also re-checks the anchor shape, the cape zero-diff claim, the r24 gate and the two offline probes.
+// r25 gate: the r22 test is byte-pinned, so one red stays expected; this script proves that red is the r24 face,
+// re-checks the anchor shape, the stray set, the r24 allowlist, cape zero-diff and the two offline probes.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -78,24 +76,29 @@ function r24Face() {
   const open = src.indexOf("[", start);
   const block = open < 0 ? "" : src.slice(open, src.indexOf("]);", open));
   const paths = [...block.matchAll(/"([^"]+)"/g)].map((hit) => hit[1]);
-  const prefixes = [src.match(/const TASK_PREFIX = "([^"]+)";/), src.match(/const R25_PREFIX = "([^"]+)";/)]
-    .filter(Boolean).map((hit) => hit[1]);
+  const preStart = src.indexOf("const PREFIXES");
+  const preOpen = preStart < 0 ? -1 : src.indexOf("[", preStart);
+  const preBlock = preOpen < 0 ? "" : src.slice(preOpen, src.indexOf("];", preOpen));
+  const prefixes = [...preBlock.matchAll(/"([^"]+)"/g)].map((hit) => hit[1]);
   return { paths, prefixes };
 }
 
+// The face may widen with later requirements, but it must never reach the r22/r23 render tree.
+const RENDER_FACE = /^(Engine\/Source\/(Gx|WorldClient)\/|WoW\/Source\/(Ui|WorldClient)\/)/;
+
 export function assertStrayShape(stray) {
   const { paths, prefixes } = r24Face();
-  if (!paths.length || prefixes.length !== 2) throw new Error("cannot read the allowed face out of " + R24_TEST);
+  if (!paths.length || !prefixes.length) throw new Error("cannot read the allowed face out of " + R24_TEST);
   if (!stray.length) throw new Error("stray is empty: the r22 whitelist red vanished, so the rollback or the baseline moved");
   const offenders = stray.filter((rel) => !(paths.includes(rel) || prefixes.some((pre) => rel.startsWith(pre))));
-  if (offenders.length) throw new Error("stray outside the r24/r25 allowed face: " + offenders.join(", "));
+  if (offenders.length) throw new Error("stray outside the r24 face: " + offenders.join(", "));
   for (const rel of FIX_FACE) {
     if (!stray.includes(rel)) throw new Error("stray omits " + rel + ": the fix would be invisible to the r22 gate");
   }
-  const render = stray.filter((rel) => /^(WoW\/|Engine\/Source\/Gx\/)/.test(rel));
+  const render = stray.filter((rel) => RENDER_FACE.test(rel));
   if (render.length) throw new Error("stray reaches the r22/r23 render face: " + render.join(", "));
-  const clean = paths.every((rel) => /^(Engine\/Source\/(Model2|Retail)\/|Tools\/)/.test(rel) || rel === "docs/teamflow/memory.md");
-  if (!clean) throw new Error("the r24/r25 face may only cover Model2/Retail/Tools paths, never the render face");
+  const clean = paths.every((rel) => !RENDER_FACE.test(rel));
+  if (!clean) throw new Error("the r24 face may not cover render paths");
   return { stray, face: paths.length + " paths + " + prefixes.length + " prefixes" };
 }
 

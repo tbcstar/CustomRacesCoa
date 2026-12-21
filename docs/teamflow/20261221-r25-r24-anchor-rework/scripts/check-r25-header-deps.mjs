@@ -1,9 +1,6 @@
 #!/usr/bin/env node
-// r25 header-dependency gate (R25-QA-02). The T5 guard fixed CMake's /showIncludes prefix, so objects
-// compiled after it record project headers again. Objects compiled before it keep "#deps 0" until a
-// one-time full rebuild; after that rebuild only records that can never have project-header deps stay
-// at zero: TUs emptied by the x64 arch guard, .rc.res resources, and system-header-only TUs (ninja
-// records in-tree headers only). Any other zero-dep record is a blind spot and fails this gate.
+// r25 header-deps gate (R25-QA-02): after the T5 /showIncludes prefix fix, an object may record "#deps 0" only
+// when it can never have in-tree header deps -- x64 arch-guarded empties, .rc resources, system-header-only TUs.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
