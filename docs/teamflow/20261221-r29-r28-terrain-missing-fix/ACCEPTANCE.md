@@ -63,3 +63,10 @@
 离线验收全部通过：根因单行修复已证明落在最终构建物中，新增真实字节回归 3/3、r29 门禁 4/4 与自证 17 项全绿，r24–r28 门禁/测试同步且无新增红，架构与蓝图一致、无返工项。唯一条件是用户完成 §4 实机回填；若实机仍无地形/建筑，立即打回返修。
 
 验收结论：⚠️ 有条件通过
+
+## 7. 用户实机回填（2026-12-21 20:02）
+
+- 用户原话：「进游戏发现建筑、地形、树回来了」，并回填了 `D:\Game\ascension-live - 副本\Logs\WorldPerf.log`。
+- 20:02:26 行（map 1 at 10417 914 1319, farclip 397）：`a frame: 162 terrain chunks, 113 doodads, 4 building groups drawn, 12 tiles in range`（修复前为 0 / 0 / 0，12 tiles in range 不变）；47.5–48.0 fps，terrain 0.38 ms。
+- `terrain checks 0` 仍为 0：该计数只在 TerrainVisibility collecting（farClip >= 3500）时累加，本机 farclip 397 走非 collecting 路径，属预期，不作为失败判据。
+- 判定：A-11 通过（用户观察）；A-12 部分通过（terrain chunks / doodads / building groups 均 >0，terrain checks 不适用）。A-13 与 r26/r27/r28 回归路径仍待人工确认。
