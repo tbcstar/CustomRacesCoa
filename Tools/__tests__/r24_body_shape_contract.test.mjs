@@ -17,6 +17,7 @@ const PREFIXES = [
   "docs/teamflow/20261221-r29-r28-terrain-missing-fix/",
   "docs/teamflow/20261221-r30-vsync-default-off/",
   "docs/teamflow/20261221-r31-maxfps-defaults-300-60/",
+  "docs/teamflow/20261221-r32-display-device-fallback/",
 ];
 const inTaskFolder = (rel) => PREFIXES.some((pre) => rel.startsWith(pre));
 // R24_SOURCE_REV lets the same suite read baseline sources for the red proof.
@@ -100,6 +101,14 @@ const ALLOWED_PATHS = new Set([
   "Tools/__tests__/r30_vsync_default_off.test.mjs",
   // r31 maxFPS/maxFPSBk default values: only the two registration defaults change.
   "Tools/__tests__/r31_maxfps_defaults.test.mjs",
+  // r32 display-device fallback: pure policy module, its offline tests, GxLogFlush and console test wiring.
+  "CoA/Tests/CMakeLists.txt",
+  "CoA/Tests/DisplayFallbackPolicyTest.cpp",
+  "Engine/Source/Gx/Gx.h",
+  "Engine/Source/Gx/Gx.cpp",
+  "WoW/Source/ConsoleDevice/DisplayFallbackPolicy.h",
+  "WoW/Source/ConsoleDevice/DisplayFallbackPolicy.cpp",
+  "Tools/__tests__/r32_display_fallback_contract.test.mjs",
 ]);
 const REQUIRED_T1 = ["Engine/Source/Model2/M2Model.cpp", "Engine/Source/Model2/M2Shared.cpp"];
 const REQUIRED_T2 = [
@@ -109,14 +118,14 @@ const REQUIRED_T2 = [
 ];
 const FORBIDDEN = [
   /^Engine\/Source\/WorldClient\/HD\//,
-  /^(?!Engine\/Source\/Gx\/(?:CGxDevice\/(?:CGxDevice\.h|CGxDevice\.cpp)|CGxDeviceVulkan\/CGxDeviceVulkan\.cpp|CGxDeviceD3d9Ex\/CGxDeviceD3d9Ex\.cpp|CGxDeviceD3d\/CGxDeviceD3d\.cpp)$)Engine\/Source\/Gx\//,
+  /^(?!Engine\/Source\/Gx\/(?:CGxDevice\/(?:CGxDevice\.h|CGxDevice\.cpp)|CGxDeviceVulkan\/CGxDeviceVulkan\.cpp|CGxDeviceD3d9Ex\/CGxDeviceD3d9Ex\.cpp|CGxDeviceD3d\/CGxDeviceD3d\.cpp|Gx\.h|Gx\.cpp)$)Engine\/Source\/Gx\//,
   // BodyShape.h is no longer banned outright: r25 pins it to the twist anchor lines instead (see its own test).
   /HdFog|HdStages|Spirv\.inc|WorldFrame\.cpp|CapePhysics|hdPostfxFogRef/,
   /^(?!docs\/teamflow\/20261221-r23-hd-sky-fogfast-rework\/scripts\/check-r23-contract\.mjs$)docs\/teamflow\/2026(1220-r(19|20|21|22)|1221-r23)/,
   /^logs\//,
   /\.(out|log)$/,
-  // Tools/WowClient/CMakeLists.txt is the one allowed .txt source (Lumenveil link fix); other .txt stay banned.
-  /^(?!Tools\/WowClient\/CMakeLists\.txt$).*\.txt$/,
+  // Tools/WowClient/CMakeLists.txt (Lumenveil link fix) and CoA/Tests/CMakeLists.txt (r32 test wiring) are the allowed .txt sources; other .txt stay banned.
+  /^(?!Tools\/WowClient\/CMakeLists\.txt$|CoA\/Tests\/CMakeLists\.txt$).*\.txt$/,
 ];
 
 // Palette semantics: data m_indices are model-global; the shader uploads only min(boneCount, 75) boneCombos

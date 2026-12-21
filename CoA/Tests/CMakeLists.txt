@@ -37,6 +37,9 @@ add_test(NAME CoATests COMMAND CoATests)
 # only check that the bytes match the server's decoder.
 target_sources(CoATests PRIVATE ${CMAKE_SOURCE_DIR}/WoW/Source/WowServices/HwidTrailer.cpp)
 
+# CoATests links CoA, not Wow, so the pure display policy module is compiled in directly.
+target_sources(CoATests PRIVATE ${CMAKE_SOURCE_DIR}/WoW/Source/ConsoleDevice/DisplayFallbackPolicy.cpp)
+
 if (WIN32)
     target_link_libraries(CoATests PRIVATE advapi32 iphlpapi)
 endif ()

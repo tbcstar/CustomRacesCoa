@@ -21,8 +21,19 @@ const MEMORY = "docs/teamflow/memory.md";
 const R30_FACE = [CVAR, DETECT, DEVICE, TEST];
 const R31_TEST = "Tools/__tests__/r31_maxfps_defaults.test.mjs";
 const R31_TASK = "docs/teamflow/20261221-r31-maxfps-defaults-300-60/";
-const ALLOW_EXACT = new Set([...R30_FACE, MEMORY, R24_TEST, R23_GATE, R26_GATE, R29_GATE, R31_TEST]);
-const ALLOW_PREFIX = [TASK, R31_TASK];
+// r32 display-device fallback adds the pure policy module, its offline tests and GxLogFlush.
+const R32_FACE = [
+  "CoA/Tests/CMakeLists.txt",
+  "CoA/Tests/DisplayFallbackPolicyTest.cpp",
+  "Engine/Source/Gx/Gx.cpp",
+  "Engine/Source/Gx/Gx.h",
+  "WoW/Source/ConsoleDevice/ConsoleDetect.cpp",
+  "WoW/Source/ConsoleDevice/DisplayFallbackPolicy.cpp",
+  "WoW/Source/ConsoleDevice/DisplayFallbackPolicy.h",
+  "Tools/__tests__/r32_display_fallback_contract.test.mjs",
+];
+const ALLOW_EXACT = new Set([...R30_FACE, MEMORY, R24_TEST, R23_GATE, R26_GATE, R29_GATE, R31_TEST, ...R32_FACE]);
+const ALLOW_PREFIX = [TASK, R31_TASK, "docs/teamflow/20261221-r32-display-device-fallback/"];
 const REQUIRED = [...R30_FACE, MEMORY, GATE, R24_TEST, R23_GATE, R26_GATE, R29_GATE];
 const CLEAN_FACE = [...REQUIRED];
 const SELF_TEST = process.argv.includes("--self-test");

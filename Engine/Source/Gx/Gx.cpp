@@ -963,6 +963,10 @@ void GxLog(const char* format, ...) {
     va_end(args);
 }
 
+void GxLogFlush() {
+    SLogFlushAll();
+}
+
 // VERIFY: b49a76f0 manual
 // OFFSET: 0x00682200
 void GxLogCrashInfo(char* buffer, uint32_t size) {

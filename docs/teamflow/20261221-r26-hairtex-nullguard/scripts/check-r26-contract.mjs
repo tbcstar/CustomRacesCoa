@@ -76,8 +76,19 @@ const R30_FACE = [
 const R31_FACE = [
   "Tools/__tests__/r31_maxfps_defaults.test.mjs",
 ];
-const ALLOW_EXACT = new Set([CORE, PY_TEST, SELF, "docs/teamflow/memory.md", ...CLOSEOUT, ...R27_FACE, ...R28_FACE, ...R29_FACE, ...R30_FACE, ...R31_FACE]);
-const ALLOW_PREFIX = ["docs/teamflow/20261221-r26-hairtex-nullguard/", "docs/teamflow/20261221-r27-mpq-read-nonfatal/", "docs/teamflow/20261221-r28-r27-login-av-regression/", "docs/teamflow/20261221-r29-r28-terrain-missing-fix/", "docs/teamflow/20261221-r30-vsync-default-off/", "docs/teamflow/20261221-r31-maxfps-defaults-300-60/"];
+// r32 display-device fallback adds the pure policy module, its offline tests and GxLogFlush.
+const R32_FACE = [
+  "CoA/Tests/CMakeLists.txt",
+  "CoA/Tests/DisplayFallbackPolicyTest.cpp",
+  "Engine/Source/Gx/Gx.cpp",
+  "Engine/Source/Gx/Gx.h",
+  "WoW/Source/ConsoleDevice/ConsoleDetect.cpp",
+  "WoW/Source/ConsoleDevice/DisplayFallbackPolicy.cpp",
+  "WoW/Source/ConsoleDevice/DisplayFallbackPolicy.h",
+  "Tools/__tests__/r32_display_fallback_contract.test.mjs",
+];
+const ALLOW_EXACT = new Set([CORE, PY_TEST, SELF, "docs/teamflow/memory.md", ...CLOSEOUT, ...R27_FACE, ...R28_FACE, ...R29_FACE, ...R30_FACE, ...R31_FACE, ...R32_FACE]);
+const ALLOW_PREFIX = ["docs/teamflow/20261221-r26-hairtex-nullguard/", "docs/teamflow/20261221-r27-mpq-read-nonfatal/", "docs/teamflow/20261221-r28-r27-login-av-regression/", "docs/teamflow/20261221-r29-r28-terrain-missing-fix/", "docs/teamflow/20261221-r30-vsync-default-off/", "docs/teamflow/20261221-r31-maxfps-defaults-300-60/", "docs/teamflow/20261221-r32-display-device-fallback/"];
 const REQUIRED = [CORE, PY_TEST, SELF];
 
 const failures = [];
@@ -252,7 +263,7 @@ function checkCvarDefaultChange() {
 
 function checkRenderZeroDiff() {
   // The r28 face is the only negative exemption; every other HD/Gx path stays zero-diff.
-  const hits = changedPaths(BASE).filter((rel) => ZERO_DIFF_PREFIX.some((re) => re.test(rel)) && !R28_FACE.includes(rel));
+  const hits = changedPaths(BASE).filter((rel) => ZERO_DIFF_PREFIX.some((re) => re.test(rel)) && !R28_FACE.includes(rel) && !R32_FACE.includes(rel));
   if (hits.length) fail("render/HD zero diff", hits.join(", "));
   else pass("render/HD zero diff", "no HD shader / Gx path touched");
 }
