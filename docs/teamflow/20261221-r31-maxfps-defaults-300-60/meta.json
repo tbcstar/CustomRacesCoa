@@ -1,0 +1,7 @@
+{
+  "reqId": "req-31",
+  "runId": "tf-mxx9lw86-80vqk3",
+  "title": "用户要求把客户端默认最大前台帧数 maxFPS 和最大后台帧数 maxFPSBk 的默认值改为 300 和 60，并和刚完成的 r30（gxVSync 默认关闭",
+  "mode": "patch",
+  "createdAt": 1797856949345
+}

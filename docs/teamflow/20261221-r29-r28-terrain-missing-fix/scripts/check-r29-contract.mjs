@@ -25,10 +25,13 @@ const R30_FACE = [
   "WoW/Source/ConsoleDevice/ConsoleDetect.cpp",
   "Tools/__tests__/r30_vsync_default_off.test.mjs",
 ];
-const ALLOW_EXACT = new Set([MAP_AREA, TEST, MEMORY, R27_GATE, R26_GATE, R24_TEST, R23_GATE, PY_TEST, ...R30_FACE]);
-const ALLOW_PREFIX = [TASK, "docs/teamflow/20261221-r30-vsync-default-off/"];
+const R31_FACE = [
+  "Tools/__tests__/r31_maxfps_defaults.test.mjs",
+];
+const ALLOW_EXACT = new Set([MAP_AREA, TEST, MEMORY, R27_GATE, R26_GATE, R24_TEST, R23_GATE, PY_TEST, ...R30_FACE, ...R31_FACE]);
+const ALLOW_PREFIX = [TASK, "docs/teamflow/20261221-r30-vsync-default-off/", "docs/teamflow/20261221-r31-maxfps-defaults-300-60/"];
 const REQUIRED = [MAP_AREA, TEST, GATE, MEMORY];
-const CLEAN_FACE = [MAP_AREA, TEST, GATE, MEMORY, R27_GATE, R26_GATE, R24_TEST, R23_GATE, PY_TEST, ...R30_FACE];
+const CLEAN_FACE = [MAP_AREA, TEST, GATE, MEMORY, R27_GATE, R26_GATE, R24_TEST, R23_GATE, PY_TEST, ...R30_FACE, ...R31_FACE];
 
 const SELF_TEST = process.argv.includes("--self-test");
 const failures = [];

@@ -29,7 +29,10 @@
 
 - 20261221-r30 垂直同步默认关闭：gxVSync 注册默认 "0"；ConsoleDetect s_formats 七条与 s_desktopFormat/s_fallbackFormat 的 CGxFormat 第 6 参全为 0，避免首次/hwDetect/hwChanged 时 SetGxCVars 把默认写回 1；hwDetect/hwChanged 复位分支在 SetGxCVars 前用 CVar::Lookup("gxVSync") 读回当前值恢复显式 Config.wtf gxVSync=1（与 window/maximize 同模式；s_cvGxVSync 是文件内 static，不复用）。运行时回调/SetGxCVars/Update 与游戏内复选框语义不变。离线契约 Tools/__tests__/r30_vsync_default_off.test.mjs、门禁 docs/teamflow/20261221-r30-vsync-default-off/scripts/check-r30-contract.mjs；48→170fps 待人工实机验证。
 
+- 20261221-r31 帧率上限默认值：WoW/Source/ConsoleDevice/ConsoleDevice_CVar.cpp 的 maxFPS 注册默认 200→300、maxFPSBk 30→60（仅改默认字符串；CVGxMaxFPS*Callback 的 SStrToInt/≤6 归 8/Set 回调路径、GxSetMaxFPS*/GxGetMaxFPS*→CGxDevice::WaitForFPSCap 链条不动）；SetGxCVars 不写 maxFPS/maxFPSBk，hwDetect 复位不会覆盖 Config.wtf 的显式值；r30 gxVSync 默认 0 保持。离线契约 Tools/__tests__/r31_maxfps_defaults.test.mjs、门禁 docs/teamflow/20261221-r31-maxfps-defaults-300-60/scripts/check-r31-contract.mjs（BASE 943e84f9）；真实帧率待人工实机验证。
+
 ## 待办
+- 待办（待人工实机）：r31 帧率上限默认值（maxFPS=300 / maxFPSBk=60）已落码并过离线门禁（r30 gxVSync 默认 0 保持）：请用无显式 maxFPS/maxFPSBk 的新配置验证游戏内默认上限 300、切后台 60、显式 Config.wtf 值仍优先；与 r30 同轮实机回填，未回填不得写实机通过。
 - 待办（待人工实机）：r30 垂直同步默认关闭（gxVSync 默认 0）：请用新构建验证新配置/未写 gxVSync 时默认不限帧（不再是 48fps）、显式 gxVSync=1 仍锁同步、游戏内复选框可切回开，并回填实机帧数；未回填不得写实机通过。
 - 待办（未开始）：r27 资源读取降级——技术变更单已出（P0 `SFileReadFile` 去致命 / P1 异步失败清零 / P2 ADT 空判+图块护栏），dev 落码后待 QA 复验并实机回填：复现路径（小队加入副本 4 机器人）不再崩、Error.txt 无新 0x85100086、缺贴图显示实心默认色/空图块、`MissingFiles` 出现资源名+来源 MPQ、正常资源零差异；未回填不得写已修复。
 - 待办（待人工实机）：r26 dev 已落（第二轮按 QA R26-QA-01/02 返工：记录改走 `ComponentGetSectionsRecord`、`LoadBaseVariation` 的 destroy 移到判空之后）并过离线门禁，待 QA 复验后实机回填：镜像数据到达不崩且有 hole 日志、正常外观零差异、机器人排本复现路径、重登/切模型一致；未回填一律不得写已修复。

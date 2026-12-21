@@ -72,8 +72,12 @@ const R30_FACE = [
   "WoW/Source/ConsoleDevice/ConsoleDetect.cpp",
   "Tools/__tests__/r30_vsync_default_off.test.mjs",
 ];
-const ALLOW_EXACT = new Set([CORE, PY_TEST, SELF, "docs/teamflow/memory.md", ...CLOSEOUT, ...R27_FACE, ...R28_FACE, ...R29_FACE, ...R30_FACE]);
-const ALLOW_PREFIX = ["docs/teamflow/20261221-r26-hairtex-nullguard/", "docs/teamflow/20261221-r27-mpq-read-nonfatal/", "docs/teamflow/20261221-r28-r27-login-av-regression/", "docs/teamflow/20261221-r29-r28-terrain-missing-fix/", "docs/teamflow/20261221-r30-vsync-default-off/"];
+// r31 maxFPS/maxFPSBk defaults land on the same CVar registration lines plus its source contract test.
+const R31_FACE = [
+  "Tools/__tests__/r31_maxfps_defaults.test.mjs",
+];
+const ALLOW_EXACT = new Set([CORE, PY_TEST, SELF, "docs/teamflow/memory.md", ...CLOSEOUT, ...R27_FACE, ...R28_FACE, ...R29_FACE, ...R30_FACE, ...R31_FACE]);
+const ALLOW_PREFIX = ["docs/teamflow/20261221-r26-hairtex-nullguard/", "docs/teamflow/20261221-r27-mpq-read-nonfatal/", "docs/teamflow/20261221-r28-r27-login-av-regression/", "docs/teamflow/20261221-r29-r28-terrain-missing-fix/", "docs/teamflow/20261221-r30-vsync-default-off/", "docs/teamflow/20261221-r31-maxfps-defaults-300-60/"];
 const REQUIRED = [CORE, PY_TEST, SELF];
 
 const failures = [];
@@ -212,22 +216,38 @@ function checkCoreZeroDiff() {
   else pass("core zero diff", ZERO_DIFF.length + " files vs " + BASE);
 }
 
-// r30 intentionally flips one registration default (gxVSync 1 -> 0); every other CVar::Register line stays byte-identical.
+// r30/r31 intentionally move three registration defaults only: gxVSync 1 -> 0, maxFPS 200 -> 300, maxFPSBk 30 -> 60.
+const CVAR_DEFAULT_MOVES = [
+  ['    s_cvGxVSync = CVar::Register("gxVSync", "vsync on or off", 3, "1", CVGxVSyncCallback, CATEGORY_GRAPHICS, false, nullptr, false);',
+   '    s_cvGxVSync = CVar::Register("gxVSync", "vsync on or off", 3, "0", CVGxVSyncCallback, CATEGORY_GRAPHICS, false, nullptr, false);'],
+  ['    s_cvMaxFPS = CVar::Register("maxFPS", "Set FPS limit", 1, "200", CVGxMaxFPSCallback, CATEGORY_GRAPHICS, false, nullptr, false);',
+   '    s_cvMaxFPS = CVar::Register("maxFPS", "Set FPS limit", 1, "300", CVGxMaxFPSCallback, CATEGORY_GRAPHICS, false, nullptr, false);'],
+  ['    s_cvMaxFPSBk = CVar::Register("maxFPSBk", "Set background FPS limit", 1, "30", CVGxMaxFPSBkCallback, CATEGORY_GRAPHICS, false, nullptr, false);',
+   '    s_cvMaxFPSBk = CVar::Register("maxFPSBk", "Set background FPS limit", 1, "60", CVGxMaxFPSBkCallback, CATEGORY_GRAPHICS, false, nullptr, false);'],
+];
+
 function cvarRegistrationProblems(diffText) {
   const touched = diffText.replace(/\r/g, "").split("\n").filter((line) => /^[-+]/.test(line) && !/^(---|\+\+\+)/.test(line) && /CVar::Register\(/.test(line));
   if (!touched.length) return [];
-  const gxOld = '-    s_cvGxVSync = CVar::Register("gxVSync", "vsync on or off", 3, "1", CVGxVSyncCallback, CATEGORY_GRAPHICS, false, nullptr, false);';
-  const gxNew = gxOld.replace(/^-/, '+').replace('3, "1",', '3, "0",');
-  const minus = touched.filter((line) => line.startsWith('-'));
-  const plus = touched.filter((line) => line.startsWith('+'));
-  if (touched.length === 2 && minus[0].slice(1).trim() === gxOld.slice(1).trim() && plus[0].slice(1).trim() === gxNew.slice(1).trim()) return [];
-  return [touched.length + " CVar::Register line(s) changed beyond the gxVSync default 1 -> 0: " + touched[0].trim().slice(0, 110)];
+  const minus = touched.filter((line) => line.startsWith('-')).map((line) => line.slice(1));
+  const plus = touched.filter((line) => line.startsWith('+')).map((line) => line.slice(1));
+  if (minus.length === plus.length) {
+    const unused = new Set(CVAR_DEFAULT_MOVES.map((_, index) => index));
+    let matched = true;
+    for (let i = 0; i < minus.length; i++) {
+      const hit = [...unused].find((index) => CVAR_DEFAULT_MOVES[index][0] === minus[i] && CVAR_DEFAULT_MOVES[index][1] === plus[i]);
+      if (hit === undefined) { matched = false; break; }
+      unused.delete(hit);
+    }
+    if (matched) return [];
+  }
+  return [touched.length + " CVar::Register line(s) changed beyond the three allowed default moves: " + touched[0].trim().slice(0, 110)];
 }
 
 function checkCvarDefaultChange() {
   const problems = cvarRegistrationProblems(git("diff", BASE, "--", "WoW/Source/ConsoleDevice/ConsoleDevice_CVar.cpp"));
-  if (problems.length) fail("cvar defaults: only gxVSync 1 -> 0", problems.join("; "));
-  else pass("cvar defaults: only gxVSync 1 -> 0", "no other CVar::Register line touched");
+  if (problems.length) fail("cvar defaults: only gxVSync/maxFPS/maxFPSBk moves", problems.join("; "));
+  else pass("cvar defaults: only gxVSync/maxFPS/maxFPSBk moves", "no other CVar::Register line touched");
 }
 
 function checkRenderZeroDiff() {
@@ -267,6 +287,10 @@ function selfTest(src) {
   })() : null;
   const gxOld = '    s_cvGxVSync = CVar::Register("gxVSync", "vsync on or off", 3, "1", CVGxVSyncCallback, CATEGORY_GRAPHICS, false, nullptr, false);';
   const gxNew = gxOld.replace('3, "1",', '3, "0",');
+  const fpsOld = '    s_cvMaxFPS = CVar::Register("maxFPS", "Set FPS limit", 1, "200", CVGxMaxFPSCallback, CATEGORY_GRAPHICS, false, nullptr, false);';
+  const fpsNew = fpsOld.replace('1, "200",', '1, "300",');
+  const fpBkOld = '    s_cvMaxFPSBk = CVar::Register("maxFPSBk", "Set background FPS limit", 1, "30", CVGxMaxFPSBkCallback, CATEGORY_GRAPHICS, false, nullptr, false);';
+  const fpBkNew = fpBkOld.replace('1, "30",', '1, "60",');
   const cases = [
     ["clean source", () => GUARDED.every(([, signature]) => guardProblems(signature, src).length === 0) && keepRecProblems(src).length === 0],
     ["missing !rec guard", () => hair !== null && bodyProblems(hair.replace("if (!rec) {", "if (false) {")).length > 0],
@@ -283,6 +307,11 @@ function selfTest(src) {
     ["r30 cvar default-only diff accepted", () => cvarRegistrationProblems("-" + gxOld + "\n+" + gxNew + "\n").length === 0],
     ["r30 cvar stray registration rejected", () => cvarRegistrationProblems("-" + gxOld + "\n+" + gxNew + "\n-    s_cvGxOther = CVar::Register(\"gxOther\", \"x\", 0, \"1\", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);\n+    s_cvGxOther = CVar::Register(\"gxOther\", \"x\", 0, \"0\", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);\n").length > 0],
     ["r30 cvar stray option change rejected", () => cvarRegistrationProblems("-" + gxOld + "\n+" + gxNew.replace('3, "0",', '2, "0",') + "\n").length > 0],
+    ["r31 face accepted", () => allowProblems([...REQUIRED, ...R31_FACE]).length === 0],
+    ["r31 cvar maxFPS/maxFPSBk default-only diff accepted", () => cvarRegistrationProblems("-" + fpsOld + "\n+" + fpsNew + "\n-" + fpBkOld + "\n+" + fpBkNew + "\n").length === 0],
+    ["r31 combined three-default diff accepted", () => cvarRegistrationProblems("-" + gxOld + "\n+" + gxNew + "\n-" + fpsOld + "\n+" + fpsNew + "\n-" + fpBkOld + "\n+" + fpBkNew + "\n").length === 0],
+    ["r31 cvar wrong maxFPS value rejected", () => cvarRegistrationProblems("-" + fpsOld + "\n+" + fpsNew.replace('"300"', '"240"') + "\n").length > 0],
+    ["r31 cvar stray maxFPSBk option change rejected", () => cvarRegistrationProblems("-" + fpBkOld + "\n+" + fpBkNew.replace('1, "60",', '0, "60",') + "\n").length > 0],
     ["allow-list accepts the fix face", () => allowProblems(REQUIRED).length === 0],
   ];
   for (const [label, run] of cases) {

@@ -44,6 +44,7 @@ const ALLOW_DESCENDANT_DIRS = [
   'docs/teamflow/20261221-r28-r27-login-av-regression/',
   'docs/teamflow/20261221-r29-r28-terrain-missing-fix/',
   'docs/teamflow/20261221-r30-vsync-default-off/',
+  'docs/teamflow/20261221-r31-maxfps-defaults-300-60/',
 ];
 const ALLOW_DESCENDANT_FILES = new Set([
   'CoA/Source/Modules/AttachFixes.cpp',
@@ -67,6 +68,7 @@ const ALLOW_DESCENDANT_FILES = new Set([
   'Tools/__tests__/r28_gxlog_noinline.test.mjs',
   'Tools/__tests__/r29_terrain_mver_contract.test.mjs',
   'Tools/__tests__/r30_vsync_default_off.test.mjs',
+  'Tools/__tests__/r31_maxfps_defaults.test.mjs',
   'WoW/Source/ConsoleDevice/ConsoleDevice.cpp',
   'WoW/Source/ConsoleDevice/ConsoleDevice_CVar.cpp',
   'WoW/Source/ConsoleDevice/ConsoleDetect.cpp',
