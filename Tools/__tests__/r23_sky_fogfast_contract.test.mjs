@@ -78,7 +78,7 @@ test('r23 sky diagnostics: SkyDiagText fields, FNV-1a64 SkyPS hash, hdSkyDiag on
   assert.match(sky, /case StateFailed: return "failed";/);
   assert.match(sky, /"%016llx"/);
   assert.match(sky, /char hash\[20\] = "none";/);
-  assert.match(sky, /CGxDevice::Log\("hdSkyDiag %s\\n", text\);/);
+  assert.match(sky, /CGxDevice::Log\("hdSkyDiag %s\\n", static_cast<const char\*>\(text\)\);/);
   assert.equal((sky.match(/"hdSkyDiag /g) || []).length, 1);
   assert.match(sky, /if \(mode == s_diagMode && state == s_diagState && havePs == s_diagHavePs && ps == s_diagPs\) return;/);
   assert.match(sky, /if \(pass == HD::SkyPass_Dome\) LogSkyDiag\(\);/);

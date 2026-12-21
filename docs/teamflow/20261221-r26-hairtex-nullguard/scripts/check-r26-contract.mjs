@@ -49,8 +49,20 @@ const R27_FACE = [
   "Tools/coa/tests/test_sfile_read_nonfatal.py",
   "Tools/comment_budget.json",
 ];
-const ALLOW_EXACT = new Set([CORE, PY_TEST, SELF, "docs/teamflow/memory.md", ...CLOSEOUT, ...R27_FACE]);
-const ALLOW_PREFIX = ["docs/teamflow/20261221-r26-hairtex-nullguard/", "docs/teamflow/20261221-r27-mpq-read-nonfatal/"];
+// r28 login-av regression lands on the shared Gx log boundary, its HdSky call cast, and the gates that re-pin it.
+const R28_FACE = [
+  "Engine/Source/Gx/CGxDevice/CGxDevice.cpp",
+  "Engine/Source/Gx/CGxDevice/CGxDevice.h",
+  "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.cpp",
+  "Engine/Source/Gx/CGxDeviceD3d9Ex/CGxDeviceD3d9Ex.cpp",
+  "Engine/Source/Gx/CGxDeviceD3d/CGxDeviceD3d.cpp",
+  "WoW/Source/WorldClient/HD/HdSky.cpp",
+  "Tools/__tests__/r23_sky_fogfast_contract.test.mjs",
+  "Tools/__tests__/r28_gxlog_noinline.test.mjs",
+  "docs/teamflow/20261221-r23-hd-sky-fogfast-rework/scripts/check-r23-contract.mjs",
+];
+const ALLOW_EXACT = new Set([CORE, PY_TEST, SELF, "docs/teamflow/memory.md", ...CLOSEOUT, ...R27_FACE, ...R28_FACE]);
+const ALLOW_PREFIX = ["docs/teamflow/20261221-r26-hairtex-nullguard/", "docs/teamflow/20261221-r27-mpq-read-nonfatal/", "docs/teamflow/20261221-r28-r27-login-av-regression/"];
 const REQUIRED = [CORE, PY_TEST, SELF];
 
 const failures = [];
@@ -197,7 +209,8 @@ function checkCvarZeroDiff() {
 }
 
 function checkRenderZeroDiff() {
-  const hits = changedPaths(BASE).filter((rel) => ZERO_DIFF_PREFIX.some((re) => re.test(rel)));
+  // The r28 face is the only negative exemption; every other HD/Gx path stays zero-diff.
+  const hits = changedPaths(BASE).filter((rel) => ZERO_DIFF_PREFIX.some((re) => re.test(rel)) && !R28_FACE.includes(rel));
   if (hits.length) fail("render/HD zero diff", hits.join(", "));
   else pass("render/HD zero diff", "no HD shader / Gx path touched");
 }
@@ -239,6 +252,8 @@ function selfTest(src) {
     ["guard after deref", () => moved !== null && bodyProblems(moved).length > 0],
     ["unguarded keepRec", () => keepRecProblems(src.replace("if (keepRec && ComponentFlagsMatch(keepRec->m_flags, selection)) {", "if (ComponentFlagsMatch(keepRec->m_flags, selection)) {")).length > 0],
     ["stray change", () => allowProblems(["WoW/Source/WorldClient/HD/HdFog.cpp"]).length > 0],
+    ["stray Gx file still banned", () => allowProblems(["Engine/Source/Gx/CGxDeviceVulkan/Other.cpp"]).length > 0],
+    ["r28 face accepted", () => allowProblems([...REQUIRED, ...R28_FACE]).length === 0],
     ["allow-list accepts the fix face", () => allowProblems(REQUIRED).length === 0],
   ];
   for (const [label, run] of cases) {

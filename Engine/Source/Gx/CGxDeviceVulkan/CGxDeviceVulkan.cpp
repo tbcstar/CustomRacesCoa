@@ -1,9 +1,6 @@
 // The Vulkan backend: construction, the device lifecycle (create, set format, destroy), the gamma
-// ramp and the crash-log lines. The window is CGxDeviceVulkanWindow.cpp, the caps
-// CGxDeviceVulkanCaps.cpp, the frame CGxDeviceVulkanScene.cpp, the pools CGxDeviceVulkanPool.cpp,
-// the textures CGxDeviceVulkanTexture.cpp, the shaders CGxDeviceVulkanShader.cpp, the draw
-// CGxDeviceVulkanDraw.cpp, the render targets CGxDeviceVulkanTarget.cpp, the queries
-// CGxDeviceVulkanQuery.cpp, the cursor CGxDeviceVulkanCursor.cpp, the rest CGxDeviceVulkanStubs.cpp.
+// ramp and the crash-log lines. The window is CGxDeviceVulkanWindow.cpp, the caps CGxDeviceVulkanCaps.cpp, the frame CGxDeviceVulkanScene.cpp, the pools CGxDeviceVulkanPool.cpp, the textures CGxDeviceVulkanTexture.cpp, the sh
+// aders CGxDeviceVulkanShader.cpp, the draw CGxDeviceVulkanDraw.cpp, the render targets CGxDeviceVulkanTarget.cpp, the queries CGxDeviceVulkanQuery.cpp, the cursor CGxDeviceVulkanCursor.cpp, the rest CGxDeviceVulkanStubs.cpp.
 #include <cstdint>
 #include <cstring>
 #include <new>
@@ -46,9 +43,8 @@ CGxDevice* CreateCGxDeviceVulkan() {
     return new (mem) CGxDeviceVulkan();
 }
 
-// Mirrors CGxDeviceD3d::CGxDeviceD3d (0x0068DE70): the API tag, the colour order the engine swizzles
-// vertex colours to (D3D's ARGB, which is what the B8G8R8A8 swapchain and the D3DCOLOR vertex fetch
-// expect), the stream pools.
+// Mirrors CGxDeviceD3d::CGxDeviceD3d (0x0068DE70): the API tag, the colour order the engine swizzles vertex colou
+// rs to (D3D's ARGB, which is what the B8G8R8A8 swapchain and the D3DCOLOR vertex fetch expect), the stream pools.
 CGxDeviceVulkan::CGxDeviceVulkan() {
     this->m_api = GxApi_Vulkan;
     this->m_hwnd = nullptr;
@@ -103,7 +99,7 @@ int32_t CGxDeviceVulkan::DeviceCreate(GxWindowProc windowProc, const CGxFormat& 
 
     if (!this->m_hwndClass) {
         char* error = OsGetLastErrorStr();
-        CGxDevice::Log("CGxDeviceVulkan::DeviceCreate(): RegisterClassExA() failed: %s", error);
+        CGxDevice::Log("CGxDeviceVulkan::DeviceCreate(): RegisterClassExA() failed: %s", static_cast<const char*>(error));
         OsFreeLastErrorStr(error);
         this->DeviceDestroy();
         return 0;
@@ -147,9 +143,8 @@ void CGxDeviceVulkan::DeviceDestroy() {
     }
 }
 
-// Mirrors CGxDeviceD3d::DeviceSetFormat (0x006904D0): a new window for the new format. The Vulkan
-// instance and device survive the window, and with them the pools' buffers and the pipelines; the
-// surface and the swapchain are rebuilt on the new window.
+// Mirrors CGxDeviceD3d::DeviceSetFormat (0x006904D0): a new window for the new format. The Vulkan instance and device survive
+// the window, and with them the pools' buffers and the pipelines; the surface and the swapchain are rebuilt on the new window.
 int32_t CGxDeviceVulkan::DeviceSetFormat(const CGxFormat& format) {
     CGxDevice::Log("CGxDeviceVulkan::DeviceSetFormat():");
     this->Log(format);
@@ -176,9 +171,8 @@ int32_t CGxDeviceVulkan::DeviceSetFormat(const CGxFormat& format) {
     return 0;
 }
 
-// The Vulkan half of CGxDeviceD3d::ICreateD3dDevice (0x0068F3D0): the context on the window, the
-// draw path, then the caps, the defaults, the gamma ramp and the cursor, as D3D does once its device
-// exists.
+// The Vulkan half of CGxDeviceD3d::ICreateD3dDevice (0x0068F3D0): the context on the window, the draw
+// path, then the caps, the defaults, the gamma ramp and the cursor, as D3D does once its device exists.
 int32_t CGxDeviceVulkan::ICreateVulkan(const CGxFormat& format) {
     // Validation is a developer switch: GX_VULKAN_VALIDATION=1 in the environment asks for the
     // Khronos layer; a layer that is not installed is a log line, not a failure.
@@ -226,10 +220,8 @@ int32_t CGxDeviceVulkan::ICreateVulkan(const CGxFormat& format) {
     return 1;
 }
 
-// Device memory, the textures, the translated shaders' manifest and modules, the pipelines, the
-// present pass and the queries, once the VkDevice exists. Without them the pools answer locks with
-// the engine's emergency memory, the textures stay pending and nothing reaches the window. The
-// manifest is looked for once per device: without it only the backend's own programs draw.
+// Builds device memory, textures, shaders, pipelines, present and queries once VkDevice exists; otherwise pools use emergency memory and nothing draws.
+// The shader manifest is tried once per device (see docs/2026-12-18-vulkan-startup-crash.md).
 void CGxDeviceVulkan::ICreateDrawPath() {
     if (this->m_drawPath || !context::Live()) {
         return;
@@ -284,10 +276,8 @@ void CGxDeviceVulkan::IReleaseVulkanWindow() {
     this->m_context = 0;
 }
 
-// Everything, in reverse order of creation: the frame's swapchain objects (which waits for the
-// device, and drops the present pass's framebuffers), the pools' buffers and the textures' images,
-// the frame's own objects (the retired ones with them), the pipelines, the present pass, the
-// queries, the shader modules, the textures' table, device memory, the context, the manifest.
+// Everything, in reverse order of creation: the frame's swapchain objects (which waits for the device, and drops the present pass's framebuffers), the pools' buffers and the textures' imag
+// es, the frame's own objects (the retired ones with them), the pipelines, the present pass, the queries, the shader modules, the textures' table, device memory, the context, the manifest.
 void CGxDeviceVulkan::IDestroyVulkan() {
     this->ICursorDestroy();
     frame::ReleaseSwapchain();
@@ -311,9 +301,8 @@ void CGxDeviceVulkan::IDestroyVulkan() {
     this->m_vulkanPending = 0;
 }
 
-// The engine half of CGxDeviceD3d::IStateSetD3DDefaults (0x006A3A60): every render state marked for
-// re-send, the vertex streams and the index buffer dirty, the lights reset, the shader constants
-// cleared.
+// The engine half of CGxDeviceD3d::IStateSetD3DDefaults (0x006A3A60): every render state marked for re
+// -send, the vertex streams and the index buffer dirty, the lights reset, the shader constants cleared.
 void CGxDeviceVulkan::IStateSetDefaults() {
     this->IRsForceUpdate();
     this->IRsSync(0);
@@ -327,9 +316,8 @@ void* CGxDeviceVulkan::DeviceWindow() {
     return this->m_hwnd;
 }
 
-// Mirrors CGxDeviceD3d::DeviceSetGamma (0x0068E4C0 / 0x0069FE80): the base keeps the ramp; the
-// present pass applies it to the frame it shows, in fullscreen only, as D3D's SetGammaRamp applies
-// to a fullscreen swap chain alone.
+// Mirrors CGxDeviceD3d::DeviceSetGamma (0x0068E4C0 / 0x0069FE80): the base keeps the ramp; the present pass appli
+// es it to the frame it shows, in fullscreen only, as D3D's SetGammaRamp applies to a fullscreen swap chain alone.
 void CGxDeviceVulkan::DeviceSetGamma(float gamma) {
     CGxDevice::DeviceSetGamma(gamma);
     present::SetGamma(this->m_gammaRamp.m_red, this->m_gammaRamp.m_green, this->m_gammaRamp.m_blue, !this->IDevIsWindowed());

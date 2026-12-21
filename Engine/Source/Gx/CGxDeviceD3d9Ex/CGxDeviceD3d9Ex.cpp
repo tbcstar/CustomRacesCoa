@@ -918,10 +918,8 @@ void CGxDeviceD3d9Ex::DeviceUnk83(uint32_t a, uint32_t b) {
 // CoA64: INTZ -- a depth-stencil texture format (24-bit depth, 8-bit stencil) that can also be sampled.
 static const D3DFORMAT s_worldDepthFormat = static_cast<D3DFORMAT>(MAKEFOURCC('I', 'N', 'T', 'Z'));
 
-// CoA64: the device can render the world into a back-buffer-format colour texture with an INTZ depth texture. INTZ
-// has 24 depth bits, so only a 24-bit default depth buffer (the present parameters' AutoDepthStencilFormat) gives
-// identical depth test results. Asked once per device; IReleaseD3dResources (before every reset or destroy) forgets the
-// answer so the recreated device is asked again.
+// CoA64: the device can render the world into a back-buffer-format colour texture with an INTZ depth texture. INTZ has 24 depth bits, so only a 24-bit default depth buffer (the present parameters'
+// AutoDepthStencilFormat) gives identical depth test results. Asked once per device; IReleaseD3dResources (before every reset or destroy) forgets the answer so the recreated device is asked again.
 bool CGxDeviceD3d9Ex::WorldTargetSupported() {
     if (!this->m_d3d) {
         return false;
@@ -936,10 +934,8 @@ bool CGxDeviceD3d9Ex::WorldTargetSupported() {
     return this->m_worldTargetSupported != 0;
 }
 
-// CoA64: creates (or reuses, same size) the world colour + INTZ depth textures and swaps their surfaces in as the
-// default surfaces, so the engine's nullptr render target binds them. Already begun: no-op (true). Returns false and
-// changes nothing when the device cannot (no context, multisampled back buffer, creation failure).
-// Every Begin seeds the world colour from the back buffer and clears the world depth / stencil.
+// CoA64: creates (or reuses, same size) the world colour + INTZ depth textures and swaps their surfaces in as the default surfaces, so the engine's nullptr render target binds them.
+// Already begun: no-op (true). Returns false and changes nothing when the device cannot (no context, multisampled back buffer, creation failure). Every Begin seeds the world colour from the back buffer and clears the world depth / stencil.
 bool CGxDeviceD3d9Ex::WorldTargetBegin(uint32_t width, uint32_t height) {
     if (this->m_worldTargetBegun) {
         return true;
@@ -966,13 +962,8 @@ bool CGxDeviceD3d9Ex::WorldTargetBegin(uint32_t width, uint32_t height) {
         this->m_worldTargetHeight = height;
     }
 
-    // CoA64: seed the world colour with the back buffer's current contents (1:1, clamped to both) and clear the world
-    // depth to 1.0 / stencil to 0, so the copied-back image does not depend on how the world clears its targets.
-    // SetRenderTarget resets the D3D viewport and scissor rect to the full world target, so the clear covers all of it;
-    // IWorldTargetApply below binds the final surfaces and marks both dirty.
-    // CoA64: a world target of another size than the window (the world renders at another size, WorldRenderSizeBegin
-    // follows) is seeded with the window's part of the back buffer stretched over all of it (linear), as WorldTargetEnd
-    // stretches it back.
+    // CoA64: seed the world colour with the back buffer's current contents (1:1, clamped to both) and clear the world depth to 1.0 / stencil to 0, so the copied-back image does not depend on how the world clears its targets. SetRenderTarget resets the D3D viewport and scissor rect to the full world target, so the clear covers all of it; IWorldTargetApply below binds the final surfaces and marks both dirty.
+    // CoA64: a world target of another size than the window (the world renders at another size, WorldRenderSizeBegin follows) is seeded with the window's part of the back buffer stretched over all of it (linear), as WorldTargetEnd stretches it back.
     D3DSURFACE_DESC backBufferDesc;
 
     if (SUCCEEDED(this->m_defColorSurface->GetDesc(&backBufferDesc))) {
@@ -1013,12 +1004,8 @@ bool CGxDeviceD3d9Ex::WorldTargetBegin(uint32_t width, uint32_t height) {
     return true;
 }
 
-// CoA64: restores the original default surfaces and copies the world colour to the back buffer rect (back-buffer
-// pixels). A world texture of the rect's size is copied 1:1 (the rect clamped to the world texture and the back
-// buffer); any other size (the world rendered at another size) is stretched over the rect with linear filtering (the
-// rect clamped to the back buffer, the source cut in proportion). Not begun: no-op. False when the copy-back failed
-// (GetDesc / StretchRect; the originals are restored either way), so the caller can log it. An empty clamped rect or a
-// lost device is not a failure.
+// CoA64: restores the original default surfaces and copies the world colour to the back buffer rect (back-buffer pixels). A world texture of the rect's size is copied 1:1 (the rect clamped to the world texture and the back buffer); any other size (the world rendered at another size) is stretched ove
+// r the rect with linear filtering (the rect clamped to the back buffer, the source cut in proportion). Not begun: no-op. False when the copy-back failed (GetDesc / StretchRect; the originals are restored either way), so the caller can log it. An empty clamped rect or a lost device is not a failure.
 bool CGxDeviceD3d9Ex::WorldTargetEnd(int32_t left, int32_t top, int32_t right, int32_t bottom) {
     if (!this->m_worldTargetBegun) {
         return true;
@@ -1163,10 +1150,8 @@ void* CGxDeviceD3d9Ex::WorldColorTexture() {
     return this->m_worldColorTexture;
 }
 
-// CoA64: the device can render into G16R16F (motion) and A8R8G8B8 (translucency mask) render-target textures; the
-// snapshot uses the world colour format, which WorldTargetSupported already checks. Asked once per device like
-// WorldTargetSupported (IReleaseD3dResources forgets the answer); a no is logged once per device so the motion pass
-// staying off is explained.
+// CoA64: the device can render into G16R16F (motion) and A8R8G8B8 (translucency mask) render-target textures; the snapshot uses the world colour format, which WorldTargetSupported already checks.
+// Asked once per device like WorldTargetSupported (IReleaseD3dResources forgets the answer); a no is logged once per device so the motion pass staying off is explained.
 bool CGxDeviceD3d9Ex::WorldMotionSupported() {
     if (!this->m_d3d) {
         return false;
@@ -1184,10 +1169,8 @@ bool CGxDeviceD3d9Ex::WorldMotionSupported() {
     return this->m_worldMotionSupported != 0;
 }
 
-// CoA64: creates (or reuses, same size) the motion, mask and snapshot render-target textures at the world colour
-// texture's size. Only valid while the world target is held (its colour texture exists, begun or not). False when it
-// is not held, when the device cannot (WorldMotionSupported) or when any creation fails -- then none of the three are
-// kept.
+// CoA64: creates (or reuses, same size) the motion, mask and snapshot render-target textures at the world colour texture's size. Only valid while the world target is held (its colour texture exists, begun or not).
+// False when it is not held, when the device cannot (WorldMotionSupported) or when any creation fails -- then none of the three are kept.
 bool CGxDeviceD3d9Ex::WorldMotionTargetsEnsure() {
     if (!this->m_d3dDevice || !this->m_worldColorTexture || !this->WorldMotionSupported()) {
         return false;
@@ -1230,9 +1213,8 @@ void* CGxDeviceD3d9Ex::WorldSnapshotTexture() {
     return this->m_worldSnapshotTexture;
 }
 
-// CoA64: copies the world colour as it is now (the default colour surface while begun) into the snapshot texture, full
-// size, D3DTEXF_NONE. False when not begun, when there is no snapshot at the world size (WorldMotionTargetsEnsure) or
-// when the copy fails.
+// CoA64: copies the world colour as it is now (the default colour surface while begun) into the snapshot texture, full size, D3DTEXF_NONE.
+// False when not begun, when there is no snapshot at the world size (WorldMotionTargetsEnsure) or when the copy fails.
 bool CGxDeviceD3d9Ex::WorldSnapshotOpaque() {
     if (!this->m_worldTargetBegun || !this->m_worldSnapshotTexture || !this->m_worldColorSurface
         || this->m_worldMotionWidth != this->m_worldTargetWidth || this->m_worldMotionHeight != this->m_worldTargetHeight) {
@@ -1252,21 +1234,8 @@ bool CGxDeviceD3d9Ex::WorldSnapshotOpaque() {
     return SUCCEEDED(result);
 }
 
-// CoA64: the render pipeline's motion passes (CoA::RenderMotionClient) drew with raw D3D9 calls. Puts D3D9 back in step
-// with this device's own caches for every state those passes may change, so later draws (which skip anything they
-// believe is already set) render as before. The D3D9 device is a pure device, so nothing is read back with Get*. Plain
-// values are re-sent from the caches: ZENABLE (the engine keeps it TRUE, IStateSetD3DDefaults), DEPTHBIAS
-// (GxRs_PolygonOffset as IRsSendToHw sends it), SLOPESCALEDEPTHBIAS (never set by the engine: 0), SCISSORTESTENABLE
-// (GxRs_ScissorTest), the DsSet-cached alpha blend / alpha test / Z write / Z func / colour write / cull / clip planes
-// and samplers 0-1 filter / wrap states, the first vertex sampler's texture (never used by the engine: none) and the
-// first vsConstants / psConstants shader constants (from CGxDevice::s_shadowConstants). Cached pointers are never
-// dereferenced here, because the engine itself only compares them: a hw slot holds the inverted app value after
-// IRsForceUpdate (TexSetFlags / TexSetWrap) or a texture TexDestroy has deleted, and a D3D9 buffer whose pool was
-// released lived on only while it was bound. The textures of stages 0-1, the vertex / pixel shader, the vertex
-// declaration, stream 0 and the index buffer are instead marked dirty, so the next engine draw re-binds them through
-// its own path (IRsSync -> ISetTexture / IBindVertexShader / IBindPixelShader; IStateSync -> IStateSyncVertexPtrs and
-// the index buffer). Likewise the viewport and scissor rect, which the caller's SetRenderTarget reset. Render targets
-// are the caller's.
+// Re-syncs plain D3D9 state after raw motion passes; cached textures/shaders stay dirty so the engine rebinds them. Never dereference cached pointers; render targets belong to the caller.
+// Full rationale: docs/2026-10-29-render-pipeline-notes.md (ExternalStateRestore).
 void CGxDeviceD3d9Ex::ExternalStateRestore(uint32_t vsConstants, uint32_t psConstants) {
     if (!this->m_d3dDevice) {
         return;
@@ -1350,10 +1319,8 @@ void CGxDeviceD3d9Ex::ExternalStateRestore(uint32_t vsConstants, uint32_t psCons
         device->SetPixelShaderConstantF(0, CGxDevice::s_shadowConstants[0].constants, psConstants < 256 ? psConstants : 256);
     }
 
-    // Empty the geometry caches so IStateSync re-binds the current prim pointers at the next draw: IStateSyncVertexPtrs
-    // always re-sends a declaration and a stream 0 that differ from the cache (DrawPrimitiveUP also leaves D3D9 with no
-    // stream 0); the index buffer is only re-sent while m_primIndexDirty is set (PrimIndexPtr sets it on a change of
-    // buffer alone), so set it when there is a prim index buffer to re-send.
+    // Empty the geometry caches so IStateSync re-binds the current prim pointers at the next draw: IStateSyncVertexPtrs always re-sends a declaration and a stream 0 that differ from the cache (DrawPrimitiveUP a
+    // lso leaves D3D9 with no stream 0); the index buffer is only re-sent while m_primIndexDirty is set (PrimIndexPtr sets it on a change of buffer alone), so set it when there is a prim index buffer to re-send.
     this->m_d3dCurrentVertexDecl = nullptr;
     this->m_d3dVertexStreamBuf[0] = nullptr;
     this->m_d3dVertexStreamOfs[0] = 0xFFFFFFFF;
@@ -3194,7 +3161,7 @@ int32_t CGxDeviceD3d9Ex::ICreateD3dDevice(const CGxFormat& format) {
                         if (status != NVAPI_OK) {
                             NvAPI_ShortString message;
                             NvAPI_GetErrorMessage(status, message);
-                            CGxDevice::Log("Failed to enable stereoscopic mode: %s", message);
+                            CGxDevice::Log("Failed to enable stereoscopic mode: %s", static_cast<const char*>(message));
                         }
                     }
                 } else if (stereoEnabled) {
@@ -3267,9 +3234,8 @@ void CGxDeviceD3d9Ex::IReleaseD3dResources(int32_t freeTextures) {
     this->IReleaseD3dPools(freeTextures);
     memset(this->m_deviceStates, 0xFF, sizeof(this->m_deviceStates));
 
-    // CoA64: put the original default surfaces back (if the world target is begun) and free the D3DPOOL_DEFAULT world
-    // textures before the defaults are released and the device is reset or destroyed. The device's formats may change
-    // with it, so WorldTargetSupported (and WorldMotionSupported) ask again.
+    // CoA64: put the original default surfaces back (if the world target is begun) and free the D3DPOOL_DEFAULT world textures before the defaults are released and the device is reset or destroyed.
+    // The device's formats may change with it, so WorldTargetSupported (and WorldMotionSupported) ask again.
     this->WorldTargetRelease();
     this->m_worldTargetSupported = -1;
     this->m_worldMotionSupported = -1;
@@ -3522,7 +3488,7 @@ int32_t CGxDeviceD3d9Ex::DeviceCreate(GxWindowProc windowProc, const CGxFormat& 
 
     if (!this->m_hwndClass) {
         char* error = OsGetLastErrorStr();
-        CGxDevice::Log("CGxDeviceD3d9Ex::DeviceCreate(): WindowClassCreate() failed: %s", error);
+        CGxDevice::Log("CGxDeviceD3d9Ex::DeviceCreate(): WindowClassCreate() failed: %s", static_cast<const char*>(error));
         OsFreeLastErrorStr(error);
         this->DeviceDestroy();
         return 0;

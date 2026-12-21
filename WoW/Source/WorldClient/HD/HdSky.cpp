@@ -361,7 +361,7 @@ float4 CloudPS(CloudVertex i) : COLOR0 {
         s_diagHavePs = havePs;
         char text[640];
         HD::SkyDiagText(text, sizeof text);
-        CGxDevice::Log("hdSkyDiag %s\n", text);
+        CGxDevice::Log("hdSkyDiag %s\n", static_cast<const char*>(text));
     }
 }
 

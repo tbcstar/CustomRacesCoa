@@ -308,8 +308,8 @@ class CGxDevice {
     static void ClampRectLeftByAspect(CiRect& windowRect);
     static void ClampRectRightByAspect(CiRect& windowRect);
     static void ClampRectTopByAspect(CiRect& windowRect);
-    static void Log(const char* format, ...);
-    static void Log(const char* format, va_list args);
+    static __declspec(noinline) void Log(const char* format, ...);
+    static __declspec(noinline) void Log(const char* format, va_list args);
     static void LogClose();
     static void LogOpen();
     static void ClampRectLeft(CiRect& windowRect);

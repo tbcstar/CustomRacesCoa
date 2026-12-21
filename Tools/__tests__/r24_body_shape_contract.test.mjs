@@ -13,6 +13,7 @@ const PREFIXES = [
   "docs/teamflow/20261221-r25-r24-anchor-rework/",
   "docs/teamflow/20261221-r26-hairtex-nullguard/",
   "docs/teamflow/20261221-r27-mpq-read-nonfatal/",
+  "docs/teamflow/20261221-r28-r27-login-av-regression/",
 ];
 const inTaskFolder = (rel) => PREFIXES.some((pre) => rel.startsWith(pre));
 // R24_SOURCE_REV lets the same suite read baseline sources for the red proof.
@@ -67,6 +68,17 @@ const ALLOWED_PATHS = new Set([
   "CoA/Source/Modules/AttachFixes.h",
   "CoA/Source/Modules/AttachFixesClient.cpp",
   "CoA/Source/Runtime/Logger.cpp",
+  // r28 login-av regression: only the shared Gx log ABI boundary and its source test.
+  "Engine/Source/Gx/CGxDevice/CGxDevice.h",
+  "Engine/Source/Gx/CGxDevice/CGxDevice.cpp",
+  "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.cpp",
+  "Engine/Source/Gx/CGxDeviceD3d9Ex/CGxDeviceD3d9Ex.cpp",
+  "Engine/Source/Gx/CGxDeviceD3d/CGxDeviceD3d.cpp",
+  "Tools/__tests__/r28_gxlog_noinline.test.mjs",
+  // r28 closure: the HdSky call cast and the two r23 gates that re-pin that call line.
+  "WoW/Source/WorldClient/HD/HdSky.cpp",
+  "Tools/__tests__/r23_sky_fogfast_contract.test.mjs",
+  "docs/teamflow/20261221-r23-hd-sky-fogfast-rework/scripts/check-r23-contract.mjs",
   "Engine/Source/BlizzardCore/SFile2-Core.cpp",
   "Engine/Source/BlizzardCore/SFile2-Core.h",
   "Engine/Source/BLPFile/blp.cpp",
@@ -85,10 +97,10 @@ const REQUIRED_T2 = [
 ];
 const FORBIDDEN = [
   /^Engine\/Source\/WorldClient\/HD\//,
-  /^Engine\/Source\/Gx\//,
+  /^(?!Engine\/Source\/Gx\/(?:CGxDevice\/(?:CGxDevice\.h|CGxDevice\.cpp)|CGxDeviceVulkan\/CGxDeviceVulkan\.cpp|CGxDeviceD3d9Ex\/CGxDeviceD3d9Ex\.cpp|CGxDeviceD3d\/CGxDeviceD3d\.cpp)$)Engine\/Source\/Gx\//,
   // BodyShape.h is no longer banned outright: r25 pins it to the twist anchor lines instead (see its own test).
   /HdFog|HdStages|Spirv\.inc|WorldFrame\.cpp|CapePhysics|hdPostfxFogRef/,
-  /^docs\/teamflow\/2026(1220-r(19|20|21|22)|1221-r23)/,
+  /^(?!docs\/teamflow\/20261221-r23-hd-sky-fogfast-rework\/scripts\/check-r23-contract\.mjs$)docs\/teamflow\/2026(1220-r(19|20|21|22)|1221-r23)/,
   /^logs\//,
   /\.(out|log)$/,
   // Tools/WowClient/CMakeLists.txt is the one allowed .txt source (Lumenveil link fix); other .txt stay banned.

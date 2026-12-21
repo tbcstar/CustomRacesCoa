@@ -1523,7 +1523,7 @@ void CGxDevice::ClampRectRightByAspect(CiRect& windowRect) {
 
 // VERIFY: 5e425514 manual
 // OFFSET: 0x00684BA0
-void CGxDevice::Log(const char* format, va_list args) {
+__declspec(noinline) void CGxDevice::Log(const char* format, va_list args) {
     if (!CGxDevice::m_log) {
         return;
     }
@@ -1539,7 +1539,7 @@ void CGxDevice::Log(const char* format, va_list args) {
 
 // VERIFY: 4fc450e6 auto
 // OFFSET: 0x00684C20
-void CGxDevice::Log(const char* format, ...) {
+__declspec(noinline) void CGxDevice::Log(const char* format, ...) {
     va_list args;
     va_start(args, format);
 

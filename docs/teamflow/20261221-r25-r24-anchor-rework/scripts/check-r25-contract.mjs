@@ -26,6 +26,15 @@ const FIX_FACE = [
 ];
 // r27's map-load guards live under WorldClient but are not render; exempt exactly these four paths.
 const R27_MAP_FACE = ["WoW/Source/WorldClient/Map.cpp", "WoW/Source/WorldClient/MapArea.cpp", "WoW/Source/WorldClient/MapArea.h", "WoW/Source/WorldClient/MapLowDetail.cpp"];
+// r28 closure touches the shared log boundary and its HdSky call; exempt exactly these paths.
+const R28_FACE = [
+  "Engine/Source/Gx/CGxDevice/CGxDevice.cpp",
+  "Engine/Source/Gx/CGxDevice/CGxDevice.h",
+  "Engine/Source/Gx/CGxDeviceVulkan/CGxDeviceVulkan.cpp",
+  "Engine/Source/Gx/CGxDeviceD3d9Ex/CGxDeviceD3d9Ex.cpp",
+  "Engine/Source/Gx/CGxDeviceD3d/CGxDeviceD3d.cpp",
+  "WoW/Source/WorldClient/HD/HdSky.cpp",
+];
 
 const failures = [];
 const pass = (label, detail) => console.log(`[r25] ${label} ..... PASS${detail ? " (" + detail + ")" : ""}`);
@@ -87,7 +96,7 @@ function r24Face() {
 
 // The face may widen with later requirements, but it must never reach the r22/r23 render tree.
 const RENDER_FACE = /^(Engine\/Source\/(Gx|WorldClient)\/|WoW\/Source\/(Ui|WorldClient)\/)/;
-const isRenderFace = (rel) => RENDER_FACE.test(rel) && !R27_MAP_FACE.includes(rel);
+const isRenderFace = (rel) => RENDER_FACE.test(rel) && !R27_MAP_FACE.includes(rel) && !R28_FACE.includes(rel);
 
 export function assertStrayShape(stray) {
   const { paths, prefixes } = r24Face();
