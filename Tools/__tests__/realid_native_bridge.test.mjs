@@ -12,8 +12,8 @@ const POLICY = realId('RealIdBridgePolicy.h');
 const STOCK_SCRIPTS = join('WoW', 'Source', 'Ui', 'BattlenetUI_Scripts.cpp');
 const STOCK_UI = join('WoW', 'Source', 'Ui', 'BattlenetUI.cpp');
 
-// Stock globals this requirement takes over. The stock table ships 55 entries; the bridge owns
-// exactly these 21, so a name added or dropped here is caught by one edit plus a diff.
+// Stock globals this requirement takes over. The bridge owns exactly these 23, so a name added
+// or dropped here is caught by one edit plus a diff.
 const TAKEN_NAMES = [
   'BNConnected',
   'BNFeaturesEnabled',
@@ -36,6 +36,8 @@ const TAKEN_NAMES = [
   'BNIsFriend',
   'BNSetSelectedFriend',
   'BNGetSelectedFriend',
+  'BNGetInfo',
+  'BNGetCustomMessageTable',
 ];
 
 // Slot order of each pushed tuple. FrameXML indexes these positionally, so the canonical list is
@@ -107,10 +109,10 @@ const STOCK_ANCHORS = {
   invite: ['lua_pushnumber(L, presenceId)', 'givenName', 'surname', 'lua_pushstring(L, message)', 'lua_pushnumber(L, time)'],
 };
 
-test('the bridge takes over exactly the 21 stock BN* globals', () => {
+test('the bridge takes over exactly the 23 stock BN* globals', () => {
   const bridge = read(BRIDGE);
   const names = [...braceList(bridge, 'const char* const kNames[kNameCount] =').matchAll(/"(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(names, TAKEN_NAMES, 'the takeover table must be these 21 names in this order');
+  assert.deepEqual(names, TAKEN_NAMES, 'the takeover table must be these 23 names in this order');
   assert.equal(new Set(names).size, names.length, 'no duplicate registrations');
 
   const enumBody = braceList(bridge, 'enum NameIndex : uint32_t {');

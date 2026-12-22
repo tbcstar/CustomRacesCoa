@@ -103,3 +103,11 @@ test('a file this change touches is clean as a whole', () => {
     `\nThese files were edited, so the ${LIMIT}-line cap applies to ALL their ` +
     `comments -- including ones we did not write:\n  ` + dirty.join('\n  ') + '\n');
 });
+
+// Task-folder checkers are run artifacts (their header is the why), so they sit outside
+// the product ratchet even though their extension matches COVERED.
+test('task-folder checkers stay outside the product comment budget', () => {
+  const checker = 'docs/teamflow/20260101-r1-example/scripts/check-r1-example.mjs';
+  assert.ok(EXCLUDE.test(checker), `run artifacts must be exempt: ${checker}`);
+  assert.ok(!EXCLUDE.test('WoW/Source/Ui/BattlenetUI_Scripts.cpp'), 'product source stays covered');
+});

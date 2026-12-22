@@ -174,16 +174,22 @@ test('the module is wired into CoA.cpp and Modules.h', () => {
   assert.ok(exists(realIdSource('RealIdClient.h')), 'RealIdClient.h must stay the module entry point');
 });
 
-test('the stock Battle.net UI scripts stay untouched', () => {
+test('the stock Battle.net UI scripts carry no bridge wiring and keep their Lua surface', () => {
   const stock = join('WoW', 'Source', 'Ui', 'BattlenetUI_Scripts.cpp');
   const src = read(stock);
   for (const marker of ['CoARealID', 'CoA::RealId', 'REALID_HELLO', 'REALID_LIST']) {
     assert.ok(!src.includes(marker), `${stock} must not reference ${marker}`);
   }
-  const diff = execFileSync('git', ['diff', '--name-only', 'HEAD', '--', stock.replace(/\//g, '/')], {
-    cwd: repoRoot, encoding: 'utf8',
-  }).trim();
-  assert.equal(diff, '', `${stock} must not be modified by this requirement`);
+  // r34 restates the stock BN* early returns in place, so the file is edited by design; what must
+  // not move is the surface it exposes: same registry entries, same script functions as HEAD.
+  const baseline = execFileSync('git', ['show', `HEAD:${stock.split(sep).join('/')}`],
+    { cwd: repoRoot, encoding: 'utf8' });
+  // Rows, not bytes: HEAD's blob is LF and the worktree is CRLF, so a raw compare would be noise.
+  const registry = (text) => text.match(/static FrameScript_Method s_ScriptFunctions\[\] = \{([\s\S]*?)\n\};/)[1]
+    .split('\n').map((row) => row.trim()).filter(Boolean);
+  assert.deepEqual(registry(src), registry(baseline), `${stock} must keep its registered BN* surface`);
+  const scriptFns = (text) => [...text.matchAll(/^static int32_t (Script_\w+)\(/gm)].map((m) => m[1]);
+  assert.deepEqual(scriptFns(src), scriptFns(baseline), `${stock} must keep every script function`);
 });
 
 test('the store keeps the design timelines and result-kind numbering', () => {

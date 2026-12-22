@@ -1,0 +1,7 @@
+{
+  "reqId": "req-34",
+  "runId": "tf-mxy14z90-xsjkwb",
+  "title": "实机验证 r33 原生 BN 桥接（commit 9b947ce5、exe A7D7AFE4）时，好友窗能正常列出好友、提示也正常，但每次刷新好友列表都会弹出 ",
+  "mode": "tech",
+  "createdAt": 1797903189479
+}

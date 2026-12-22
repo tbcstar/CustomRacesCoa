@@ -13,8 +13,9 @@ export const GLOBS = [
   'Tools/*.cpp', 'Tools/*.h', 'Tools/*.mjs', 'Tools/**/*.cpp', 'Tools/**/*.h', 'Tools/**/*.mjs',
 ];
 
-// ThirdParty/ (DXVK, Streamline, patches) stays VERBATIM upstream.
-export const EXCLUDE = /(^|\/)(ThirdParty|vendor)\//;
+// ThirdParty/ (DXVK, Streamline, patches) stays VERBATIM upstream; task-folder checkers
+// (docs/teamflow/<slug>/scripts/) are run artifacts, not product source.
+export const EXCLUDE = /(^|\/)(ThirdParty|vendor)\/|^docs\/teamflow\/[^/]+\/scripts\//;
 
 export function trackedFiles(cwd = process.cwd()) {
   const args = GLOBS.map(g => `"${g}"`).join(' ');

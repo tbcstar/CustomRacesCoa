@@ -521,11 +521,57 @@ void BattlenetUI::Uninit() {
     }
 }
 
+// The empty tuples have one author: stock early-outs and the bridge both call these, so the slot order cannot drift.
+int32_t BattlenetUI::PushEmptyFriendInfo(lua_State* L) {
+    lua_pushnumber(L, 0.0);
+    lua_pushnil(L);
+    lua_pushnil(L);
+    lua_pushnil(L);
+    lua_pushnil(L);
+    lua_pushnil(L);
+    lua_pushboolean(L, 0);
+    lua_pushnumber(L, 0.0);
+    lua_pushboolean(L, 0);
+    lua_pushboolean(L, 0);
+    lua_pushnil(L);
+    lua_pushstring(L, "");
+    lua_pushboolean(L, 0);
+    lua_pushnumber(L, 0.0);
+    return 14;
+}
+
+int32_t BattlenetUI::PushEmptyToonInfo(lua_State* L) {
+    lua_pushboolean(L, 0);
+    lua_pushstring(L, "");
+    lua_pushstring(L, "");
+    lua_pushstring(L, "");
+    lua_pushnumber(L, -1.0);
+    lua_pushstring(L, "");
+    lua_pushstring(L, "");
+    lua_pushstring(L, "");
+    lua_pushstring(L, "");
+    lua_pushstring(L, "");
+    lua_pushstring(L, "");
+    lua_pushstring(L, "");
+    lua_pushnumber(L, 0.0);
+    lua_pushboolean(L, 0);
+    return 14;
+}
+
+int32_t BattlenetUI::PushEmptyInviteInfo(lua_State* L) {
+    lua_pushnumber(L, 0.0);
+    lua_pushstring(L, "");
+    lua_pushstring(L, "");
+    lua_pushnil(L);
+    lua_pushnumber(L, 0.0);
+    return 5;
+}
+
 // VERIFY: 64e9664d manual
 // OFFSET: 0x005346F0
 int32_t BattlenetUI::BNGetFriendInfoHelper(lua_State* L, uint32_t index) {
     if (index >= BattlenetUI::m_friends.m_count) {
-        return 0;
+        return BattlenetUI::PushEmptyFriendInfo(L);
     }
 
     uint32_t presenceId = BattlenetUI::m_friends.m_data[index].m_presenceID;

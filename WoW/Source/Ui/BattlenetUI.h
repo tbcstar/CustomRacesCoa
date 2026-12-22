@@ -62,6 +62,10 @@ class BattlenetUI {
     static bool AddToFriendList(uint32_t presenceId);
     static int32_t BNGetFriendInfoHelper(lua_State* L, uint32_t index);
     static int32_t BNGetToonInfoHelper(lua_State* L, uint32_t presenceId);
+    // One author for the empty tuples: stock early-outs and the bridge call these, so the slot order cannot drift.
+    static int32_t PushEmptyFriendInfo(lua_State* L);
+    static int32_t PushEmptyToonInfo(lua_State* L);
+    static int32_t PushEmptyInviteInfo(lua_State* L);
     static void BlockAddedCB(void* param, int32_t argc, const GeneralFunction::Arg* args);
     static void BlockListInitializedCB(void* param, int32_t argc, const GeneralFunction::Arg* args);
     static void BlockRemovedCB(void* param, int32_t argc, const GeneralFunction::Arg* args);

@@ -45,6 +45,8 @@ namespace CoA::RealId::Bridge {
             kBNIsFriend,
             kBNSetSelectedFriend,
             kBNGetSelectedFriend,
+            kBNGetInfo,
+            kBNGetCustomMessageTable,
             kNameCount
         };
 
@@ -70,6 +72,8 @@ namespace CoA::RealId::Bridge {
             "BNIsFriend",
             "BNSetSelectedFriend",
             "BNGetSelectedFriend",
+            "BNGetInfo",
+            "BNGetCustomMessageTable",
         };
 
         lua_CFunction s_stock[kNameCount] = {};
@@ -250,7 +254,7 @@ namespace CoA::RealId::Bridge {
             const FriendRecord* record = FriendAtArg(L, 1);
 
             if (record == nullptr) {
-                return 0;
+                return BattlenetUI::PushEmptyFriendInfo(L);
             }
 
             return PushFriend(L, BridgePolicy::BuildFriendInfo(*record));
@@ -264,7 +268,7 @@ namespace CoA::RealId::Bridge {
             const FriendRecord* record = FindFriendArg(L, 1);
 
             if (record == nullptr) {
-                return 0;
+                return BattlenetUI::PushEmptyFriendInfo(L);
             }
 
             return PushFriend(L, BridgePolicy::BuildFriendInfo(*record));
@@ -290,7 +294,7 @@ namespace CoA::RealId::Bridge {
 
             // The RealID protocol carries one toon per friend, so only toon 1 can exist.
             if (record == nullptr || toonIndex != 1) {
-                return 0;
+                return BattlenetUI::PushEmptyToonInfo(L);
             }
 
             return PushToon(L, BridgePolicy::BuildToonInfo(*record));
@@ -304,7 +308,7 @@ namespace CoA::RealId::Bridge {
             const FriendRecord* record = FindFriendArg(L, 1);
 
             if (record == nullptr) {
-                return 0;
+                return BattlenetUI::PushEmptyToonInfo(L);
             }
 
             return PushToon(L, BridgePolicy::BuildToonInfo(*record));
@@ -327,13 +331,13 @@ namespace CoA::RealId::Bridge {
             double value = 0.0;
 
             if (!NumberArg(L, 1, value)) {
-                return 0;
+                return BattlenetUI::PushEmptyInviteInfo(L);
             }
 
             const Invite* invite = BridgePolicy::InviteAt(GetStore().Invites(), static_cast<int32_t>(value));
 
             if (invite == nullptr) {
-                return 0;
+                return BattlenetUI::PushEmptyInviteInfo(L);
             }
 
             return PushInvite(L, BridgePolicy::BuildInviteInfo(*invite));
@@ -441,6 +445,32 @@ namespace CoA::RealId::Bridge {
             return 1;
         }
 
+        // Own toon id is not part of the RealID state, so the tuple reports account-only presence.
+        int32_t Script_BNGetInfo(lua_State* L) {
+            if (CurrentMode() == Mode::Forward) {
+                return CallStock(L, kBNGetInfo);
+            }
+
+            lua_pushnumber(L, static_cast<lua_Number>(GetStore().OwnAccountId()));
+            lua_pushnumber(L, 0.0);
+            lua_pushnil(L);
+            lua_pushboolean(L, 0);
+            lua_pushboolean(L, 0);
+            return 5;
+        }
+
+        int32_t Script_BNGetCustomMessageTable(lua_State* L) {
+            if (CurrentMode() == Mode::Forward) {
+                return CallStock(L, kBNGetCustomMessageTable);
+            }
+
+            // No friend broadcast is cached yet; FrameXML treats a nil table as empty.
+            lua_pushnil(L);
+            lua_pushnumber(L, 0.0);
+            lua_pushnumber(L, 0.0);
+            return 3;
+        }
+
         lua_CFunction const kScripts[kNameCount] = {
             Script_BNConnected,
             Script_BNFeaturesEnabled,
@@ -463,6 +493,8 @@ namespace CoA::RealId::Bridge {
             Script_BNIsFriend,
             Script_BNSetSelectedFriend,
             Script_BNGetSelectedFriend,
+            Script_BNGetInfo,
+            Script_BNGetCustomMessageTable,
         };
 
         void EmitEvents(const std::vector<BridgePolicy::Event>& events) {
