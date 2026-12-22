@@ -1,4 +1,4 @@
-# All races (V2.0.7)
+# All races (V2.0.8)
 
 Ids are the `ChrRaces.dbc` ids. Pairs like 68/69 are the Alliance/Horde twins of one race.
 
@@ -10,7 +10,7 @@ Ids are the `ChrRaces.dbc` ids. Pairs like 68/69 are the Alliance/Horde twins of
 | 15 | Tuskarr | Alliance | Furioz, Corruption and the Eunoia team | V2: ankle mesh fixed (matching skin) |
 | 16 | Kul Tiran | Alliance | Furioz, Corruption and the Eunoia team |  |
 | 17 | Taunka | Alliance | Furioz, Corruption and the Eunoia team |  |
-| 18 | Vrykul | Alliance | Furioz, Corruption and the Eunoia team |  |
+| 18 | Vrykul | Alliance | Furioz, Corruption and the Eunoia team | V2.0.8: female playable |
 | 19 | Vulpera (classic) | Horde | Furioz, Corruption and the Eunoia team | Hidden; Esteria Vulpera 74 is the one shown |
 | 20/29 | Pandaren | Both | Furioz, Corruption and the Eunoia team |  |
 | 21 | Naga | Horde | Furioz, Corruption and the Eunoia team; Sirus (animations) | Esteria Naga model + tables |
@@ -42,6 +42,7 @@ Ids are the `ChrRaces.dbc` ids. Pairs like 68/69 are the Alliance/Horde twins of
 | 61 | Illidari Night Elf | Alliance | Furioz, Corruption and the Eunoia team |  |
 | 62 | Lightforged Draenei | Alliance | Furioz, Corruption and the Eunoia team |  |
 | 63 | Nightborne | Horde | Furioz, Corruption and the Eunoia team |  |
+| 64 | Dreamtalon | Alliance | Blizzard retail model, playable race by ilusixn | New in V2.0.8. Male only |
 | 66 | Highmountain Tauren | Horde | Kalibros (STRHercules), Esteria |  |
 | 67 | Mechagnome | Alliance | Kalibros (STRHercules), Esteria |  |
 | 68/69 | Earthen | Both | Kalibros (STRHercules), Esteria |  |
@@ -65,7 +66,7 @@ Ids are the `ChrRaces.dbc` ids. Pairs like 68/69 are the Alliance/Horde twins of
 | 93 | Fungarian | Alliance | Furioz, Corruption, Eunoia, Kalibros (AllRaces v12 pack) |  |
 | 94 | Snagtooth | Alliance | ilusixn (CoA Custom) | New in V2.0.3: retail virmen, male only, double jump |
 | 96 | Thin Human / Forgotten, Thin Twins | Alliance | Kalibros; Stefan (Twins) |  |
-| 97 | Saberon | Alliance | ilusixn (CoA Custom) |  |
+| 97 | Saberon | Alliance | ilusixn (CoA Custom) | V2.0.8: separate eye colour |
 | 98/100 | Drakonid | Both | Kalibros (Esteria) | V2: male only (no female model) |
 | 99 | Drakkin | Alliance | Dex (female); Kalibros (male) |  |
 | 101 | Venthyr | Horde | Kyrian / Venthyr package authors | Port by ilusixn |
