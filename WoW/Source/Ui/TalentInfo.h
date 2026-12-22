@@ -48,6 +48,8 @@ struct TalentGroupTab_C {
 
     TalentGroupTab_C();
     ~TalentGroupTab_C();
+    TalentGroupTab_C(const TalentGroupTab_C& source); // steals m_tiers; source zeroed (stpl.h fallback destroys it next)
+    TalentGroupTab_C& operator=(const TalentGroupTab_C&) = delete;
     TalentGroupTier_C* FindTier(int32_t tier);
     int32_t AddItem(const TalentRec* talent, TalentGroupItem_C* item);
 };

@@ -83,7 +83,14 @@ void* STORMAPI SMemReAlloc(void* ptr, size_t bytes, const char* filename, int32_
     size_t oldsize = _msize(ptr);
 
     if (flags & SMEM_FLAG_NOREALLOC) {
-        return nullptr;
+        size_t nsize = (bytes + 7) & ~static_cast<size_t>(7);
+
+        if (!nsize) {
+            return nullptr;
+        }
+
+        // In-place only: callers keep the old block, so never move it (r35).
+        return _expand(ptr, nsize) ? ptr : nullptr;
     }
 
     size_t size = (bytes + 7) & ~static_cast<size_t>(7);

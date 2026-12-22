@@ -762,6 +762,22 @@ TalentGroupTier_C::~TalentGroupTier_C() {
 TalentGroupTab_C::TalentGroupTab_C() : m_tabId(0), m_pointsSpent(0), m_previewPointsSpent(0) {
 }
 
+// The copy takes m_tiers ownership: stpl.h's fallback destroys the source right after copying (r35).
+TalentGroupTab_C::TalentGroupTab_C(const TalentGroupTab_C& source)
+    : m_tabId(source.m_tabId), m_pointsSpent(source.m_pointsSpent), m_previewPointsSpent(source.m_previewPointsSpent) {
+    // const_cast is safe: the only callers are that copy-then-destroy fallback.
+    TalentGroupTab_C& src = const_cast<TalentGroupTab_C&>(source);
+    this->m_tiers.m_alloc = src.m_tiers.m_alloc;
+    this->m_tiers.m_count = src.m_tiers.m_count;
+    this->m_tiers.m_data = src.m_tiers.m_data;
+    this->m_tiers.m_chunk = src.m_tiers.m_chunk;
+
+    src.m_tiers.m_alloc = 0;
+    src.m_tiers.m_count = 0;
+    src.m_tiers.m_data = nullptr;
+    src.m_tiers.m_chunk = 0;
+}
+
 // VERIFY: 6fcfa30a manual
 // OFFSET: 0x005C8F90
 TalentGroupTab_C::~TalentGroupTab_C() {
@@ -1137,6 +1153,8 @@ void CGTalentInfo::UpdatePetTabInfo(int32_t family) {
     if (family) {
         if (CGTalentInfo::m_petTalentTab != family) {
             BuildTabInfo(nullptr, &CGTalentInfo::m_petTabs, family);
+            // Drop only the tabs: Reset() would clear pet talent points, and stale tiers duplicate in AddItem.
+            CGTalentInfo::m_petTalentGroup.m_tabs.Clear();
             CGTalentInfo::m_petTalentGroup.UpdateTabs(&CGTalentInfo::m_petTabs);
         }
     } else {
@@ -1203,6 +1221,8 @@ void CGTalentInfo_Inspect::SetInspectTarget(const WOWGUID& guid) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
+        // Reset before rebuilding: the previous target's m_numTalentGroups would pick the SetCount delta.
+        CGTalentInfo_Inspect::Reset();
         BuildTabInfo(player, &CGTalentInfo_Inspect::m_tabs, 0);
         CGTalentInfo_Inspect::m_inspectTarget = guid;
         UpdateTalentGroups(&CGTalentInfo_Inspect::m_tabs, CGTalentInfo_Inspect::m_talentGroups, 2, CGTalentInfo_Inspect::m_activeTalentGroup, CGTalentInfo_Inspect::m_numTalentGroups, CGTalentInfo_Inspect::m_unspentTalentPoints);

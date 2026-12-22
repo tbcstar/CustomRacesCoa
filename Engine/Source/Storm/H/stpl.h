@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
+#include <type_traits>
 #include <typeinfo>
 #include "Engine/Source/Storm/H/storm.h"
 
@@ -755,9 +756,14 @@ void TSFixedArray<T>::ReallocData(uint32_t count) {
         if (olddata) {
             uint32_t copycount = count < this->m_count ? count : this->m_count;
 
-            for (uint32_t i = 0; i < copycount; i++) {
-                new (&this->m_data[i]) T(olddata[i]);
-                olddata[i].~T();
+            // Trivial elements move as bytes; the type itself owns move semantics otherwise (r35).
+            if constexpr (std::is_trivially_copyable<T>::value) {
+                memcpy(this->m_data, olddata, sizeof(T) * copycount);
+            } else {
+                for (uint32_t i = 0; i < copycount; i++) {
+                    new (&this->m_data[i]) T(olddata[i]);
+                    olddata[i].~T();
+                }
             }
 
             SMemFree(olddata, this->MemFileName(), this->MemLineNo(), 0);
