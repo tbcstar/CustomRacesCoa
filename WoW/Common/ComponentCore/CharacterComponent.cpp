@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <windows.h>
 #include "Engine/Source/Model2/EsteriaHooks.h"
+#include "Engine/Source/Model2/CollectionFit.h"
 #include "CoA/Source/Modules/EsteriaRaces.h"
 #include <cstddef>
 #include <cstdint>
@@ -278,7 +279,9 @@ HTEXTURECACHE CCharacterComponent::LoadItemComponentTexture(const ItemDisplayInf
     SStrPrintf(s_path, sizeof(s_path), "Item\\TextureComponents\\%s\\%s_%s.blp", s_componentSections[section], displayRec->m_texture[section], s_fileDecorations[2]);
 
     if (!SFile::FileExists(s_path)) {
-        s_path[strlen(s_path) - 5] = s_fileDecorations[ItemArtSex(this->m_data.m_preferences)][0];
+        // CoA: the Qiraji female (race 88) wears the male body textures: the female ones paint a cleavage/cups on her flat chest.
+        const bool qirajiFemale = this->m_data.m_preferences.m_raceID == 88 && this->m_data.m_preferences.m_sexID == 1;
+        s_path[strlen(s_path) - 5] = s_fileDecorations[qirajiFemale ? 0 : ItemArtSex(this->m_data.m_preferences)][0];
     }
 
     return TextureCacheCreateTexture(s_path);
@@ -506,10 +509,50 @@ int32_t CCharacterComponent::ComposeHelmModelFilePath(const ChrRacesRec* raceRec
     }
 
     *ext = '_';
-    if (const auto* donor = g_chrRacesDB.GetRecord(RetailRaceHelmetRace(this->m_data.m_preferences.m_raceID))) raceRec = donor;
+    if (const auto* donor = g_chrRacesDB.GetRecord(RetailRaceHelmetRace(this->m_data.m_preferences.m_raceID, ItemArtSex(this->m_data.m_preferences)))) raceRec = donor;
+    // Not in the original: heads with a measured seat wear the Human file unless this helmet was really made for their race.
+    CM2Model* body = this->m_data.m_model;
+    if (body && body->m_shared && CollectionFit::HeadOf(body->m_shared->m_fileName)) {
+        *ext = 0;
+        const char* name = path + strlen("Item\\ObjectComponents\\Head\\");
+        const bool own = CollectionFit::HasOwnHelm(raceRec->m_clientPrefix, name, ItemArtSex(this->m_data.m_preferences));
+        const int donor = strstr(body->m_shared->m_fileName, "dreamtalon") ? CollectionFit::DreamtalonHelmRace(name) : 1;
+        *ext = '_';
+        const auto* human = g_chrRacesDB.GetRecord(donor);
+        if (!own && human) raceRec = human;
+    }
     strcpy(ext + 1, raceRec->m_clientPrefix);
     strcat(path, s_fileDecorations[ItemArtSex(this->m_data.m_preferences)]);
     strcat(path, ".mdx");
+    // Not in the original: custom and small races (Gnome, Goblin, Vulpera...) lack the helmet model of many items (some exist for one
+    // or two races only), so the helmet vanished. Use the first race's model that exists.
+    {
+        char m2[260];
+        strcpy(m2, path);
+        strcpy(m2 + strlen(m2) - 4, ".m2");
+        if (!SFile::FileExists(m2)) {
+            static const char* const donors[] = {"Hu", "Be", "Ni", "Dw", "Dr", "Or", "Sc", "Tr", "Ta", "Gn", "Go", "Vu", "Kb", "Jn", "Dk", "Tw", "Gr", "Pa", "Wo", "Za", "Kt"};
+            const char* sexes[2] = {s_fileDecorations[ItemArtSex(this->m_data.m_preferences)], s_fileDecorations[ItemArtSex(this->m_data.m_preferences) == 0 ? 1 : 0]};
+            bool found = false;
+            for (const char* sex : sexes) {
+                for (const char* donor : donors) {
+                    char alt[260];
+                    strncpy(alt, path, ext - path + 1);
+                    alt[ext - path + 1] = 0;
+                    strcat(alt, donor);
+                    strcat(alt, sex);
+                    strcat(alt, ".m2");
+                    if (SFile::FileExists(alt)) {
+                        strcpy(alt + strlen(alt) - 3, ".mdx");
+                        strcpy(path, alt);
+                        found = true;
+                        break;
+                    }
+                }
+                if (found) break;
+            }
+        }
+    }
     strcpy(buffer, path);
 
     return 1;
@@ -553,7 +596,7 @@ void CCharacterComponent::RemoveLinkpt(CM2Model* model, GEOCOMPONENTLINKS link) 
         }
     }
 
-    if (model && model->IsLoaded(0, 0) && model->HasAttachment(link)) {
+    if (model && model->IsLoaded(0, 0) && (link == ATTACH_HELM || model->HasAttachment(link) || CollectionFit::SocketSeatOf(link, model->m_shared->m_fileName))) {
         model->DetachAllChildrenById(link);
     }
 }
@@ -974,6 +1017,15 @@ void CCharacterComponent::PasteCrappyGreen(MipBits* dstMips, C2iVector& dstPos, 
     }
 }
 
+// CoA: a Dreamtalon wears this sheet only on his armour plates, so whatever no item paints stays see-through there (alpha tested).
+static thread_local bool s_bareSheet;
+
+// How much of a texel items have painted; on an ordinary, opaque skin it stays 0xFF. Doubled, so half-painted edges pass the test.
+static uint8_t Coverage(uint8_t below, uint32_t alpha) {
+    const uint32_t painted = alpha < 128 ? 2 * alpha : 255;
+    return static_cast<uint8_t>(painted > below ? painted : below);
+}
+
 // VERIFY: 6c996c19 manual
 // OFFSET: 0x004E83A0
 void CCharacterComponent::PasteOpaque(HTEXTURECACHE texture, const BlpPalPixel* pal, MipBits* dstMips, C2iVector& dstPos, uint32_t dstStride, C2iVector& srcPos, C2iVector& srcSize, TCTEXTUREINFO& srcInfo, uint32_t srcMipLevel, int32_t dstMipOffset) {
@@ -1073,7 +1125,7 @@ void CCharacterComponent::PasteTransparent4Bit(HTEXTURECACHE texture, const BlpP
                 uint32_t shift = 4 * (x & 1);
                 uint32_t a = (alpha[x] & (0xF << shift)) >> shift;
                 a |= a << 4;
-                pixel[3] = 0xFF;
+                pixel[3] = Coverage(pixel[3], a);
                 pixel[2] = ((255 - a) * pixel[2] + a * color.m_r) >> 8;
                 pixel[1] = ((255 - a) * pixel[1] + a * color.m_g) >> 8;
                 pixel[0] = ((255 - a) * pixel[0] + a * color.m_b) >> 8;
@@ -1120,7 +1172,7 @@ void CCharacterComponent::PasteTransparent8Bit(HTEXTURECACHE texture, const BlpP
             for (uint32_t x = 0; x < columns; x++, pixel += 4) {
                 const BlpPalPixel& color = pal[src[x]];
                 uint32_t a = alpha[x];
-                pixel[3] = 0xFF;
+                pixel[3] = Coverage(pixel[3], a);
                 pixel[2] = ((255 - a) * pixel[2] + a * color.m_r) >> 8;
                 pixel[1] = ((255 - a) * pixel[1] + a * color.m_g) >> 8;
                 pixel[0] = ((255 - a) * pixel[0] + a * color.m_b) >> 8;
@@ -1771,7 +1823,8 @@ void CCharacterComponent::ReplaceExtraSkinTexture(const char* debug) {
         return; // the Retail compositor owns the body sheet
     }
 
-    if (!ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.m_preferences.m_raceID, this->m_data.m_preferences.m_sexID, CHARTEXTUREVAR_SKIN, 0, this->m_data.m_preferences.m_skinID)) {
+    if (!ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.m_preferences.m_raceID, this->m_data.m_preferences.m_sexID, CHARTEXTUREVAR_SKIN, 0, this->m_data.m_preferences.m_skinID)
+        || !ComponentRawIndexValid(CCharacterComponent::s_chrVarArray, this->m_data.m_preferences.m_raceID, this->m_data.m_preferences.m_sexID, CHARTEXTUREVAR_SKIN, 0, this->m_data.m_preferences.m_skinID)) {
         return;
     }
 
@@ -1813,7 +1866,8 @@ void CCharacterComponent::ReplaceHairTexture(int32_t hairStyleID, const char* de
         return;
     }
 
-    if (!ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.m_preferences.m_raceID, this->m_data.m_preferences.m_sexID, CHARTEXTUREVAR_HAIR, hairStyleID, this->m_data.m_preferences.m_hairColorId)) {
+    if (!ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.m_preferences.m_raceID, this->m_data.m_preferences.m_sexID, CHARTEXTUREVAR_HAIR, hairStyleID, this->m_data.m_preferences.m_hairColorId)
+        || !ComponentRawIndexValid(CCharacterComponent::s_chrVarArray, this->m_data.m_preferences.m_raceID, this->m_data.m_preferences.m_sexID, CHARTEXTUREVAR_HAIR, hairStyleID, this->m_data.m_preferences.m_hairColorId)) {
         return;
     }
 
@@ -1864,7 +1918,8 @@ void CCharacterComponent::LoadBaseVariation(CHARTEXTUREVARIATIONS variation, int
         return;
     }
 
-    if (!ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.m_preferences.m_raceID, this->m_data.m_preferences.m_sexID, variation, variationIndex, colorIndex)) {
+    if (!ComponentValidateBase(CCharacterComponent::s_chrVarArray, this->m_data.m_preferences.m_raceID, this->m_data.m_preferences.m_sexID, variation, variationIndex, colorIndex)
+        || !ComponentRawIndexValid(CCharacterComponent::s_chrVarArray, this->m_data.m_preferences.m_raceID, this->m_data.m_preferences.m_sexID, variation, variationIndex, colorIndex)) {
         return;
     }
 
@@ -3129,7 +3184,7 @@ void CCharacterComponent::PasteTransparent1BitScale(HTEXTURECACHE texture, MipBi
                 dst[x].m_b = ((255 - a) * dst[x].m_b + a * srcB) >> 8;
                 dst[x].m_g = ((255 - a) * dst[x].m_g + a * srcG) >> 8;
                 dst[x].m_r = ((255 - a) * dst[x].m_r + a * srcR) >> 8;
-                dst[x].m_a = 0xFF;
+                dst[x].m_a = Coverage(dst[x].m_a, a);
             }
         } else {
             const uint8_t* row0 = srcBase + rowOff0;
@@ -3170,7 +3225,7 @@ void CCharacterComponent::PasteTransparent1BitScale(HTEXTURECACHE texture, MipBi
                 dst[x].m_b = ((255 - a) * dst[x].m_b + a * srcB) >> 8;
                 dst[x].m_g = ((255 - a) * dst[x].m_g + a * srcG) >> 8;
                 dst[x].m_r = ((255 - a) * dst[x].m_r + a * srcR) >> 8;
-                dst[x].m_a = 0xFF;
+                dst[x].m_a = Coverage(dst[x].m_a, a);
             }
         }
 
@@ -3274,7 +3329,7 @@ void CCharacterComponent::PasteTransparent4BitScale(HTEXTURECACHE texture, MipBi
                 dst[x].m_b = ((255 - a) * dst[x].m_b + a * srcB) >> 8;
                 dst[x].m_g = ((255 - a) * dst[x].m_g + a * srcG) >> 8;
                 dst[x].m_r = ((255 - a) * dst[x].m_r + a * srcR) >> 8;
-                dst[x].m_a = 0xFF;
+                dst[x].m_a = Coverage(dst[x].m_a, a);
             }
         } else {
             const uint8_t* row0 = srcBase + rowOff0;
@@ -3321,7 +3376,7 @@ void CCharacterComponent::PasteTransparent4BitScale(HTEXTURECACHE texture, MipBi
                 dst[x].m_b = ((255 - a) * dst[x].m_b + a * srcB) >> 8;
                 dst[x].m_g = ((255 - a) * dst[x].m_g + a * srcG) >> 8;
                 dst[x].m_r = ((255 - a) * dst[x].m_r + a * srcR) >> 8;
-                dst[x].m_a = 0xFF;
+                dst[x].m_a = Coverage(dst[x].m_a, a);
             }
         }
 
@@ -3412,7 +3467,7 @@ void CCharacterComponent::PasteTransparent8BitScale(HTEXTURECACHE texture, MipBi
                 dst[x].m_b = ((255 - a) * dst[x].m_b + a * srcB) >> 8;
                 dst[x].m_g = ((255 - a) * dst[x].m_g + a * srcG) >> 8;
                 dst[x].m_r = ((255 - a) * dst[x].m_r + a * srcR) >> 8;
-                dst[x].m_a = 0xFF;
+                dst[x].m_a = Coverage(dst[x].m_a, a);
             }
         } else {
             const uint8_t* row0 = srcBase + rowOff0;
@@ -3451,7 +3506,7 @@ void CCharacterComponent::PasteTransparent8BitScale(HTEXTURECACHE texture, MipBi
                 dst[x].m_b = ((255 - a) * dst[x].m_b + a * srcB) >> 8;
                 dst[x].m_g = ((255 - a) * dst[x].m_g + a * srcG) >> 8;
                 dst[x].m_r = ((255 - a) * dst[x].m_r + a * srcR) >> 8;
-                dst[x].m_a = 0xFF;
+                dst[x].m_a = Coverage(dst[x].m_a, a);
             }
         }
 
@@ -3607,15 +3662,27 @@ void CCharacterComponent::GeosRenderPrep() {
     bool robe = false;
     bool dress = false;
     bool tabard = false;
+    // CoA: models without the robe skirt mesh (13xx, e.g. Tuskarr) lost their ankles under a robe: the boot / ankle group was hidden for a
+    // skirt that does not exist. Such a model keeps its boots and legs; the robe still paints the body texture.
+    auto hasGeoset = [this](uint32_t id) {
+        CM2Model* m = this->m_data.m_model;
+        if (!((m->m_fFlags & 1) && m->m_shared && m->m_shared->m_skinData))
+            return true;
+        M2SkinProfile* skin = m->m_shared->m_skinData;
+        for (uint32_t i = 0; i < skin->m_skinSections.m_count; i++)
+            if ((skin->m_skinSections[i].m_skinSectionId & 0xFFFF) == id)
+                return true;
+        return false;
+    };
 
-    if (this->m_itemDisplayID[ITEMSLOT_CHEST] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_CHEST], &rec) && rec.m_geosetGroup[2]) {
+    if (this->m_itemDisplayID[ITEMSLOT_CHEST] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_CHEST], &rec) && rec.m_geosetGroup[2] && hasGeoset(rec.m_geosetGroup[2] + 1301)) {
         this->m_data.m_model->SetGeometryVisible(501, 599, 0);
         this->m_data.m_model->SetGeometryVisible(902, 999, 0);
         this->m_data.m_model->SetGeometryVisible(1100, 1199, 0);
         this->m_data.m_model->SetGeometryVisible(1300, 1399, 0);
         this->m_data.m_model->SetGeometryVisible(rec.m_geosetGroup[2] + 1301, rec.m_geosetGroup[2] + 1301, 1);
         robe = true;
-    } else if (this->m_itemDisplayID[ITEMSLOT_PANTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_PANTS], &rec) && rec.m_geosetGroup[2] && !(this->m_flags & 0x20)) {
+    } else if (this->m_itemDisplayID[ITEMSLOT_PANTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_PANTS], &rec) && rec.m_geosetGroup[2] && !(this->m_flags & 0x20) && hasGeoset(rec.m_geosetGroup[2] + 1301)) {
         this->m_data.m_model->SetGeometryVisible(501, 599, 0);
         this->m_data.m_model->SetGeometryVisible(902, 999, 0);
         this->m_data.m_model->SetGeometryVisible(1100, 1199, 0);
@@ -3684,6 +3751,31 @@ void CCharacterComponent::GeosRenderPrep() {
         this->m_data.m_model->SetGeometryVisible(rec.m_geosetGroup[0] + 1801, rec.m_geosetGroup[0] + 1801, 1);
     }
 
+    // CoA: the Murloc male (WhimPlayer, races 30/31) wears armour in its mesh (geosets 1-4, the "Hair Style" choices); any real
+    // armour piece replaces it, so only the equipped gear shows
+    if ((this->m_data.m_preferences.m_raceID == 30 || this->m_data.m_preferences.m_raceID == 31) && this->m_data.m_preferences.m_sexID == 0) {
+        bool armour = false;
+        for (ITEM_SLOT slot : {ITEMSLOT_HEAD, ITEMSLOT_SHOULDER, ITEMSLOT_CHEST, ITEMSLOT_BELT, ITEMSLOT_PANTS, ITEMSLOT_BOOTS, ITEMSLOT_BRACERS, ITEMSLOT_GLOVES})
+            armour = armour || this->m_itemDisplayID[slot];
+        if (armour) this->m_data.m_model->SetGeometryVisible(1, 99, 0);
+    }
+
+    // CoA: a Dreamtalon's armour is raised plates (geosets 2101-2104: chest, legs, wrists, belt on the tail), each worn with its item
+    if (this->m_data.m_preferences.m_raceID == 64) {
+        const bool chest = this->m_itemDisplayID[ITEMSLOT_CHEST] != 0;
+        const bool robed = chest && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_CHEST], &rec) && rec.m_geosetGroup[2];
+        const bool shown[] = {chest || this->m_itemDisplayID[ITEMSLOT_SHIRT] || this->m_itemDisplayID[ITEMSLOT_TABARD],
+            robed || this->m_itemDisplayID[ITEMSLOT_PANTS], chest || this->m_itemDisplayID[ITEMSLOT_BRACERS] || this->m_itemDisplayID[ITEMSLOT_GLOVES], this->m_itemDisplayID[ITEMSLOT_BELT] != 0};
+        for (uint32_t i = 0; i < 4; i++) this->m_data.m_model->SetGeometryVisible(2101 + i, 2101 + i, shown[i]);
+
+        // Teeth 2111-2116 follow the facial hair choice, jewelry 2121-2124 the hair style choice; an unknown choice keeps natural teeth
+        const auto& look = this->m_data.m_preferences;
+        const uint32_t teeth = look.m_facialHairId >= 0 && look.m_facialHairId < 6 ? look.m_facialHairId : 0;
+        this->m_data.m_model->SetGeometryVisible(2111, 2130, 0);
+        this->m_data.m_model->SetGeometryVisible(2111 + teeth, 2111 + teeth, 1);
+        if (look.m_hairStyleId > 0) this->m_data.m_model->SetGeometryVisible(2120 + look.m_hairStyleId, 2120 + look.m_hairStyleId, 1);
+    }
+
     RetailRaceEquipment(this);
     RetailRaceKyrianShoulders(this);
     this->m_data.m_model->OptimizeVisibleGeometry();
@@ -3693,6 +3785,7 @@ void CCharacterComponent::GeosRenderPrep() {
 // VERIFY: f3bbc113 manual
 // OFFSET: 0x004EE0D0
 void CCharacterComponent::PrepSections() {
+    s_bareSheet = this->m_data.m_preferences.m_raceID == 64;
     for (int32_t section = 0; section < NUM_COMPONENT_SECTIONS; section++) {
         if (!((1 << section) & this->m_dirtySections)) {
             continue;
@@ -3746,6 +3839,7 @@ CComponentMipBits* CCharacterComponent::AllocComponentMipBits(EGxTexFormat forma
 // VERIFY: 7bf610ab manual
 // OFFSET: 0x004EE2A0
 void CCharacterComponent::RenderPrepAll() {
+    s_bareSheet = this->m_data.m_preferences.m_raceID == 64;
     this->SetTexturesDirty();
     this->m_dirtySections = 0xFFFFFFFF;
 
@@ -4836,6 +4930,17 @@ bool CCharacterComponent::SetPrevHairStyle(COMPONENT_CONTEXT context) {
     return true;
 }
 
+static void ClearCoverage(COMPONENT_SECTIONS section, MipBits* dstMips) {
+    if (!s_bareSheet) return;
+    const CompSectionInfo& info = s_sectionInfo[section];
+    for (uint32_t mip = 0; mip < CCharacterComponent::s_mipLevels && (s_textureSize >> mip); mip++) {
+        for (int32_t y = info.m_pos.y >> mip; y < (info.m_pos.y + info.m_size.y) >> mip; y++) {
+            C4Pixel* row = reinterpret_cast<C4Pixel*>(dstMips->m_mip[mip]) + y * (s_textureSize >> mip);
+            for (int32_t x = info.m_pos.x >> mip; x < (info.m_pos.x + info.m_size.x) >> mip; x++) row[x].m_a = 0;
+        }
+    }
+}
+
 // VERIFY: f3be180c auto
 // OFFSET: 0x004F07D0
 void CCharacterComponent::PasteFromSkin(COMPONENT_SECTIONS section, HTEXTURECACHE texture, MipBits* dstMips) {
@@ -4855,6 +4960,7 @@ void CCharacterComponent::PasteFromSkin(COMPONENT_SECTIONS section, HTEXTURECACH
 
     if (info.m_width < s_textureSize && info.m_height < s_textureSize) {
         CCharacterComponent::PasteScale(texture, dstMips, s_sectionInfo[section].m_pos, s_sectionInfo[section].m_pos, s_sectionInfo[section].m_size, info);
+        ClearCoverage(section, dstMips);
         return;
     }
 
@@ -4866,6 +4972,7 @@ void CCharacterComponent::PasteFromSkin(COMPONENT_SECTIONS section, HTEXTURECACH
     }
 
     CCharacterComponent::Paste(texture, dstMips, s_sectionInfo[section].m_pos, s_sectionInfo[section].m_pos, s_sectionInfo[section].m_size, info, mipLevel);
+    ClearCoverage(section, dstMips);
 }
 
 // VERIFY: c9c0de88 auto
@@ -5107,6 +5214,7 @@ void CCharacterComponent::ProcessFinishedRequest() {
 // VERIFY: f8ef570f auto
 // OFFSET: 0x004F0EE0
 void CCharacterComponent::ProcessComponentRequest(CComponentRequest* request) {
+    s_bareSheet = (request->m_flags & 0x4) != 0;
     MipBits* dstMips = request->m_mipBits->m_mipBits;
 
     if (request->m_format == GxTex_Dxt1) {
@@ -5376,6 +5484,7 @@ int32_t CCharacterComponent::ThreadInitialize() {
 void CCharacterComponent::CreateComponentRequest() {
     this->m_request = CCharacterComponent::AllocComponentRequest();
     this->m_request->m_format = this->m_gxTexFormat;
+    this->m_request->m_flags = (this->m_request->m_flags & ~0x4) | (this->m_data.m_preferences.m_raceID == 64 ? 0x4 : 0);
 
     for (int32_t section = 0; section < NUM_COMPONENT_SECTIONS; section++) {
         if ((1 << section) & this->m_dirtySections) {
@@ -5779,7 +5888,7 @@ bool CCharacterComponent::Init(ComponentData* data, const char* debug) {
 
     uint32_t dataFlags = this->m_data.m_flags;
 
-    if (dataFlags & 0x2) {
+    if ((dataFlags & 0x2) || this->m_data.m_preferences.m_raceID == 64) {   // the compressor drops the coverage
         this->m_gxTexFormat = CCharacterComponent::s_gxFormatHigh;
     }
 

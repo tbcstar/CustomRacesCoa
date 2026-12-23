@@ -3,6 +3,15 @@
 #include "CharacterCreation.h"
 #include "CoA/Source/Modules/CharacterCreate.h"
 #include <cstdint>
+#include <cstring>
+#include <vector>
+#include "Engine/Source/Tempest/C44Matrix.h"
+#include "Engine/Source/Model2/M2Scene.h"
+#include "WoW/Source/DB/Rec/SpellVisualKitRec.h"
+#include "WoW/Source/DB/Rec/CharStartOutfitRec.h"
+#include "WoW/Source/DB/Rec/SpellVisualEffectNameRec.h"
+#include "Engine/Source/Model2/M2Model.h"
+#include "Engine/Source/Model2/M2Shared.h"
 #include "Engine/Source/BlizzardCore/SFile2-Core.h"
 #include "Engine/Source/Frame/CScriptObject.h"
 #include "Engine/Source/Frame/CSimpleModel.h"
@@ -13,6 +22,7 @@
 #include "WoW/Source/Ui/BodyShapeScripts.h"
 #include "Engine/Source/lua-5.1/src/lua.h"
 #include "Engine/Source/Storm/H/storm.h"
+#include "Engine/Source/SoundEngine/SoundEngine.h"
 #include "WoW/Common/ComponentCore/CharacterComponent.h"
 #include "WoW/Source/DB/DBClient/DBClient.h"
 #include "WoW/Source/DB/Rec/ChrClassesRec.h"
@@ -323,6 +333,139 @@ static int32_t Script_GetSelectedClass(lua_State* L) {
 static int32_t Script_CycleCharCustomization(lua_State* L) {
     // CoA: EsteriaCycle (orig table patch 0x00AC42BC): the Esteria "EA_*" commands take a string first argument.
     if (!lua_isnumber(L, 1)) {
+        // CoA: class showcase (CharacterCreate.lua): EA_ANIM <AnimationData id> [blend] [readyOnly] -> length in ms,
+        // 0 = no such animation, -1 = still loading (blend ms eases and waits for a load; a true 4th arg preloads only, never plays).
+        if (lua_isstring(L, 1) && !std::strcmp(lua_tostring(L, 1), "EA_ANIM")) {
+            CM2Model* model = CCharacterCreation::m_character ? CCharacterCreation::m_character->m_data.m_model : nullptr;
+            const uint32_t id = static_cast<uint32_t>(static_cast<int64_t>(luaL_checknumber(L, 2)));
+            double duration = -1;
+            if (model && (model->m_fFlags & 1)) {
+                duration = 0;
+                M2Data* data = model->m_shared->m_data;
+                const uint16_t index = model->HasSequence(id) ? model->FindSequenceIndex(data, id, 0) : 0xFFFF;
+                if (index < data->m_sequences.m_count) {
+                    const uint32_t blend = lua_isnumber(L, 3) ? static_cast<uint32_t>(lua_tonumber(L, 3)) : 0;
+                    if (!(data->m_sequences[index].m_flags & 0x20)) {   // not in memory: playing it now would hold the old pose
+                        model->LoadSequence(id);
+                        lua_pushnumber(L, blend ? -1 : 0);
+                        return 1;
+                    }
+                    if (lua_toboolean(L, 4)) {                          // only asked whether it is ready
+                        lua_pushnumber(L, data->m_sequences[index].m_duration);
+                        return 1;
+                    }
+                    duration = data->m_sequences[index].m_duration;
+                    model->SetBoneSequence(0xFFFFFFFF, id, 0, 0, 1.0f, 1, 1);
+                    M2ModelBone& root = model->m_bones[0];
+                    if (blend && root.m_secondarySequence.m_sequenceIndex != 0xFFFF) {
+                        root.m_blendEndTime = model->m_scene->m_time + blend;
+                        root.m_invBlendDuration = 1.0f / blend;
+                    }
+                }
+            }
+            lua_pushnumber(L, duration);
+            return 1;
+        }
+        // CoA: class showcase spell visuals: EA_FX <effect id> <attachment id> copies a character-select effect onto the creator model;
+        // EA_FX 0 clears all; EA_KIT <kit id> seats them at hands/head/chest/base/breath/specials (no spell hand socket -> hand attachment) -> its animation.
+        if (lua_isstring(L, 1) && !std::strcmp(lua_tostring(L, 1), "EA_KIT")) {
+            SpellVisualKitRec* kit = g_spellVisualKitDB.GetRecord(static_cast<int32_t>(static_cast<int64_t>(luaL_checknumber(L, 2))));
+            if (!kit) {
+                lua_pushnumber(L, -1);
+                return 1;
+            }
+            CM2Model* model = CCharacterCreation::m_character ? CCharacterCreation::m_character->m_data.m_model : nullptr;
+            const struct { int32_t effect; uint32_t attach, fallback; } slots[] = {
+                {kit->m_headEffect, 20, 11}, {kit->m_chestEffect, 34, 15}, {kit->m_baseEffect, 19, 0}, {kit->m_leftHandEffect, 21, 2},
+                {kit->m_rightHandEffect, 22, 1}, {kit->m_breathEffect, 17, 11}, {kit->m_specialEffect[0], 23, 23},
+                {kit->m_specialEffect[1], 24, 24}, {kit->m_specialEffect[2], 25, 25}};
+            for (auto const& slot : slots) {
+                if (slot.effect <= 0 || !model)
+                    continue;
+                lua_pushstring(L, "EA_FX");
+                lua_replace(L, 1);
+                lua_settop(L, 1);
+                lua_pushnumber(L, slot.effect);
+                lua_pushnumber(L, model->HasAttachment(slot.attach) ? slot.attach : slot.fallback);
+                Script_CycleCharCustomization(L);
+            }
+            lua_settop(L, 0);
+            lua_pushnumber(L, kit->m_animID);
+            return 1;
+        }
+        // CoA (user 12-01): EA_ARM 1 puts the class's starting weapons in hand for the showcase when equipment is hidden;
+        // EA_ARM 0 takes them away again (only what EA_ARM 1 added).
+        if (lua_isstring(L, 1) && !std::strcmp(lua_tostring(L, 1), "EA_ARM")) {
+            static bool armed = false;
+            CCharacterComponent* character = CCharacterCreation::m_character;
+            CM2Model* model = character ? character->m_data.m_model : nullptr;
+            const bool on = luaL_checknumber(L, 2) != 0;
+            if (!model) {
+                armed = false;
+                return 0;
+            }
+            if (!on && armed) {
+                CCharacterComponent::RemoveHandItem(model, INVSLOT_MAINHAND, SHEATHE_NONE, false);
+                CCharacterComponent::RemoveHandItem(model, INVSLOT_OFFHAND, SHEATHE_NONE, false);
+                CCharacterComponent::RemoveHandItem(model, INVSLOT_OFFHAND, SHEATHE_NONE, true);
+                CCharacterComponent::RemoveHandItem(model, INVSLOT_RANGED, SHEATHE_NONE, false);
+                character->m_handItemDisplayID[0] = character->m_handItemDisplayID[1] = character->m_handItemDisplayID[2] = 0;
+                armed = false;
+            }
+            bool holding = false;                   // equipment shown: the outfit weapons are already in hand
+            for (CM2Model* attached = model->m_attachList; attached; attached = attached->m_attachNext)
+                holding |= attached->m_attachmentId == ATTACH_HANDRIGHT || attached->m_attachmentId == ATTACH_HANDLEFT;
+            if (on && !armed && !holding && !RetailRaceNaked(character)) {
+                for (int32_t i = 0; i < g_charStartOutfitDB.m_numRecords; i++) {
+                    CharStartOutfitRec* outfit = &g_charStartOutfitDB.m_records[i];
+                    if (static_cast<uint8_t>(outfit->m_raceID) != character->m_data.m_preferences.m_raceID
+                        || static_cast<uint8_t>(outfit->m_classID) != CCharacterCreation::m_selectedClassID
+                        || static_cast<uint8_t>(outfit->m_sexID) != character->m_data.m_preferences.m_sexID)
+                        continue;
+                    for (int32_t j = 0; j < 24; j++) {
+                        const int32_t type = outfit->m_inventoryType[j];
+                        const bool hunter = CCharacterCreation::m_selectedClassID == 3;
+                        const bool melee = type == INVTYPE_WEAPON || type == INVTYPE_2HWEAPON || type == INVTYPE_WEAPONMAINHAND
+                            || type == INVTYPE_WEAPONOFFHAND || type == INVTYPE_SHIELD || type == INVTYPE_HOLDABLE;
+                        const bool ranged = type == INVTYPE_RANGED || type == INVTYPE_RANGEDRIGHT;
+                        if (outfit->m_displayItemID[j] > 0 && (hunter ? ranged : melee)) {
+                            character->AddItemByType(static_cast<INVENTORY_TYPES>(type), outfit->m_displayItemID[j]);
+                            armed = true;
+                        }
+                    }
+                    break;
+                }
+            }
+            return 0;
+        }
+        if (lua_isstring(L, 1) && !std::strcmp(lua_tostring(L, 1), "EA_FX")) {
+            static std::vector<CM2Model*> effects;
+            const int32_t id = static_cast<int32_t>(static_cast<int64_t>(luaL_checknumber(L, 2)));
+            if (!id) {
+                SE2::StopAllSounds("SCRIPTSOUND", 0.15f);   // CoA (user 12-01): the showcase's PlaySoundFile sounds end with it
+                for (CM2Model* effect : effects) {
+                    effect->DetachFromParent();
+                    effect->Release();
+                }
+                effects.clear();
+                return 0;
+            }
+            CM2Model* model = CCharacterCreation::m_character ? CCharacterCreation::m_character->m_data.m_model : nullptr;
+            const uint32_t attach = static_cast<uint32_t>(luaL_checknumber(L, 3));
+            SpellVisualEffectNameRec* rec = g_spellVisualEffectNameDB.GetRecord(id);
+            if (!model || !rec || !model->HasAttachment(attach))
+                return 0;
+            CM2Model* effect = CCharacterCreation::m_charCustomizeFrame->GetScene()->CreateModel(rec->m_fileName, 0);
+            if (!effect)
+                return 0;
+            C44Matrix matrix;
+            matrix.Scale(rec->m_scale > 0 ? rec->m_scale : 1.0f);
+            effect->m_fFlags |= 0x8000;
+            effect->m_worldTransform = matrix;
+            effect->AttachToParent(model, attach, nullptr, 0);
+            effects.push_back(effect);      // our reference: released by EA_FX 0
+            return 0;
+        }
         return CoA::Esteria::Cycle(L);
     }
 

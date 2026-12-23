@@ -287,7 +287,7 @@ void CCharacterCreation::SetCharacterFacing(float facing) {
                 position.y = side ? float(std::atof(side)) : -0.9f;
             }
             character->m_data.m_model->SetWorldTransform(position, facing,
-                RetailRacePreviewScale(character->m_data.m_preferences.m_raceID));
+                RetailRacePreviewScale(character->m_data.m_preferences.m_raceID, character->m_data.m_preferences.m_sexID));
         }
     }
 }

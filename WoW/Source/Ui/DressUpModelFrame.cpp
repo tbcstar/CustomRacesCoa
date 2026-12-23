@@ -10,6 +10,7 @@
 #include "Engine/Source/lua-5.1/src/lua.h"
 #include "Engine/Source/Model2/M2Model.h"
 #include "WoW/Common/ComponentCore/CharacterComponent.h"
+#include "WoW/Common/ComponentCore/RetailRace.h"
 #include "Engine/Source/Frame/CSimpleModel.h"
 #include "Engine/Source/Model2/M2Scene.h"
 #include "WoW/Source/DB/DBClient/DBClient.h"
@@ -187,6 +188,13 @@ static bool HandItemsCompatible(uint32_t mainHandType, uint32_t offHandType, boo
 CM2Model* CGDressUpModelFrame::GetDuplicateUnitCharacterModel(CGUnit_C* unit) {
     if (!unit) {
         return nullptr;
+    }
+
+    // As CGUnit_C::GetModelFileName: the display row of a Retail race only names a stand-in body.
+    char retailPath[260];
+
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && RetailRaceModelPath(unit->m_unit->m_unitFieldBytes0[0], unit->m_unit->m_unitFieldBytes0[2], retailPath, sizeof(retailPath), RetailRaceLookForm(unit->m_obj->m_guid.m_guid))) {
+        return this->GetScene()->CreateModel(retailPath, 0);
     }
 
     CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(unit->m_unit->m_unitFieldNativedisplayid);
@@ -538,8 +546,18 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
         data.m_preferences.m_facialHairId = player->m_player->m_playerBytes2[0];
         data.m_model = model;
         data.m_flags ^= (data.m_flags ^ (static_cast<uint32_t>(player->m_obj->m_guid == ClntObjMgrGetActivePlayer()) << 1)) & 0x2;
-        CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_2);
+        const bool retail = RetailRaceMapped(data.m_preferences.m_raceID);
+
+        if (!retail) {   // Retail options go beyond the stock CharSections ranges
+            CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_2);
+        }
+
         this->m_component->Init(&data, nullptr);
+
+        if (retail) {
+            RetailRaceApplyLookTo(this->m_component, player->m_obj->m_guid.m_guid, true);
+        }
+
         s_mainHandItemId = 0;
         s_offHandItemId = 0;
         s_nextHand = 15;

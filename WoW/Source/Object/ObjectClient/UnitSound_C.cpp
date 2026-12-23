@@ -128,6 +128,11 @@ int32_t GetSoundID(const CreatureSoundDataRec* soundData, UNITSOUNDTYPE soundTyp
         case UNITSOUNDTYPE_WINGGLIDE:
             return soundData->m_soundWingGlideID;
         case UNITSOUNDTYPE_JUMPSTART:
+            // a Dreamtalon (row 999464) growls on about one jump in ten
+            if (soundData->m_id == 999464 && CRandom::ufloat_(g_rndSeed) >= 0.1f) {
+                return 0;
+            }
+
             return soundData->m_soundJumpStartID;
         case UNITSOUNDTYPE_JUMPEND:
             return soundData->m_soundJumpEndID;

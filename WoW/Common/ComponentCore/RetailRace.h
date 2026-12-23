@@ -21,7 +21,7 @@ bool RetailRaceMapped(uint32_t race);
 
 // Bounded visual donor mask for stock helmet hides, including mapped custom race IDs >= 32.
 uint32_t RetailRaceHelmetMask(uint32_t race);
-uint32_t RetailRaceHelmetRace(uint32_t race);
+uint32_t RetailRaceHelmetRace(uint32_t race, uint32_t sex);
 bool RetailRaceHidesArmor(CCharacterComponent* character);
 
 // True if the component's model is a Retail model of a mapped race. Retail geoset/texture logic must only run
@@ -29,6 +29,7 @@ bool RetailRaceHidesArmor(CCharacterComponent* character);
 bool RetailRaceActive(CCharacterComponent* character);
 void RetailRaceDuplicateCollections(CM2Model* source, CM2Model* target);
 float RetailRacePreviewScale(uint32_t race);
+float RetailRacePreviewScale(uint32_t race, uint32_t sex);      // capped at the Tauren male's creator height
 
 // True if the race/sex is mapped and its Retail tables loaded.
 bool RetailRaceOwns(uint32_t race, uint32_t sex);

@@ -30,7 +30,6 @@ unsigned RaceOf(unsigned race)
         case 112: return 73; // Hozen (Alliance; id 112 so the 32-bit race masks wrap to Kul Tiran)
         case 110: return 74; // Vorkai (Alliance; id 110 wraps to High Elf)
         case 106: return 75; // Mantid (Horde; id 106 wraps to Blood Elf)
-        case 109: return 76; // Ethereal (Alliance; id 109 wraps to Worgen)
         case 90: return 77;  // Banshee (Horde)
         case 87: return 78;  // Faceless One (Horde)
         case 88: return 79;  // Qiraji (Horde)
@@ -47,6 +46,11 @@ unsigned RaceOf(unsigned race)
         case 123: return 90; // Mogu (AllRaces v12)
         case 125: return 91; // LostOne (AllRaces v12)
         case 94: return 92;  // Snagtooth (Alliance; id 94 wraps to Murloc 30): the retail virmen
+        case 126: return 93; // Tortollan (Alliance; wraps to Murloc 30) - ProfessionCraft pack (Brad), C:/CoA-Build/tsq
+        case 117: return 94; // Satyr (Horde; wraps to Naga 21)
+        case 108: return 95; // Quillboar (Horde; wraps to Zandalari 12)
+        case 30:
+        case 31: return 96;  // Murloc (Alliance / Horde): pack race for the armor fit maps (C:/CoA-Build/tsq/murloc.py)
         case 104: return 65; // Slime Giant (Horde; id 104 wraps to Troll)
         case 101: return 61; // Venthyr (Horde; id 101 so the 32-bit race masks wrap to Undead)
         case 107: return 60; // Kyrian (Alliance; id 107 so the 32-bit race masks wrap to Draenei)
@@ -384,10 +388,14 @@ void EsteriaSkin(void* modelPointer)
     }
 }
 
+namespace { bool KvHarpyBind(void* character); }      // KvOutfits.inl
+
 void EsteriaGeometry(void* character)
 {
     if (!character)
         return;
+    if (CC<unsigned>(character, 0x18) == 56)      // CoA Harpy: armor baked through her fit map (user 11-30)
+        KvHarpyBind(character);
     UpdateCosmeticWing(character);
     // CoA: boots swap the shin/foot geoset group for numbers Mechagnome (67) and Naga (21) do not have, so the legs vanish
     // (Naga: a boot piece lands on the head). Hide the feet slot display for them so nothing is applied.
@@ -1412,6 +1420,10 @@ namespace
         static auto const mogu = ReadSelections(L"EsteriaMogu.bin");
         static auto const lostone = ReadSelections(L"EsteriaLostOne.bin");
         static auto const snagtooth = ReadSelections(L"EsteriaSnagtooth.bin");
+        static auto const tortollan = ReadSelections(L"EsteriaTortollan.bin");
+        static auto const satyr = ReadSelections(L"EsteriaSatyr.bin");
+        static auto const quillboar = ReadSelections(L"EsteriaQuillboar.bin");
+        static auto const murloc = ReadSelections(L"EsteriaMurloc.bin");
         switch (race)
         {
             case 54: return naga;
@@ -1447,6 +1459,10 @@ namespace
             case 90: return mogu;
             case 91: return lostone;
             case 92: return snagtooth;
+            case 93: return tortollan;
+            case 94: return satyr;
+            case 95: return quillboar;
+            case 96: return murloc;
             case 66: return tarasek;
             case 69:
             case 70: return drakonid;
@@ -1492,6 +1508,10 @@ namespace
             case 90: return L"EsteriaMoguTextures.bin";
             case 91: return L"EsteriaLostOneTextures.bin";
             case 92: return L"EsteriaSnagtoothTextures.bin";
+            case 93: return L"EsteriaTortollanTextures.bin";
+            case 94: return L"EsteriaSatyrTextures.bin";
+            case 95: return L"EsteriaQuillboarTextures.bin";
+            case 96: return L"EsteriaMurlocTextures.bin";
             case 66: return L"EsteriaTarasekTextures.bin";
             case 69:
             case 70: return L"EsteriaDrakonidTextures.bin";
@@ -1537,6 +1557,10 @@ namespace
             case 90: return "Mogu";
             case 91: return "LostOne";
             case 92: return "Snagtooth";
+            case 93: return "Tortollan";
+            case 94: return "Satyr";
+            case 95: return "Quillboar";
+            case 96: return "Murloc";
             default: return "Haranir";
         }
     }
