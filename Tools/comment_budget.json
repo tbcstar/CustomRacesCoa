@@ -300,7 +300,7 @@
   "WoW/Source/UIUtil/Types.h": 5,
   "WoW/Source/Ui/BattlefieldPositionsGuard.h": 3,
   "WoW/Source/Ui/BodyShapeScripts.h": 5,
-  "WoW/Source/Ui/ChatFrame.cpp": 3,
+  "WoW/Source/Ui/ChatFrame.cpp": 2,
   "WoW/Source/Ui/ClassTrainerFrame.h": 4,
   "WoW/Source/Ui/DressUpModelFrame_Scripts.cpp": 3,
   "WoW/Source/Ui/GameUI_Scripts.cpp": 3,

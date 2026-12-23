@@ -40,6 +40,7 @@
 #include "Engine/Source/Tempest/CMath.h"
 #include "WoW/Source/WowSvcs/WowSvcsClient/AccountData.h"
 #include "WoW/Source/Ui/PartyFrame.h"
+#include "WoW/Source/Ui/ChatChannelAutoJoin.h"
 #include "WoW/Source/DB/Rec/MapRec.h"
 #include "WoW/Source/DB/Rec/MapDifficultyRec.h"
 #include "WoW/Source/DB/Rec/CharTitlesRec.h"
@@ -2142,23 +2143,78 @@ void CGChat::TranslateMessage(uint32_t language, uint32_t skill, const char* tex
 
 // VERIFY: 3bdaf6af manual
 // OFFSET: 0x00507880
+static bool s_autoJoinWarned = false;
+
+static void WarnAutoJoinDrop(uint32_t id, const char* name) {
+    if (s_autoJoinWarned) {
+        return;
+    }
+    s_autoJoinWarned = true;
+    uint32_t nameLen = name ? static_cast<uint32_t>(strlen(name)) : 0u;
+    SLogWrite(s_chatLog[0], "ChatAutoJoin: dropped YOU_JOINED (id=%u, nameLen=%u)\n", id, nameLen);
+}
+
 void CGChat::JoinedChannel(uint32_t id, const char* name, uint32_t a3, uint8_t flags) {
+    if (!ChatAutoJoin::IsValidNotify(id, name)) {
+        WarnAutoJoinDrop(id, name);
+        return;
+    }
+
     ChatChannel* channel = id ? CGChat::GetChannelByChatChannelID(id) : GetChannelByName(name);
 
-    if (!channel || !channel->m_channelNumber) {
-        return;
+    if (channel && !channel->m_channelNumber) {
+        bool occupied[ChatAutoJoin::kMaxChannels] = {};
+        int32_t count = static_cast<int32_t>(CGChat::s_channels.m_count);
+        for (int32_t i = 0; i < ChatAutoJoin::kMaxChannels; i++) {
+            occupied[i] = i < count && CGChat::s_channels.m_data[i].m_channelNumber != 0;
+        }
+        int32_t slot = ChatAutoJoin::FirstFreeSlot(occupied, ChatAutoJoin::kMaxChannels);
+        if (slot < 0) {
+            WarnAutoJoinDrop(id, name);
+            return;
+        }
+        channel->m_channelNumber = slot + 1;
+    } else if (!channel) {
+        if (CGChat::AddChatChannel(name, id, true, false, true, 0) == 0) {
+            WarnAutoJoinDrop(id, name);
+            return;
+        }
+        channel = id ? CGChat::GetChannelByChatChannelID(id) : GetChannelByName(name);
+        if (!channel) {
+            return;
+        }
     }
 
     uint32_t zoneChannelID = channel->m_zoneChannelID;
     channel->m_unk9C = 0;
 
     if (zoneChannelID) {
-        s_joinedZoneChannels |= 1 << (zoneChannelID - 1);
+        uint32_t bit = ChatAutoJoin::ZoneBit(zoneChannelID);
+        if (bit) {
+            s_joinedZoneChannels |= bit;
+        }
         SStrCopy(channel->m_name, name, sizeof(channel->m_name));
     }
 
     channel->m_unk98 = a3;
     channel->m_flags = flags;
+
+    ChatChannelsRec* rec = zoneChannelID ? g_chatChannelsDB.GetRecord(zoneChannelID) : nullptr;
+    const char* entryName = ChatAutoJoin::WindowEntryName(rec ? rec->m_shortcut : nullptr, name);
+    int32_t existing = ChatAutoJoin::FindWindowEntry(
+        const_cast<const char* const*>(s_chatWindows[0].m_channels.m_data),
+        s_chatWindows[0].m_channelIDs.m_data,
+        static_cast<int32_t>(s_chatWindows[0].m_channels.m_count),
+        entryName,
+        static_cast<int32_t>(zoneChannelID));
+    if (existing < 0) {
+        s_chatWindows[0].AddChannel(entryName, static_cast<int32_t>(zoneChannelID));
+        s_chatSettingsDirty = 1;
+    } else if (zoneChannelID && s_chatWindows[0].m_channelIDs.m_data[existing] == 0) {
+        s_chatWindows[0].m_channelIDs.m_data[existing] = static_cast<int32_t>(zoneChannelID);
+        s_chatSettingsDirty = 1;
+    }
+
     CGChat::OnChannelsUpdated();
 }
 
@@ -5568,8 +5624,7 @@ int32_t CGChat::OnDisplayChannelList(CDataStore* msg) {
     return 1;
 }
 
-// VERIFY: 2c5750ac auto
-// VERIFY: 13c41e04 auto
+// VERIFY: 2c5750ac auto, 13c41e04 auto
 // OFFSET: 0x004CFB80
 void CGChat::Pause() {
     CGChat::m_paused++;

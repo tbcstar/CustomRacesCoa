@@ -40,6 +40,9 @@ target_sources(CoATests PRIVATE ${CMAKE_SOURCE_DIR}/WoW/Source/WowServices/HwidT
 # CoATests links CoA, not Wow, so the pure display policy module is compiled in directly.
 target_sources(CoATests PRIVATE ${CMAKE_SOURCE_DIR}/WoW/Source/ConsoleDevice/DisplayFallbackPolicy.cpp)
 
+# CoATests links CoA, not Wow, so the pure chat auto-join policy module is compiled in directly.
+target_sources(CoATests PRIVATE ${CMAKE_SOURCE_DIR}/WoW/Source/Ui/ChatChannelAutoJoin.cpp)
+
 if (WIN32)
     target_link_libraries(CoATests PRIVATE advapi32 iphlpapi)
 endif ()
