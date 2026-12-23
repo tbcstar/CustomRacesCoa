@@ -404,6 +404,8 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     uint32_t m_venthyrHoverTransition = 0;
     uint32_t m_venthyrHoverTransitionStart = 0;
 
+    uint32_t m_heldSwing = 0;       // turn counter for CM2Model::HoldVariation
+
     uint32_t m_kyrianFlightTransition = 0;
     bool m_kyrianLandingPending = false;
     bool m_kyrianTouchdown = false;

@@ -758,6 +758,10 @@ int32_t CoA::VanityCollection::OnList(void* param, uint32_t opcode, uint32_t tim
         s_knownSet.insert(id);
     }
 
+    if (previous.empty()) {   // the login list: nothing was read before it
+        return 1;
+    }
+
     for (uint32_t id : s_knownSet) {
         if (!previous.count(id)) {
             SignalOwnershipChanged(id);

@@ -151,6 +151,19 @@ bool ComponentValidateBase(st_race* lookup, int32_t raceID, int32_t sexID, CHART
     return colorIndex < numColors && numColors;
 }
 
+// Not in the original: ComponentValidateBase checks the indices after the Retail/Esteria remap, but the callers then
+// read the table with the raw ones. A Retail race whose model failed to load (ErrorCube) read past its rows and crashed.
+bool ComponentRawIndexValid(st_race* lookup, int32_t raceID, int32_t sexID, CHARTEXTUREVARIATIONS variation, int32_t variationIndex, int32_t colorIndex) {
+    if (static_cast<uint32_t>(variation) >= CHARTEXTUREVARIATIONS_NUM || variationIndex < 0 || colorIndex < 0) {
+        return false;
+    }
+
+    CharVariationList& list = lookup[raceID * 2 + sexID].m_variation[variation];
+
+    return list.m_variation && variationIndex < list.m_numVariations && list.m_variation[variationIndex].m_color &&
+        colorIndex < list.m_variation[variationIndex].m_numColors && list.m_variation[variationIndex].m_color[colorIndex];
+}
+
 // VERIFY: 04a6cba3 manual
 // OFFSET: 0x004F3BA0
 CharSectionsRec* ComponentGetSectionsRecord(st_race* lookup, int32_t raceID, int32_t sexID, CHARTEXTUREVARIATIONS variation, int32_t variationIndex, int32_t colorIndex, bool* found) {

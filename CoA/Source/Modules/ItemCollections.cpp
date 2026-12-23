@@ -96,6 +96,15 @@ namespace {
         }
 
         name = DropExtension(name);
+
+        if (s_deps.modelPrefix) {
+            prefix = s_deps.modelPrefix(std::string("Item\\ObjectComponents\\") + Folder(index) + "\\" + name, race, sex);
+
+            if (!prefix) {
+                return std::string();
+            }
+        }
+
         std::string letter;
 
         if (sex == 0) {
@@ -257,13 +266,18 @@ void CoA::ItemCollections::Attach(void* component, uint32_t itemSlot, const void
         }
 
         const std::string model = ModelPath(itemSlot, t.Str(row, 0x10), race, sex);
+
+        if (model.empty() && s_deps.modelPrefix) {   // no model for this race: nothing, not the error cube
+            continue;
+        }
+
         std::string texture = TexturePath(itemSlot, t.Str(row, 0x14));
 
         if (texture.empty()) {
             texture = TexturePath(itemSlot, t.Str(row, 0x10));
         }
 
-        const bool hd = CoA::RealmData::HdPatchLoaded();
+        const bool hd = CoA::RealmData::HdPatchLoaded() || race == 9 || (race > 11 && race != 14 && race != 51);   // custom bodies only know the HD link numbers (14, 51: stock bodies)
         s_pendingScale = CoA::Dbc::Table::F32(row, hd ? 0x1C : 0x18);
         s_capture = true;
 

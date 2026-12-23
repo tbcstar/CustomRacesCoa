@@ -5,6 +5,7 @@
 #include "CoA/Source/Modules/ItemCollections.h"
 #include "CoA/Source/Modules/Modules.h"
 #include "CoA/Source/Runtime/ClientHooks.h"
+#include "Engine/Source/BlizzardCore/SFile2-Core.h"
 #include "Engine/Source/Model2/M2Model.h"
 #include "Engine/Source/Model2/M2Scene.h"
 #include "Engine/Source/Tempest/C44Matrix.h"
@@ -56,6 +57,80 @@ namespace {
     const char* RacePrefix(uint32_t race) {   // FUN_100b13f0: ChrRaces +0x18
         ChrRacesRec* rec = g_chrRacesDB.GetRecord(static_cast<int32_t>(race));
         return rec ? rec->m_clientPrefix : nullptr;
+    }
+
+    // The stock body closest to each custom race by joints (scratch_bugs/donormap.py) and foot shape; CollectionFit.h scales its pieces.
+    const char* BodyPrefix(uint32_t race, uint32_t sex) {
+        switch (race) {
+            case 14: case 59: case 60: case 114: case 117: return "Be";
+            case 26: case 54: case 58: return sex ? "Hu" : "Be";
+            case 13: case 22: case 47: case 55: case 62: case 82: case 97: case 98: case 100: case 110: return "Dr";
+            case 99: return sex ? "Dw" : "Dr";
+            case 15: case 20: case 29: return sex ? "Hu" : "Dw";
+            case 48: case 68: case 69: case 83: case 108: case 112: case 126: return "Dw";
+            case 9: case 19: case 51: case 57: case 67: case 74: case 93: case 94: case 103: case 105: case 111: return "Gn";
+            case 12: return sex ? "Tr" : "Ni";
+            case 24: case 25: case 28: return "Tr";
+            case 18: case 21: case 61: case 63: case 70: case 71: case 78: case 101: case 107: case 118: return "Ni";
+            case 23: case 49: case 53: case 85: return "Or";
+            case 17: case 66: return "Ta";
+            case 92: return "Sc";
+            case 32: case 96: return sex ? "Sc" : "Hu";
+            default: return "Hu";
+        }
+    }
+
+    // Forearm pieces: where that body holds its arms at another angle, the stock body with the same angle (scratch_bugs/armdonor.py).
+    const char* ArmPrefix(uint32_t race, uint32_t sex) {
+        switch (race) {
+            case 13: case 47: return sex ? "Hu" : "Or";
+            case 17: return sex ? "Or" : "Ni";
+            case 24: case 25: case 97: case 99: case 107: return "Or";
+            case 15: case 18: case 89: case 90: case 91: case 101: case 108: case 114: case 122: case 123: case 126: return sex ? "Or" : nullptr;
+            case 26: return sex ? nullptr : "Or";
+            case 20: case 29: return sex ? nullptr : "Ta";
+            case 32: case 96: return sex ? nullptr : "Dr";
+            case 78: return sex ? "Gn" : nullptr;
+            case 79: return sex ? "Dr" : nullptr;
+            case 83: return sex ? "Be" : nullptr;
+            case 98: case 100: return sex ? "Hu" : nullptr;
+            case 106: return sex ? nullptr : "Sc";
+            case 117: return sex ? "Or" : "Dw";
+            case 119: return sex ? nullptr : "Tr";
+            case 56: case 75: case 102: return sex ? "Dr" : "Tr";
+            case 86: case 120: return "Dr";
+            default: return nullptr;
+        }
+    }
+
+    // The code of the few pieces made for the race itself (its ChrRaces prefix can name another race).
+    const char* OwnPrefix(uint32_t race) {
+        switch (race) {
+            case 9: case 57: return "Go";
+            case 12: return "Za";
+            case 13: case 47: return "Wo";
+            case 16: return "Kt";
+            case 20: case 29: return "Pa";
+            case 19: case 74: return "Vu";
+            default: return nullptr;
+        }
+    }
+
+    const char* ModelPrefix(const std::string& stem, uint32_t race, uint32_t sex) {
+        std::string name = stem.substr(stem.find_last_of('\\') + 1);
+        for (char& c : name) c = char(tolower(static_cast<unsigned char>(c)));
+        const bool body = stem.find("\\Collections\\") != std::string::npos || name.find("collections_") == 0;   // helmets keep the race's prefix first
+        const char* const closest = race > 11 || race == 9 ? BodyPrefix(race, sex) : nullptr;
+        const bool arm = name.find("lowerarm") != std::string::npos || name.find("armlower") != std::string::npos;
+        const char* const order[] = { OwnPrefix(race), body && arm ? ArmPrefix(race, sex) : nullptr, body ? closest : nullptr, RacePrefix(race), closest, closest ? "Hu" : nullptr };
+
+        for (const char* prefix : order) {
+            if (prefix && *prefix && SFile::FileExists((stem + "_" + prefix + (sex == 0 ? "_M.m2" : "_F.m2")).c_str())) {
+                return prefix;
+            }
+        }
+
+        return nullptr;
     }
 
     void ScaleModel(void* model, float scale) {   // FUN_102bd4d0 + 0x4D8630
@@ -147,6 +222,7 @@ void CoA::ItemCollectionsClient::Init() {
     d.detach = Detach;
     d.addLink = AddLink;
     d.racePrefix = RacePrefix;
+    d.modelPrefix = ModelPrefix;
     d.scaleModel = ScaleModel;
     CoA::ClientHooks::afterCreateModel.Add(ModelCreated);
     g_m2ReleaseHook = ModelReleasing;

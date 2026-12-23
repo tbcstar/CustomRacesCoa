@@ -87,13 +87,13 @@ namespace CreatureAppearance
         {4, 3, 1},
     }};
 
-    // CoA: no armor customisation for the Saberon (Outfit Style and Armor Color have one choice, the default look).
+    // CoA: no armor customisation for the Saberon (one choice each); the fifth option is the eye colour, 0 = painted.
     inline constexpr std::array<Option, 5> SaberonMale = {{
         {0, 4, 1},
         {1, 1, 1},
         {2, 1, 1},
         {3, 3, 1},
-        {4, 1, 1},
+        {4, 11, 1},
     }};
 
     inline constexpr std::array<Option, 5> DrakkinMale = {{
@@ -429,8 +429,8 @@ namespace CreatureAppearance
     inline constexpr std::array<char const*, 2> CentaurFemaleLabels = {{"Skin Color", "Head Style"}};
 
     // AllRaces v12 pack races (ids 80-91): plain CharSections colour skins bound from EsteriaXxx.bin, skin colour only
-    constexpr bool IsPack(unsigned race) { return race >= 80 && race <= 92; }    // 92: Snagtooth
-    inline constexpr unsigned PackSkins[13] = {18, 10, 9, 64, 11, 11, 13, 8, 8, 7, 12, 9, 14};
+    constexpr bool IsPack(unsigned race) { return race >= 80 && race <= 96; }    // 92: Snagtooth, 93-95: Tortollan, Satyr, Quillboar, 96: Murloc
+    inline constexpr unsigned PackSkins[17] = {18, 10, 9, 64, 11, 11, 13, 8, 8, 7, 12, 9, 14, 8, 7, 7, 18};
 #include "PackCounts.inl"
     // fields: 0 skin colour, 1 hair colour, 2 facial hair; a control only exists when it has more than one choice, in this order
     inline std::vector<Option> PackControl(unsigned race, unsigned gender)
@@ -439,6 +439,8 @@ namespace CreatureAppearance
         std::vector<Option> controls{{0, c[0], 1}};
         if (race == 84)      // Fungarian: eye colour (texture), beard / cap / shoulder mushrooms (geoset groups 44-46 by selection records)
             return {{0, c[0], 1}, {1, c[1], 1}, {2, 3, 1}, {3, 5, 1}, {4, 4, 1}};
+        if (PackExtra[race - 80][gender & 1][0] > 1)
+            controls.push_back({2, PackExtra[race - 80][gender & 1][0], 1});      // hair style (Murloc male: the whim_armor head pieces)
         if (c[1] > 1)
             controls.push_back({1, c[1], 1});
         if (c[2] > 1)
@@ -452,20 +454,22 @@ namespace CreatureAppearance
         if (race == 84)
             return {"Skin Color", "Eye Color", "Beard", "Cap", "Extra (Shoulder Mushroom)"};
         bool fungarian = race == 84;
+        if (PackExtra[race - 80][gender & 1][0] > 1)
+            labels.push_back("Hair Style");
         if (c[1] > 1)
             labels.push_back(fungarian || race == 92 ? "Eye Color" : "Hair Color");     // 92 Snagtooth: eye texture (snagtooth/eyes.py)
         if (c[2] > 1)
-            labels.push_back(fungarian ? "Cap / Extra / Beard" : "Features");
+            labels.push_back(fungarian ? "Cap / Extra / Beard" : race == 94 ? "Glow Color" : "Features");
         return labels;
     }
-    constexpr std::array<std::array<std::array<Option, 5>, 2>, 13> MakePackOptions()
+    constexpr std::array<std::array<std::array<Option, 5>, 2>, 17> MakePackOptions()
     {
-        std::array<std::array<std::array<Option, 5>, 2>, 13> a{};
-        for (unsigned i = 0; i < 13; ++i)
+        std::array<std::array<std::array<Option, 5>, 2>, 17> a{};
+        for (unsigned i = 0; i < 17; ++i)
             for (unsigned g = 0; g < 2; ++g)
                 for (unsigned k = 0; k < 5; ++k)
                     a[i][g][k] = i == 4 ? Option{k, k == 0 ? PackCounts[i][g][0] : k == 1 ? PackCounts[i][g][1] : k == 2 ? 3u : k == 3 ? 5u : 4u, 1}
-                        : Option{k, k < 2 ? PackCounts[i][g][k] : k == 4 ? PackCounts[i][g][2] : 1u, 1};
+                        : Option{k, k < 2 ? PackCounts[i][g][k] : k == 4 ? PackCounts[i][g][2] : k == 2 ? PackExtra[i][g][0] : 1u, 1};
         return a;
     }
     inline constexpr auto PackOptions = MakePackOptions();

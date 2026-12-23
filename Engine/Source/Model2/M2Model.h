@@ -281,6 +281,8 @@ class CM2Model {
     bool HasSkinParent(const CM2Model* parent) const;
     bool SetAttachmentFrame(uint32_t bone, const C3Vector& position, float scale = 1.0f);
     bool CopyAttachmentFrameFrom(const CM2Model* source);
+    // Which variation of a clip suits what a Dreamtalon holds; 0xFFFFFFFF = let the client choose.
+    uint32_t HoldVariation(uint32_t sequenceId, uint32_t step) const;
     void ReleaseBodyShapeBuffer();
     uint32_t GetBoneNameCrcByIndex(uint32_t index);
     void SetBoneFlagsByIndex(uint32_t index, uint32_t flags, uint32_t mask);

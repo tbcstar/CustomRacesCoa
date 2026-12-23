@@ -2,6 +2,7 @@
 #define COA_SOURCE_MODULES_ITEMCOLLECTIONS_H
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 class CDataStore;
@@ -39,6 +40,8 @@ namespace CoA::ItemCollections {
         void (*addLink)(void* parent, uint32_t link, const char* model, const char* texture, const void* displayRec) = nullptr;
         // ChrRaces.dbc +0x18 (the client prefix) through FUN_100b13f0; nullptr without the row.
         const char* (*racePrefix)(uint32_t race) = nullptr;
+        // Not in the DLL: the prefix whose "<stem>_<prefix>_<M|F>" model exists for this race's body; nullptr = no such model.
+        const char* (*modelPrefix)(const std::string& stem, uint32_t race, uint32_t sex) = nullptr;
         // FUN_102bd4d0 + 0x4D8630: the identity with its 3x3 part scaled, as the model's world transform.
         void (*scaleModel)(void* model, float scale) = nullptr;
     };

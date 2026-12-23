@@ -189,6 +189,22 @@ COA_TEST(ItemCollections_RacePaths) {
     Stop(L);
 }
 
+// Not in the DLL: with modelPrefix set, its prefix replaces the ChrRaces one and "no model" gives an empty path.
+COA_TEST(ItemCollections_ModelPrefix) {
+    lua_State* L = Start();
+    CoA::ItemCollections::ModelCreated(NewModel());
+    Take();
+    CoA::ItemCollections::Dependencies().modelPrefix = [](const std::string& stem, uint32_t race, uint32_t) {
+        return race == 1 && stem == "Item\\ObjectComponents\\Collections\\Belt" ? "Dr" : static_cast<const char*>(nullptr);
+    };
+    FakeComponent c{ NewModel(), 1, 0 };
+    Attach(c, 2, 77);
+    V calls = Take();
+    CHECK(calls.size() == 2 && calls[0] == "link:15:Item\\ObjectComponents\\Collections\\Belt_Dr_M.mdx:Item\\ObjectComponents\\Collections\\Belt.blp");
+    CHECK(CoA::ItemCollections::PendingScale() == 0.0f);   // the skipped piece leaves no scale for the next model
+    Stop(L);
+}
+
 // The gates: a display record, a race, sex not 2, not inside both dress-up calls, SetModelApplyComponents on. The HD patch
 // picks the +0xC link and the +0x1C scale.
 COA_TEST(ItemCollections_Gates) {

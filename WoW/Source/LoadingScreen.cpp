@@ -166,6 +166,7 @@ static HLAYER s_loadingScreenLayer;
 
 // STATIC: 0x00B2FED8
 static bool s_usingWideScreen;
+static bool s_fillScreen;      // CoA (user 11-30): our CoALoading* screens are authored at 16:9 and fill the whole window
 
 // STATIC: 0x00B2FED9
 static bool s_raceDataTip;
@@ -477,6 +478,9 @@ static bool LoadSimpleBackgroundTexture() {
         if (screenRec) {
             s_usingWideScreen = false;
             s_simpleBackgroundTexture = nullptr;
+            s_fillScreen = false;
+            for (const char* at = screenRec->m_fileName; *at && !s_fillScreen; ++at)
+                s_fillScreen = !_strnicmp(at, "CoALoading", 10);
 
             if (CoordinateGetAspectRatio() >= s_normalAspect + 0.001f && screenRec->m_hasWideScreen) {
                 char* path = static_cast<char*>(alloca(strlen(screenRec->m_fileName) + 32));
@@ -577,7 +581,7 @@ static void LoadingScreenPaint(void* param, const RECTF* rect, const RECTF* visi
 
     float aspect = CoordinateGetAspectCompensation();
     float ratio = s_usingWideScreen ? s_wideAspect / s_normalAspect : 1.0f;
-    float scale = aspect / ratio;
+    float scale = s_fillScreen ? 1.0f : aspect / ratio;
 
     float left = 0.0f;
     float width = 1.0f;
@@ -968,7 +972,7 @@ static void LoadingScreenMiniPaint(void* param, const RECTF* rect, const RECTF* 
 
     float aspect = CoordinateGetAspectCompensation();
     float ratio = s_usingWideScreen ? s_wideAspect / s_normalAspect : 1.0f;
-    float scale = aspect / ratio;
+    float scale = s_fillScreen ? 1.0f : aspect / ratio;
 
     float left = 0.0f;
     float width = 1.0f;

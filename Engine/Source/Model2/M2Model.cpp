@@ -15,6 +15,7 @@
 #include <alloca.h>
 #endif
 #include "Engine/Source/Model2/M2Model.h"
+#include "Engine/Source/Model2/CollectionFit.h"
 #include <cmath>
 #include <map>
 #include <mutex>
@@ -86,6 +87,14 @@ struct SkinParentBinding {
 };
 std::mutex s_skinParentMutex;
 std::map<const CM2Model*, SkinParentBinding> s_skinParents;
+C4Quaternion MakeTurn(float x, float y, float z, float w) {
+    C4Quaternion q;
+    q.x = x;
+    q.y = y;
+    q.z = z;
+    q.w = w;
+    return q;
+}
 struct AttachmentFrame {
     CM2Model* parent;
     const CM2Shared* childShared;
@@ -93,6 +102,7 @@ struct AttachmentFrame {
     uint32_t bone;
     C3Vector position;
     float scale;
+    C4Quaternion turn = MakeTurn(0.f, 0.f, 0.f, 1.f);
 };
 std::map<const CM2Model*, AttachmentFrame> s_attachmentFrames;
 struct AttachmentRoll { float angle; int axis; };
@@ -111,39 +121,55 @@ void ClearSkinParents(CM2Model* model) {
     }
 }
 
-// Retail collection pieces (55-57 right, 59-61 left) are seated on the foot/knee/hip bone of the socket's skinned parent, offset zero;
-// RetailRace.cpp fits them once, this repeats it for instances created later.
+CollectionFit::Hold HoldOf(const CM2Model* body) {
+    const char* held[3] = {};
+    for (const CM2Model* child = body->m_attachList; child; child = child->m_attachNext)
+        if (child->m_attachmentId < 3 && child->m_shared) held[child->m_attachmentId] = child->m_shared->m_fileName;
+    return CollectionFit::HoldOf(held[1], held[2], held[0] != nullptr);
+}
+
+// Wardrobe pieces are modelled in place on one stock body: seat them here, at draw time, so copies and late instances are covered too.
 bool ResolveCollectionFrame(CM2Model* child, CM2Model* parent, AttachmentFrame& frame) {
     const uint32_t own = child->m_attachmentId;
-    if (own < 55 || own > 61 || own == 58 || !child->m_shared || !child->m_shared->m_fileName || !parent->m_shared || !parent->m_shared->m_data) return false;
-    if (!std::strstr(child->m_shared->m_fileName, "collections") || !IsLegCollectionPiece(child->m_shared->m_fileName)) return false;
-    const M2Data* data = parent->m_shared->m_data;
-    const uint16_t ownSocket = own < data->m_attachmentIndicesById.m_count ? data->m_attachmentIndicesById[own] : 0xffff;
-    if (ownSocket < data->m_attachments.m_count && data->m_attachments[ownSocket].m_bone < data->m_bones.m_count) {
-        const C3Vector& p = data->m_attachments[ownSocket].m_position;
-        if (std::fabs(p.x) + std::fabs(p.y) + std::fabs(p.z) < 0.01f) return false;   // the model's own socket already holds it
-        // an own socket below hip height holds it too, as in the 32-bit client (Gnome 55/59 carry a small offset); same rule as RetailRace.cpp
-        float height = 1.9f;
-        const uint16_t helm = 11 < data->m_attachmentIndicesById.m_count ? data->m_attachmentIndicesById[11] : 0xffff;   // 11 = helm
-        if (helm < data->m_attachments.m_count) height = std::clamp(data->m_attachments[helm].m_position.z, .8f * 1.9f, 1.6f * 1.9f);
-        if (p.z < 0.6f * height) return false;
+    if (!child->m_shared || !parent->m_shared || !parent->m_shared->m_data) return false;
+    const M2Data& body = *parent->m_shared->m_data;
+    CollectionFit::Frame fit;
+    if (own == 53 && std::strstr(child->m_shared->m_fileName, "\\waist\\")) {   // belts are one size for every classic race: only giants need more
+        const int bone = CollectionFit::Bone(body, 53), helm = CollectionFit::Bone(body, 11);
+        const float height = helm < 0 ? 0.f : body.m_attachments[body.m_attachmentIndicesById[11]].m_position.z;
+        if (bone < 0) {
+            const auto* belt = CollectionFit::BeltOf(own, child->m_shared->m_fileName, parent->m_shared->m_fileName, body.m_bones.m_count);
+            if (belt) frame = AttachmentFrame{parent, child->m_shared, &body, belt->bone, C3Vector(belt->x, 0.f, belt->z), belt->scale};
+            if (belt && std::strstr(belt->body, "dreamtalon")) frame.turn = MakeTurn(0.f, -.7071f, 0.f, .7071f);   // worn round the tail, buckle on top
+            return belt != nullptr;
+        }
+        if (height < 2.5f) return false;
+        frame = AttachmentFrame{parent, child->m_shared, &body, uint32_t(bone), body.m_attachments[body.m_attachmentIndicesById[53]].m_position, height / 2.45f};
+        return true;
     }
-    static const uint32_t bodySocket[7] = {48, 7, 9, 0, 47, 8, 10};
-    const uint32_t bodyId = bodySocket[own - 55];
-    const uint16_t socket = bodyId < data->m_attachmentIndicesById.m_count ? data->m_attachmentIndicesById[bodyId] : 0xffff;
-    if (socket >= data->m_attachments.m_count || data->m_attachments[socket].m_bone >= data->m_bones.m_count) return false;
-    uint32_t bone = data->m_attachments[socket].m_bone;
-    const auto& helper = data->m_bones[bone];
-    if (helper.m_parentIndex < data->m_bones.m_count) {
-        const auto& up = data->m_bones[helper.m_parentIndex].m_pivot;
-        if (std::fabs(up.x - helper.m_pivot.x) + std::fabs(up.y - helper.m_pivot.y) + std::fabs(up.z - helper.m_pivot.z) < 0.001f) bone = helper.m_parentIndex;
+    const auto* held = CollectionFit::Dreamtalon(parent->m_shared->m_fileName) ? CollectionFit::DreamtalonSeat(own, child->m_shared->m_fileName, HoldOf(parent)) : nullptr;
+    if (const auto* seat = held ? held : CollectionFit::SocketSeatOf(own, parent->m_shared->m_fileName)) {
+        if (seat->bone >= body.m_bones.m_count) return false;
+        frame = AttachmentFrame{parent, child->m_shared, &body, seat->bone, C3Vector(seat->x, seat->y, seat->z), seat->scale, MakeTurn(seat->qx, seat->qy, seat->qz, seat->qw)};
+        return true;
     }
-    frame = AttachmentFrame{parent, child->m_shared, data, bone, C3Vector(0.f, 0.f, 0.f), 1.f};
+    if (const auto* head = CollectionFit::HelmSeat(own, child->m_shared->m_fileName, parent->m_shared->m_fileName, body.m_bones.m_count)) {
+        frame = AttachmentFrame{parent, child->m_shared, &body, head->bone, C3Vector(head->x, head->y, head->z), head->scale, MakeTurn(0.f, head->qy, 0.f, head->qw)};
+        return true;
+    }
+    if (!CollectionFit::Piece(own, child->m_shared->m_fileName)) return false;
+    if (CollectionFit::StockBody(parent->m_shared->m_fileName) && CollectionFit::Bone(body, own) >= 0) return false;
+    const auto seat = CollectionFit::Place(body, parent->m_shared->m_fileName, own, child->m_shared->m_fileName, fit);
+    if (seat == CollectionFit::Seat::Own) return false;
+    if (seat == CollectionFit::Seat::Drop) fit = CollectionFit::Frame{0, 0.f, 0.f, 0.f, .0001f};   // nowhere to hang: draw nothing
+    frame = AttachmentFrame{parent, child->m_shared, &body, fit.bone, C3Vector(fit.x, fit.y, fit.z), fit.scale, MakeTurn(fit.qx, fit.qy, fit.qz, fit.qw)};
     return true;
 }
 
 void ApplyAttachmentFrame(CM2Model* child, CM2Model* parent, C44Matrix& matrix) {
     std::lock_guard<std::mutex> lock(s_skinParentMutex);
+    // the second weapon moves the first one to its corner of the mouth, so his hands are seated anew each time
+    if (child->m_attachmentId < 3 && (parent->m_fFlags & 1) && parent->m_shared && CollectionFit::Dreamtalon(parent->m_shared->m_fileName)) s_attachmentFrames.erase(child);
     auto found = s_attachmentFrames.find(child);
     if (found == s_attachmentFrames.end() && (parent->m_fFlags & 1)) {
         AttachmentFrame resolved;
@@ -174,6 +200,7 @@ void ApplyAttachmentFrame(CM2Model* child, CM2Model* parent, C44Matrix& matrix) 
     }
     matrix = parent->m_boneMatrices[frame.bone];
     matrix.Translate(frame.position);
+    if (frame.turn.w != 1.f) matrix.Rotate(frame.turn);
     matrix.Scale(frame.scale);
 }
 
@@ -847,7 +874,9 @@ int32_t CM2Model::IsDrawable(int32_t wait, int32_t recursive) {
         }
 
         for (uint32_t i = 0; i < this->m_shared->m_data->m_textures.m_count; i++) {
-            if (this->m_textures[i] && !TextureGetGxTex(this->m_textures[i], wait, nullptr)) {
+            // CoA: a texture whose load finished without a GxTex (missing file) never becomes ready; waiting on it kept the
+            // unit-frame portrait and the creator helmets of custom races from ever drawing (the world draw skips it anyway).
+            if (this->m_textures[i] && !TextureGetGxTex(this->m_textures[i], wait, nullptr) && !TextureIsLoaded(this->m_textures[i])) {
                 return 0;
             }
         }
@@ -1843,8 +1872,10 @@ void CM2Model::SetPrimaryBoneSequence(uint16_t sequenceIndex, uint16_t boneIndex
 
             if (bone->m_secondarySequence.m_sequenceIndex == 0xFFFF || weight * bone->m_blendWeightMax <= 0.5f) {
                 bone->m_secondarySequence = bone->m_sequence;
-                bone->m_blendEndTime = sequence->m_blendTime + this->m_scene->m_time;
-                bone->m_invBlendDuration = sequence->m_blendTime ? 1.0f / sequence->m_blendTime : 1.0f;
+                // Converted models may keep Retail's packed blend-in / blend-out pair; read whole it freezes the pose for hours.
+                const uint32_t blendTime = sequence->m_blendTime & 0xFFFF;
+                bone->m_blendEndTime = blendTime + this->m_scene->m_time;
+                bone->m_invBlendDuration = blendTime ? 1.0f / blendTime : 1.0f;
                 bone->m_blendWeightMax = 1.0f;
             }
         }
@@ -2803,6 +2834,17 @@ void CM2Model::FindKey(M2ModelBoneSeq* sequence, const M2TrackBase& track, uint3
     }
 }
 
+// CoA: neighbouring keys may hold the same turn with opposite signs; blended straight they cancel out and the clip
+// was dropped as garbage (frozen Stand) on 55 custom bodies.
+static void M2SameSide(const C4Quaternion& a, C4Quaternion& b) {
+    if (a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0.0f) {
+        b.x = -b.x;
+        b.y = -b.y;
+        b.z = -b.z;
+        b.w = -b.w;
+    }
+}
+
 // VERIFY: 3e6ce0d8 auto
 // OFFSET: 0x00828680
 template <>
@@ -2838,6 +2880,7 @@ void M2AnimateTrack<M2CompQuat, C4Quaternion>(CM2Model* model, M2ModelBone* bone
         q1.y = k1.m_values[1] * 0.000030518044f - 1.0f;
         q1.z = k1.m_values[2] * 0.000030518044f - 1.0f;
         q1.w = k1.m_values[3] * 0.000030518044f - 1.0f;
+        M2SameSide(q0, q1);
         modelTrack.m_currentValue = C4Quaternion::Nlerp(ratio, q0, q1);
     } else {
         modelTrack.m_currentValue = defaultValue;
@@ -2870,6 +2913,7 @@ void M2AnimateTrack<M2CompQuat, C4Quaternion>(CM2Model* model, M2ModelBone* bone
             q1.y = k1.m_values[1] * 0.000030518044f - 1.0f;
             q1.z = k1.m_values[2] * 0.000030518044f - 1.0f;
             q1.w = k1.m_values[3] * 0.000030518044f - 1.0f;
+            M2SameSide(q0, q1);
             blend = C4Quaternion::Nlerp(ratio, q0, q1);
         } else {
             blend = defaultValue;
@@ -6455,11 +6499,15 @@ void CM2Model::Animate() {
         C44Matrix matrix;
         const C44Matrix* transform = &parent->m_matrixF4;
 
-        if ((parent->m_fFlags & 1) && parent->m_frameStamp == scene->m_frameStamp && this->m_attachmentIndex != 0xFFFF) {
-            M2Attachment* attachment = &parent->m_shared->m_data->m_attachments[this->m_attachmentIndex];
-            matrix = parent->m_boneMatrices[attachment->m_bone];
-            C3Vector position = attachment->m_position;
-            matrix.Translate(position);
+        if ((parent->m_fFlags & 1) && parent->m_frameStamp == scene->m_frameStamp && (this->m_attachmentIndex != 0xFFFF || (this->m_fFlags & 0x40000))) {
+            if (this->m_attachmentIndex == 0xFFFF) {   // a wardrobe piece on a body without that socket still needs its frame
+                matrix = *parent->m_boneMatrices;
+            } else {
+                M2Attachment* attachment = &parent->m_shared->m_data->m_attachments[this->m_attachmentIndex];
+                matrix = parent->m_boneMatrices[attachment->m_bone];
+                C3Vector position = attachment->m_position;
+                matrix.Translate(position);
+            }
             ApplyAttachmentFrame(this, parent, matrix);
             transform = &matrix;
         }
@@ -6704,8 +6752,10 @@ void CM2Model::AttachToParent(CM2Model* parent, uint32_t id, const C3Vector* pos
         index = id < data->m_attachmentIndicesById.m_count ? data->m_attachmentIndicesById[id] : 0xFFFF;
 
         if (index == 0xFFFF && !attachToRoot) {
-            // retail collection boot / leg pieces (ids 55-61) on a skeleton without that socket: keep them, RetailRace seats them on a body bone
-            if (id >= 55 && id <= 61 && this->m_shared && this->m_shared->m_fileName && std::strstr(this->m_shared->m_fileName, "collections")) {
+            // wardrobe pieces on a skeleton without that socket: keep them, ResolveCollectionFrame seats them
+            if (this->m_shared && (CollectionFit::Piece(id, this->m_shared->m_fileName) || CollectionFit::SocketSeatOf(id, parent->m_shared->m_fileName) ||
+                CollectionFit::BeltOf(id, this->m_shared->m_fileName, parent->m_shared->m_fileName, data->m_bones.m_count) ||
+                CollectionFit::HelmSeat(id, this->m_shared->m_fileName, parent->m_shared->m_fileName, data->m_bones.m_count))) {
                 attachToRoot = 1;
             } else {
                 return;
@@ -8168,6 +8218,9 @@ int32_t CM2Model::InitializeLoaded() {
         M2Data* current = this->m_shared->m_data;
         uint16_t index = id < current->m_attachmentIndicesById.m_count ? current->m_attachmentIndicesById[id] : 0xFFFF;
 
+        if (index == 0xFFFF && child->m_shared && (CollectionFit::Piece(id, child->m_shared->m_fileName) ||
+            CollectionFit::BeltOf(id, child->m_shared->m_fileName, this->m_shared->m_fileName, current->m_bones.m_count) ||
+            CollectionFit::HelmSeat(id, child->m_shared->m_fileName, this->m_shared->m_fileName, current->m_bones.m_count))) child->m_fFlags |= 0x40000;   // as in AttachToParent
         if (index != 0xFFFF || (child->m_fFlags & 0x40000)) {
             child->m_attachmentIndex = index;
             link = &(*link)->m_attachNext;
@@ -8648,6 +8701,20 @@ bool CM2Model::HasSkinParent(const CM2Model* parent) const {
         this->m_boneMatrices && parent->m_boneMatrices;
 }
 
+uint32_t CM2Model::HoldVariation(uint32_t sequenceId, uint32_t step) const {
+    if (!(this->m_fFlags & 1) || !this->m_shared || !CollectionFit::Dreamtalon(this->m_shared->m_fileName)) return 0xFFFFFFFF;
+    const uint32_t hold = static_cast<uint32_t>(HoldOf(this));
+    if (!hold) return 0xFFFFFFFF;
+    const M2Data* data = this->m_shared->m_data;
+    uint32_t places[10];
+    uint32_t count = 0;
+    uint32_t place = 0;
+    uint16_t index = const_cast<CM2Model*>(this)->FindSequenceIndex(data, sequenceId, 0);
+    for (; index < data->m_sequences.m_count && place < 64; index = data->m_sequences[index].m_variationNext, place++)
+        if (data->m_sequences[index].m_variationIndex / 10u == hold && count < 10) places[count++] = place;
+    return CollectionFit::PickHeld(places, count, hold == static_cast<uint32_t>(CollectionFit::Hold::Dual), step);
+}
+
 bool CM2Model::CopyAttachmentFrameFrom(const CM2Model* source) {
     AttachmentFrame frame;
     {
@@ -8656,7 +8723,10 @@ bool CM2Model::CopyAttachmentFrameFrom(const CM2Model* source) {
         if (found == s_attachmentFrames.end()) return false;
         frame = found->second;
     }
-    return this->SetAttachmentFrame(frame.bone, frame.position, frame.scale);
+    if (!this->SetAttachmentFrame(frame.bone, frame.position, frame.scale)) return false;
+    std::lock_guard<std::mutex> lock(s_skinParentMutex);
+    s_attachmentFrames.at(this).turn = frame.turn;
+    return true;
 }
 
 void M2SetAttachmentRoll(CM2Model* child, float radians, int axis) {

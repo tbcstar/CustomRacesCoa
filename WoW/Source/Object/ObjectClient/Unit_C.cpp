@@ -4413,6 +4413,7 @@ uint32_t CGUnit_C::ResolveAnimForModel(uint32_t animId, CM2Model* model) {
     }
     // The racial uses native Kyrian flight actions, including the safe descent.
     CM2Model* hoverModel = model ? model : this->GetObjectModel();
+    // CoA (user 12-02): the Harpy (56) is a plain flyer like /fly - Wrath's swim loops alias to her wing flaps in her model.
     const bool nativeKyrian = this->UsesNativeKyrianFlightModel(hoverModel);
     constexpr uint32_t kyrianBackwardFlight = ANIM_FLY_CUSTOM_SPELL_09;
     if (nativeKyrian && this->HasAuraBySpellId(KyrianFlightAnimation::Wings) &&
@@ -10001,6 +10002,15 @@ void CGUnit_C::SetKeyBoneSequence(CM2Model* model, uint32_t boneId, uint32_t seq
         blend = 0;
     }
 
+    if (model == this->m_worldModel && sequenceId != 0xFFFFFFFF && (variation == 0xFFFFFFFF || IsWeaponReadyAnim(sequenceId))) {
+        const uint32_t held = model->HoldVariation(sequenceId, this->m_heldSwing);
+
+        if (held != 0xFFFFFFFF) {
+            variation = held;
+            this->m_heldSwing += IsMeleeAttackAnim(sequenceId) && (sequenceId < 20 || sequenceId > 24) ? 1 : 0;   // a parry keeps the rhythm
+        }
+    }
+
     model->SetBoneSequence(boneId, sequenceId, variation, time, speed, blend, primary);
 
     M2BoneSequenceInfo info;
@@ -15221,9 +15231,16 @@ void CGUnit_C::SetSheatheStateAnimate() {
     // race models lack them, so the weapon stayed on the back: swap at once and wave the arm with an animation the model has.
     CM2Model* model = this->m_worldModel;
     if (model && model->IsLoaded(0, 0) && (this->m_obj->m_type & TYPE_PLAYER)
-        && (!model->HasSequence(89) || !model->HasSequence(90) || !model->HasEvent(0x52485324) || !model->HasEvent(0x4C485324))) {
+        && (!model->HasSequence(89) || !model->HasSequence(90) || !model->HasEvent(0x52485324) || !model->HasEvent(0x4C485324)
+            || !model->HasBone(2) || !model->HasBone(3))) {      // CoA (user 12-02): no shoulder key bones (Murloc) = the sheath clip never plays, its events never fire
         this->SetSheatheStateInstant();
         static const uint32_t kGesture[] = { 16, 54, 53 };      // AttackUnarmed, SpellCastOmni, SpellCastDirected: on the right arm only
+        if (!model->HasBone(3)) {
+            // CoA (user 12-02): the Murloc has no shoulder key bones but has the Sheath clip itself: play it on the spine key bone
+            if (model->HasBone(4) && model->HasSequence(89))
+                this->SetKeyBoneSequence(model, 4, 89, 0xFFFFFFFF, 0, 1.0f, 1, 1, 0);
+            return;
+        }
         for (uint32_t anim : kGesture)
             if (model->HasSequence(anim)) {
                 this->SetKeyBoneSequence(model, 3, anim, 0xFFFFFFFF, 0, 1.0f, 1, 1, 0);
@@ -16511,6 +16528,13 @@ void CGUnit_C::PlayEmoteAnimation(uint32_t emote) {
     }
 
     bool flight = anim == ANIM_LIFT_OFF || anim == ANIM_LAND;
+
+    // CoA (user 12-02, Harpy flew in her standing pose with Take Wing, fine with /fly): a lift-off / land emote on a model
+    // without that clip fell back to Stand held as a one-shot, which froze her flight. Nothing to play: skip it.
+    CM2Model* emoteModel = this->GetObjectModel();
+    if (flight && emoteModel && emoteModel->IsLoaded(0, 0) && !emoteModel->HasSequence(anim) && !this->UsesNativeKyrianFlightModel()) {
+        return;
+    }
 
     if (this->m_unit->m_unitChannelSpell || (this->m_animationState & 0x400)) {
         return;

@@ -23,6 +23,10 @@
 #include "WoW/Source/Glue/CGlueLoading.h"
 #include "WoW/Source/Glue/CharacterCreation.h"
 #include "WoW/Source/Glue/CharacterSelection.h"
+#include "WoW/Source/Glue/CharacterSelectionDisplay.h"
+#include "WoW/Common/ComponentCore/RetailRace.h"
+#include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -428,6 +432,9 @@ namespace {
         Transform character;
         Transform shape;
         Transforms(m, character, shape);
+        // CoA (user 12-02): this ran on every click (class, dress) with scale 1 and undid the race's creator size
+        if (CCharacterComponent* c = Component())
+            character.scale *= RetailRacePreviewScale(c->m_data.m_preferences.m_raceID, c->m_data.m_preferences.m_sexID);
         SetTransform(model, character);
 
         if (s_shapeModel && m.shapeshift) {
@@ -526,6 +533,45 @@ namespace {
     }
 }
 
+namespace {
+    // user 12-02: the creator / character-screen shrink (RetailRacePreviewScale) did not show on the big races, so some path
+    // rebuilds the preview model's transform without it. After every paint, put it back; log what was found, once per change.
+    bool KeepScale(CM2Model* model, uint32_t race, uint32_t sex, const char* where) {
+        if (!model || !(model->m_fFlags & 1)) return false;
+        const float want = RetailRacePreviewScale(race, sex);
+        const C44Matrix& w = model->m_worldTransform;
+        const float have = std::sqrt(w.a0 * w.a0 + w.a1 * w.a1 + w.a2 * w.a2);
+        const bool off = !(model->m_fFlags & 0x8000) || std::fabs(have - want) > .01f;
+        static uint32_t last[2] = { 0, 0 };                 // one per screen: they run on the same frames
+        const uint32_t key = race * 4 + sex * 2 + (off ? 1 : 0);
+        uint32_t& seen = last[where[0] == 's' ? 1 : 0];
+        if (key != seen) {
+            seen = key;
+            if (FILE* f = std::fopen("Logs/RetailRace.log", "a")) {
+                std::fprintf(f, "preview %s race %u sex %u want %.3f have %.3f flags %x%s\n", where, race, sex, want, have,
+                    model->m_fFlags, off ? " -> reapplied" : "");
+                std::fclose(f);
+            }
+        }
+        return off;
+    }
+
+    void KeepPreviewScale() {
+        CCharacterComponent* c = CCharacterCreation::m_character;
+        if (c && c->m_data.m_model
+            && KeepScale(c->m_data.m_model, c->m_data.m_preferences.m_raceID, c->m_data.m_preferences.m_sexID, "create")) {
+            CCharacterCreation::SetCharacterFacing(CCharacterCreation::m_charFacing);
+        }
+        if (CCharacterSelection::s_characterCount && CCharacterSelection::s_selectionIndex < CCharacterSelection::s_characterList.Count()) {
+            CharacterSelectionDisplay& d = CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex];
+            if (d.m_component && d.m_component->m_data.m_model
+                && KeepScale(d.m_component->m_data.m_model, d.m_characterInfo.m_raceID, d.m_characterInfo.m_sexID, "select")) {
+                CharacterSelectionDisplay::SetCharacterFacing(CCharacterSelection::s_charFacing);
+            }
+        }
+    }
+}
+
 void CoA::CharacterCreateClient::Init() {
     CoA::CharacterCreate::Preview& p = CoA::CharacterCreate::Backend();
     p.raceSex = RaceSex;
@@ -540,5 +586,6 @@ void CoA::CharacterCreateClient::Init() {
     p.classFiles = ClassFiles;
     // AscRuntime::OnAfter495810: after every PaintScreen.
     CoA::Lifecycle::OnAfterPaint(CoA::CharacterCreate::WatchComponent);
+    CoA::Lifecycle::OnAfterPaint(KeepPreviewScale);
     g_dataMgrGetCoordHook = AfterGetCoord;
 }

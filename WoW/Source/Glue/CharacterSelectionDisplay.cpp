@@ -496,7 +496,7 @@ void CharacterSelectionDisplay::SetCharacterFacing(float rotation) {
     if (display.m_component->m_data.m_model) {
         C3Vector position(0.0f, 0.0f, 0.0f);
         display.m_component->m_data.m_model->SetWorldTransform(position, rotation,
-            RetailRacePreviewScale(display.m_characterInfo.m_raceID));
+            RetailRacePreviewScale(display.m_characterInfo.m_raceID, display.m_characterInfo.m_sexID));
     }
 
     if (m_formMirror && m_formMirror->m_data.m_model) {
@@ -509,6 +509,6 @@ void CharacterSelectionDisplay::SetCharacterFacing(float rotation) {
         const bool brotherKulTiran = m_formMirrorIsTwin
             && (KulTiranMask(display.m_characterInfo.m_name, s_twinPayload) & kBrotherKulTiran);
         m_formMirror->m_data.m_model->SetWorldTransform(position, rotation,
-            brotherKulTiran ? KulTiranPreviewScale() : RetailRacePreviewScale(display.m_characterInfo.m_raceID));
+            brotherKulTiran ? KulTiranPreviewScale() : RetailRacePreviewScale(display.m_characterInfo.m_raceID, display.m_characterInfo.m_sexID));
     }
 }
