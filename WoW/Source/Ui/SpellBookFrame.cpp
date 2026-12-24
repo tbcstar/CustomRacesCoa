@@ -474,6 +474,44 @@ void CGSpellBook::AddKnownSpell(int32_t spellId, int32_t notify, int32_t replace
                     }
                 }
 
+                // CoA: one bar slot per form; same-name ranks collapse to the highest, as in s_knownSpells above.
+                if (i >= count) {
+                    for (i = 0; i < count; i++) {
+                        SpellRec other;
+
+                        if (!g_spellDB.GetRecord(s_shapeshiftSpells.m_data[i].m_spellId, &other)) {
+                            continue;
+                        }
+
+                        if (SStrCmp(spell.m_name, other.m_name, STORM_MAX_STR)) {
+                            continue;
+                        }
+
+                        int32_t rank = CGSpellBook::GetSpellProgressionRank(&spell);
+
+                        if (!rank) {
+                            rank = spell.m_spellLevel;
+                        }
+
+                        int32_t otherRank = CGSpellBook::GetSpellProgressionRank(&other);
+
+                        if (!otherRank) {
+                            otherRank = other.m_spellLevel;
+                        }
+
+                        if (static_cast<uint32_t>(rank) > static_cast<uint32_t>(otherRank)) {
+                            s_shapeshiftSpells.m_data[i].m_spellId = spellId;
+                            WOWGUID target = WOWGUID();
+                            s_shapeshiftSpells.m_data[i].m_usable = Spell_C_IsUsableAction(player, &spell, target, nullptr, false);
+                            s_shapeshiftSpells.m_data[i].m_noMana = !Spell_C_HaveSpellPower(player, &spell);
+                            qsort(s_shapeshiftSpells.m_data, s_shapeshiftSpells.Count(), sizeof(s_shapeshiftSpells.m_data[0]), SortSpellUsableInfo);
+                            Script_SendUniqueSignal(SCRIPT_EVENT_UPDATE_SHAPESHIFT_FORMS);
+                        }
+
+                        break;
+                    }
+                }
+
                 if (i >= count) {
                     s_shapeshiftSpells.SetCount(count + 1);
                     s_shapeshiftSpells.m_data[count].m_spellId = spellId;
