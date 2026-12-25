@@ -1,0 +1,7 @@
+{
+  "reqId": "req-43",
+  "runId": "tf-my2zc8oh-t5nek1",
+  "title": "给 32 位客户端（CoA32.exe）的 UIParent.lua:2504 姿态条报错补一个不改 exe 的早期 Lua 兜底。背景：换 d3d9.dll ",
+  "mode": "patch",
+  "createdAt": 1798202499823
+}
