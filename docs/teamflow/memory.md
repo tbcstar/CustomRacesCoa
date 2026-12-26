@@ -43,6 +43,9 @@
 - 20261224-r40 贴图回归定因约定：r39 未过验收；主假设＝12-23 上游合并回归——`743eebe0`(races-port) 仅 RACES.md，`c26a7d98`(graphics-port) 是唯一实质代码合并（M2Model / CharacterComponent / RetailRace / ItemCollectionsClient / DressUpModelFrame）。先按截图来源 exe 分支：部署基线 4891 构建于合并后、盘上无合并前旧 exe，旧对照用 `897012d1` 重建；再逐提交二分，合并内按组反向应用定位，不得整包回滚。r39 `BlpMipLayout` 保留的结论已被 r41 推翻。
 - 20261224-r41 回退约定：r39/r40 未提交的 BLP/Texture 严格布局校验整体回退至 HEAD——用户实机反馈其导致鼠标指针黑块、加载条亮绿；白模已由服务端 DBC 修正。BlpMipLayout.*、r39/r40 测试、R40DBG 日志与 comment_budget 降额一并移除。
 
+- 20261226-r44：原十族花脸先判层再修——变更单 docs/teamflow/20261226-r44-original-races-face/TECH-CHANGE.md；同 Data 同机 CoA32/CoA64 对照（32 同现=共享 CharSections/贴图数据面，仅 64=r36 graphics-port/64 位 C++ 面），只在命中层最小修并先红后绿；未判层不改代码/数据，不改 r43 Lua 与默认 cvar。
+- 20261226-r45：原十族花脸数据面修复（A1 实机确认 32/64 同现，探针回填 verdictHint=data，非 64 位代码回归）——技术记录 docs/teamflow/20261226-r45-r44-face-data-fix/TECHNICAL.md；dev 结论：H1-flags 数据层确证（共享 FACE 6,245 行 flags 差异，修复前 selection 1/3/6=0），已改 patch-ZZZZZ.mpq 的 CharSections.dbc 共享 FACE 行 +0x1C m_flags 为独立基线并回读（flagDiffs 6245→0、selection 与基线全等、整包 sha ce3f0a11…→85c8ddb5…；备份 _addon-backups/20261226-r45-face-flags/；r43 UIParent sha 未变）；门禁 exit 1→0，r45 夹具 6/6 绿；H3 清缓存对照未做、实机因果闭环待人工实机验证；不改 C++/r43 Lua，733 缺失 BLP、live-only 2,518 键与非 FACE 行不修；QA D1 已修：r44 live 夹具兼容修复前后 DBC 快照（live 模式 8/8 绿，默认仍 7 pass/1 skip，冻结证据未变）。
+
 ## 待办
 - 待办（待人工实机）：r36 graphics-port 合并——确认 Kul Tiran 收藏件由「隐藏」改「骨架吸附」后无漂浮、双胞胎 Kul Tiran 预览仍为 0.8、登录/副本无新崩溃；并核对 `LOCALIZE-LIST.md` 是否覆盖全部新增英文。
 - 待办（待人工实机）：r35 天赋检视 UAF——§3 五处已落码（SMem `_expand`、stpl fallback 平凡类型 memcpy、`TalentGroupTab_C` 转移拷贝、`SetInspectTarget` 补 `Reset()`、宠物组只清 `m_tabs`），QA 离线复验 + 验收通过（门禁 5/5+负例、探针 29/29、构建与产物指纹见 docs/teamflow/20261222-r35-talent-inspect-uaf/ACCEPTANCE.md）；仅剩人工实机回填：副本内连续检视 ≥3 名页数不同玩家不崩、再次收 `SMSG_INSPECT_TALENT` 不崩、切目标/离开副本不崩、换不同家族宠物天赋页正确且点数不重复累加；未回填不得写已修复。
