@@ -255,17 +255,23 @@ namespace gxvk::vk::frame::detail
 
         const bool colourClear = s.clearColourPending || image->layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         const bool depthClear  = s.clearDepthPending || !depth.initialised;
-        VkClearValue clears[2] = {};
-        for (uint32_t i = 0; i < 4; ++i) clears[0].color.float32[i] = s.clearColourPending ? s.clearColour[i] : 0.0f;
-        clears[1].depthStencil.depth   = 1.0f;
-        clears[1].depthStencil.stencil = 0;
+        // Clear values are indexed by attachment, and a multisampled pass has the resolve at 1.
+        const bool multisampled = fb.samples > 1;
+        VkClearValue clears[3] = {};
+        for (uint32_t i = 0; i < 4; ++i)
+        {
+            clears[0].color.float32[i] = s.clearColourPending ? s.clearColour[i] : 0.0f;
+            clears[1].color.float32[i] = clears[0].color.float32[i];
+        }
+        clears[multisampled ? 2 : 1].depthStencil.depth   = 1.0f;
+        clears[multisampled ? 2 : 1].depthStencil.stencil = 0;
 
         VkRenderPassBeginInfo begin = {};
         begin.sType             = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
         begin.renderPass        = passes->pass[(colourClear ? 1u : 0u) | (depthClear ? 2u : 0u)];
         begin.framebuffer       = fb.fb;
         begin.renderArea.extent = extent;
-        begin.clearValueCount   = 2;
+        begin.clearValueCount   = multisampled ? 3u : 2u;
         begin.pClearValues      = clears;
         s.dapi->CmdBeginRenderPass(s.slots[s.fi].cmd, &begin, VK_SUBPASS_CONTENTS_INLINE);
 

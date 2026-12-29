@@ -43,7 +43,8 @@ namespace gxvk::vk::frame::detail
         a[0].format         = colour;
         a[0].samples        = static_cast<VkSampleCountFlagBits>(samples);
         a[0].loadOp         = clearColour ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-        a[0].storeOp        = multisampled ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
+        // LOAD passes continue from the multisampled image, so its contents must survive the resolve.
+        a[0].storeOp        = VK_ATTACHMENT_STORE_OP_STORE;
         a[0].stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         a[0].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         a[0].initialLayout  = clearColour ? VK_IMAGE_LAYOUT_UNDEFINED : (multisampled ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
