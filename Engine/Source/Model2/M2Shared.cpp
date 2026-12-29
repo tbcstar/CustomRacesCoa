@@ -506,8 +506,9 @@ int32_t CM2Shared::SetVertices(uint32_t texCoordIndex, bool bind) {
                 uint32_t end = section->m_vertexStart + section->m_vertexCount;
 
                 for (uint32_t j = section->m_vertexStart; j < end; j++) {
-                    memcpy(&vertices[j], &this->m_data->m_vertices[this->m_skinData->m_vertices[j]], sizeof(M2Vertex));
-                    *reinterpret_cast<uint32_t*>(&vertices[j].m_indices) = boneOffset + *reinterpret_cast<uint32_t*>(&this->m_skinData->m_bones[j]);
+                    const M2Vertex& source = this->m_data->m_vertices[this->m_skinData->m_vertices[j]];
+                    memcpy(&vertices[j], &source, sizeof(M2Vertex));
+                    *reinterpret_cast<uint32_t*>(&vertices[j].m_indices) = boneOffset + M2UsedBoneIndices(*reinterpret_cast<uint32_t*>(&this->m_skinData->m_bones[j]), *reinterpret_cast<const uint32_t*>(&source.m_weights));
                 }
             }
 

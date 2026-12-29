@@ -1617,6 +1617,13 @@ int32_t SEFileSound::IsReadyForRelease() {
 
     this->m_sound->readyForRelease(&ready);
 
+    // FMOD only marks a stream finished after it played, so one that failed to load or was stopped stayed forever.
+    if (!ready && !this->m_playTime) {
+        FMOD_OPENSTATE state = FMOD_OPENSTATE_LOADING;
+        this->m_sound->getOpenState(&state, nullptr, nullptr);
+        ready = state == FMOD_OPENSTATE_READY || state == FMOD_OPENSTATE_ERROR;
+    }
+
     return ready;
 }
 
