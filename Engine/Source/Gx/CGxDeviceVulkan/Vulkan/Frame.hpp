@@ -48,6 +48,13 @@ namespace gxvk::vk::frame
     /// The depth format every target's depth buffer has (chosen at the first frame).
     VkFormat DepthFormat();
 
+    /// The sample count the scene is drawn with: 1, or the multisample count chosen for the device.
+    uint32_t SampleCount();
+
+    /// The multisample count (1, 2, 4 or 8) the next scene image is made with. Takes effect at the
+    /// next swapchain rebuild.
+    void SetSamples(uint32_t samples);
+
     /// An image is going away: every framebuffer over it is retired with the frame that last used it.
     void ForgetImage(const texture::Image& image);
 
@@ -186,6 +193,9 @@ namespace gxvk::vk::frame
 
     /// The render pass the current target's draws are recorded in; pipelines are built against it.
     VkRenderPass RenderPass();
+
+    /// The sample count that pass was made with: the scene's while the scene is current, else one.
+    uint32_t PassSamples();
 
     /// Bumped when every render pass is recreated: pipelines built against an older generation are
     /// no longer compatible.

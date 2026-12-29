@@ -11,7 +11,7 @@ namespace gxvk::vk::texture::detail
      * @param VkImageUsageFlags extraUsage : CreateTarget's COLOR_ATTACHMENT bit
      * @return bool ok : on failure nothing is left created and `out` is untouched
      */
-    bool CreateImage(uint32_t width, uint32_t height, uint32_t levels, bool cube, VkFormat format, Image& out, VkImageUsageFlags extraUsage)
+    bool CreateImage(uint32_t width, uint32_t height, uint32_t levels, bool cube, VkFormat format, Image& out, VkImageUsageFlags extraUsage, uint32_t samples)
     {
         if (!s.ready)
         {
@@ -33,6 +33,20 @@ namespace gxvk::vk::texture::detail
         if (levels == 0 || levels > MaxLevels(width, height))
         {
             Write(Warn, "vulkan: texture: refusing %u mip level(s) for a %ux%u image; 1..%u are possible", levels, width, height, MaxLevels(width, height));
+            ++s.stats.refused;
+            return false;
+        }
+
+        const bool multisampled = samples > 1;
+        if (multisampled && samples != 2 && samples != 4 && samples != 8)
+        {
+            Write(Warn, "vulkan: texture: refusing a %u-sample image", samples);
+            ++s.stats.refused;
+            return false;
+        }
+        if (multisampled && (levels != 1 || cube))
+        {
+            Write(Warn, "vulkan: texture: refusing a %u-sample image with %u level(s) or cube layers", samples, levels);
             ++s.stats.refused;
             return false;
         }
@@ -71,10 +85,13 @@ namespace gxvk::vk::texture::detail
         VkFormatProperties fp = {};
         s.iapi->GetPhysicalDeviceFormatProperties(s.physical, format, &fp);
 
-        VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
-        if (s.transferBits) needed |= VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
-        if (extraUsage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) needed |= VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT;
-        if (extraUsage & VK_IMAGE_USAGE_STORAGE_BIT) needed |= VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT;
+        VkFormatFeatureFlags needed = multisampled ? VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT : VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+        if (!multisampled)
+        {
+            if (s.transferBits) needed |= VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+            if (extraUsage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) needed |= VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT;
+            if (extraUsage & VK_IMAGE_USAGE_STORAGE_BIT) needed |= VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT;
+        }
 
         if ((fp.optimalTilingFeatures & needed) != needed)
         {
@@ -95,13 +112,14 @@ namespace gxvk::vk::texture::detail
         info.extent        = VkExtent3D{ width, height, 1 };
         info.mipLevels     = levels;
         info.arrayLayers   = layers;
-        info.samples       = VK_SAMPLE_COUNT_1_BIT;
+        info.samples       = static_cast<VkSampleCountFlagBits>(samples);
         // OPTIMAL: linear tiling is allowed to support almost nothing (BLIT_SRC included) and is
         // slow to read.
         info.tiling        = VK_IMAGE_TILING_OPTIMAL;
         // TRANSFER_DST for the uploads, TRANSFER_SRC for the mip chain's blits and copies out of
-        // it, SAMPLED for the draws.
-        info.usage         = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | extraUsage;
+        // it, SAMPLED for the draws. A multisampled image is only rendered into and resolved from.
+        info.usage         = multisampled ? (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | extraUsage)
+                                          : (VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | extraUsage);
         info.sharingMode   = VK_SHARING_MODE_EXCLUSIVE;
         info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 

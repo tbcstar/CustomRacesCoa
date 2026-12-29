@@ -248,7 +248,7 @@ namespace gxvk::vk::frame::detail
         }
         const uint32_t fbi = FramebufferFor(s.target, format, extent);
         if (fbi == UINT32_MAX) return false;
-        const PassSet* passes = PassesFor(format);
+        const PassSet* passes = PassesFor(format, s.fbs[fbi].samples);
         if (!passes) return false;
         Framebuffer& fb    = s.fbs[fbi];
         DepthBuffer& depth = s.depths[fb.depth];
@@ -426,6 +426,14 @@ namespace gxvk::vk::frame
 
     VkFormat DepthFormat() { return s.depthFormat; }
 
+    uint32_t SampleCount() { return s.sampleCount; }
+
+    void SetSamples(uint32_t samples)
+    {
+        if (samples != 2 && samples != 4 && samples != 8) samples = 1;
+        s.wantedSamples = samples;
+    }
+
     void ForgetImage(const texture::Image& image)
     {
         if (image.handle == VK_NULL_HANDLE || !s.dapi) return;
@@ -521,9 +529,11 @@ namespace gxvk::vk::frame
         }
         else if (!TargetView(s.target, image, format, extent))
             return VK_NULL_HANDLE;
-        const PassSet* passes = PassesFor(format);
+        const PassSet* passes = PassesFor(format, s.target.image ? 1u : s.sampleCount);
         return passes ? passes->pass[0] : VK_NULL_HANDLE;
     }
+
+    uint32_t PassSamples() { return s.target.image ? 1u : s.sampleCount; }
 
     uint32_t PassGeneration() { return s.passGen; }
 
@@ -696,7 +706,7 @@ namespace gxvk::vk::frame
 bool GxRecording::WorldLayer(bool restore)
 {
     using namespace gxvk::vk::frame;
-    if (!s.open || !s.layerSupported || s.queryActive || s.target.image) return false;
+    if (SampleCount() > 1 || !s.open || !s.layerSupported || s.queryActive || s.target.image) return false;
     if (!restore) s.layerImage = VK_NULL_HANDLE;
     if (!gxvk::vk::frame::Pass()) return false;
     const Framebuffer& fb = s.fbs[s.passFb];

@@ -24,6 +24,11 @@ namespace gxvk::vk::frame::detail
             DropFramebuffersOf(s.scene.handle, false);
             texture::DestroyIdle(s.scene);
         }
+        if (s.sceneMS.handle != VK_NULL_HANDLE)
+        {
+            DropFramebuffersOf(s.sceneMS.handle, false);
+            texture::DestroyIdle(s.sceneMS);
+        }
         for (uint32_t i = 0; i < kMaxImages; ++i)
         {
             if (s.views[i] != VK_NULL_HANDLE) d.DestroyImageView(s.device, s.views[i], nullptr);
@@ -52,6 +57,11 @@ namespace gxvk::vk::frame::detail
             s.completed = s.submitted;
             CollectRetired(false);
             DropImageObjects();
+        }
+        if (s.sampleCount != s.wantedSamples)
+        {
+            DestroyTargets();
+            s.sampleCount = s.wantedSamples;
         }
         if (!ChooseDepthFormat(h)) return false;
 
@@ -114,6 +124,12 @@ namespace gxvk::vk::frame::detail
             }
             DropImageObjects();
             return false;
+        }
+        if (s.sampleCount > 1 && !texture::CreateMultisampledTarget(h.extent.width, h.extent.height, kSceneFormat, s.sampleCount, s.sceneMS))
+        {
+            Write(Warn, "vulkan: frame: a %ux multisampled scene image could not be made; the scene falls back to one sample", s.sampleCount);
+            s.sampleCount = 1;
+            s.wantedSamples = 1;
         }
         if (!present::Rebuild(h.format, h.extent, s.views, count, s.scene.view) && !s.loggedNoPresent)
         {

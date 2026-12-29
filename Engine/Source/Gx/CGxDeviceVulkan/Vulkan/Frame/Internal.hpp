@@ -56,7 +56,7 @@ namespace gxvk::vk::frame::detail
 
     /// Colour formats a target may have (one pass set each), depth buffers (one per target size),
     /// framebuffers (one per target image, layer and depth buffer) kept at once.
-    constexpr uint32_t kMaxPassFormats  = 8;
+    constexpr uint32_t kMaxPassFormats  = 16;
     constexpr uint32_t kMaxDepthBuffers = 8;
     constexpr uint32_t kMaxFramebuffers = 64;
 
@@ -103,6 +103,7 @@ namespace gxvk::vk::frame::detail
     struct PassSet
     {
         VkFormat     colour  = VK_FORMAT_UNDEFINED;
+        uint32_t     samples = 1;
         VkRenderPass pass[4] = {};
     };
 
@@ -113,6 +114,7 @@ namespace gxvk::vk::frame::detail
         VkImageView   view        = VK_NULL_HANDLE;
         memory::Block block;
         VkExtent2D    extent      = { 0, 0 };
+        uint32_t      samples     = 1;
         bool          initialised = false;   ///< a pass has written it: later passes may LOAD it
         uint64_t      lastUsed    = 0;
     };
@@ -127,6 +129,7 @@ namespace gxvk::vk::frame::detail
         VkFramebuffer fb       = VK_NULL_HANDLE;
         VkFormat      format   = VK_FORMAT_UNDEFINED;
         VkExtent2D    extent   = { 0, 0 };
+        uint32_t      samples  = 1;
         uint64_t      lastUsed = 0;
     };
 
@@ -157,6 +160,9 @@ namespace gxvk::vk::frame::detail
         memory::Buffer layer;
         VkImage layerImage = VK_NULL_HANDLE;
         texture::Image scene;                            ///< the offscreen colour image the present pass shows
+        texture::Image sceneMS;                          ///< the scene's multisampled colour attachment, when sampleCount > 1
+        uint32_t sampleCount = 1;                        ///< samples the scene image and its depth buffer have
+        uint32_t wantedSamples = 1;                      ///< samples asked for; applied at the next swapchain rebuild
 
         // --- targets ----------------------------------------------------------------------------------
         VkFormat    depthFormat = VK_FORMAT_UNDEFINED;
@@ -228,7 +234,7 @@ namespace gxvk::vk::frame::detail
 
     // Targets.cpp
     bool ChooseDepthFormat(const context::Handles& h);
-    const PassSet* PassesFor(VkFormat colour);
+    const PassSet* PassesFor(VkFormat colour, uint32_t samples);
     uint32_t FramebufferFor(const Target& t, VkFormat format, VkExtent2D extent);
     bool TargetView(const Target& t, const texture::Image*& image, VkFormat& format, VkExtent2D& extent);
     void DestroyTargets();

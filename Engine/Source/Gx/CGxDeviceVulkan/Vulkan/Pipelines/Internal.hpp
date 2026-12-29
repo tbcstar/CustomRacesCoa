@@ -153,6 +153,7 @@ namespace gxvk::vk::pipelines::detail
         uint32_t     fragment;
         uint16_t     vertexRecord;    ///< manifest index, kNoRecord when not Translated
         uint16_t     fragmentRecord;
+        uint32_t     samples;         ///< the VkSampleCountFlagBits the render pass has
         uint32_t     layoutIndex;     ///< the set-0 layout (sampler-slot set)
     };
 

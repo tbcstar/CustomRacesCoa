@@ -90,6 +90,16 @@ namespace gxvk::vk::frame
     bool CopyTargetDepth(VkImage dst)
     {
         if (dst == VK_NULL_HANDLE) return false;
+        if (!s.target.image && s.sampleCount > 1)
+        {
+            static bool warned = false;
+            if (!warned)
+            {
+                warned = true;
+                Write(Warn, "vulkan: frame: the multisampled depth buffer cannot be copied; depth-driven effects are off while the scene is multisampled");
+            }
+            return false;
+        }
         // A live query's Outside() is the pre buffer: the copy would read the previous frame's depth.
         if (s.passOpen && s.queryActive) return false;
         VkCommandBuffer cmd = Outside();
@@ -97,7 +107,7 @@ namespace gxvk::vk::frame
         const VkExtent2D extent = Extent();
         const DepthBuffer* depth = nullptr;
         for (uint32_t i = 0; i < s.depthCount; ++i)
-            if (s.depths[i].extent.width == extent.width && s.depths[i].extent.height == extent.height) depth = &s.depths[i];
+            if (s.depths[i].extent.width == extent.width && s.depths[i].extent.height == extent.height && s.depths[i].samples == 1) depth = &s.depths[i];
         if (!depth || !depth->initialised) return false;
 
         // Depth only: the stencil is the engine's, and a sampled view reads one aspect.

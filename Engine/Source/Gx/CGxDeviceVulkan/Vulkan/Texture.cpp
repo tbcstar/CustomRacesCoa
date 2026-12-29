@@ -92,6 +92,12 @@ namespace gxvk::vk::texture
         return CreateImage(width, height, levels, cube, format, out, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | (storage ? VK_IMAGE_USAGE_STORAGE_BIT : 0u));
     }
 
+    bool CreateMultisampledTarget(uint32_t width, uint32_t height, VkFormat format, uint32_t samples, Image& out)
+    {
+        if (samples <= 1) return CreateTarget(width, height, 1, false, format, out);
+        return CreateImage(width, height, 1, false, format, out, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, samples);
+    }
+
     bool RegionBytes(const Image& img, uint32_t width, uint32_t height, uint64_t& rowBytes, uint32_t& rowCount)
     {
         const FormatInfo fmt = Describe(img.format);

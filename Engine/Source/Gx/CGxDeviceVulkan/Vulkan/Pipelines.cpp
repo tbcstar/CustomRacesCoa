@@ -494,7 +494,7 @@ namespace gxvk::vk::pipelines
         if (entry) {
             const auto& k = entry->key;
             if (k.pass != pass || k.passGen != passGeneration || k.vertexRecord != vs ||
-                k.fragmentRecord != ps || k.stride[0] != draw.streams[0].stride ||
+                k.fragmentRecord != ps || k.samples != frame::PassSamples() || k.stride[0] != draw.streams[0].stride ||
                 k.attribMask != draw.attribMask || k.topology != draw.topology || k.blend != draw.blend ||
                 k.depthTest != uint32_t(draw.depthTest) || k.depthWrite != uint32_t(draw.depthWrite) ||
                 k.depthFunc != draw.depthFunc || k.cull != draw.cull ||
@@ -547,6 +547,7 @@ namespace gxvk::vk::pipelines
             k.fragment       = static_cast<uint32_t>(draw.fragment);
             k.vertexRecord   = vs;
             k.fragmentRecord = ps;
+            k.samples        = frame::PassSamples();
             k.layoutIndex    = layoutIndex;
 
             entry = Lookup(k, original, serial);

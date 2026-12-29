@@ -180,8 +180,10 @@ int32_t CGxDeviceVulkan::ICreateVulkan(const CGxFormat& format) {
     DWORD length = GetEnvironmentVariableA("GX_VULKAN_VALIDATION", validation, sizeof(validation));
     context::SetValidation(length > 0 && length < sizeof(validation) && validation[0] != '0');
 
-    // Before the swapchain is built: the format's vsync picks its present mode.
+    // Before the swapchain is built: the format's vsync picks its present mode and its multisample
+    // count the sample count the scene is made with.
     context::SetVsync(format.m_vsync != 0);
+    frame::SetSamples(format.m_multisampleCount);
 
     this->m_vulkanPending = 0;
 

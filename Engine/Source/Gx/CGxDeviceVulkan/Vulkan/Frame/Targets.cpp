@@ -36,32 +36,48 @@ namespace gxvk::vk::frame::detail
      * makes the pass's writes visible to the fragment shaders and transfers that sample or copy the
      * target afterwards.
      */
-    static bool CreatePass(VkFormat colour, bool clearColour, bool clearDepth, VkRenderPass& out)
+    static bool CreatePass(VkFormat colour, uint32_t samples, bool clearColour, bool clearDepth, VkRenderPass& out)
     {
-        VkAttachmentDescription a[2] = {};
+        const bool multisampled = samples > 1;
+        VkAttachmentDescription a[3] = {};
         a[0].format         = colour;
-        a[0].samples        = VK_SAMPLE_COUNT_1_BIT;
+        a[0].samples        = static_cast<VkSampleCountFlagBits>(samples);
         a[0].loadOp         = clearColour ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-        a[0].storeOp        = VK_ATTACHMENT_STORE_OP_STORE;
+        a[0].storeOp        = multisampled ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
         a[0].stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         a[0].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        a[0].initialLayout  = clearColour ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        a[0].finalLayout    = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        a[1].format         = s.depthFormat;
-        a[1].samples        = VK_SAMPLE_COUNT_1_BIT;
-        a[1].loadOp         = clearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-        a[1].storeOp        = VK_ATTACHMENT_STORE_OP_STORE;
-        a[1].stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        a[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        a[1].initialLayout  = clearDepth ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-        a[1].finalLayout    = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        a[0].initialLayout  = clearColour ? VK_IMAGE_LAYOUT_UNDEFINED : (multisampled ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        a[0].finalLayout    = multisampled ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        // Multisampled: attachment 1 resolves into the single-sample scene image, the depth is attachment 2.
+        if (multisampled)
+        {
+            a[1].format         = colour;
+            a[1].samples        = VK_SAMPLE_COUNT_1_BIT;
+            a[1].loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR;
+            a[1].storeOp        = VK_ATTACHMENT_STORE_OP_STORE;
+            a[1].stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+            a[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+            a[1].initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
+            a[1].finalLayout    = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        }
+        const uint32_t depthAttachment = multisampled ? 2 : 1;
+        a[depthAttachment].format         = s.depthFormat;
+        a[depthAttachment].samples        = static_cast<VkSampleCountFlagBits>(samples);
+        a[depthAttachment].loadOp         = clearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+        a[depthAttachment].storeOp        = VK_ATTACHMENT_STORE_OP_STORE;
+        a[depthAttachment].stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        a[depthAttachment].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        a[depthAttachment].initialLayout  = clearDepth ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        a[depthAttachment].finalLayout    = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
         VkAttachmentReference colourRef = { 0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL };
-        VkAttachmentReference depthRef  = { 1, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL };
+        VkAttachmentReference resolveRef = { 1, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL };
+        VkAttachmentReference depthRef  = { depthAttachment, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL };
         VkSubpassDescription sub = {};
         sub.pipelineBindPoint       = VK_PIPELINE_BIND_POINT_GRAPHICS;
         sub.colorAttachmentCount    = 1;
         sub.pColorAttachments       = &colourRef;
+        sub.pResolveAttachments     = multisampled ? &resolveRef : nullptr;
         sub.pDepthStencilAttachment = &depthRef;
 
         VkSubpassDependency dep[2] = {};
@@ -83,7 +99,7 @@ namespace gxvk::vk::frame::detail
 
         VkRenderPassCreateInfo info = {};
         info.sType           = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-        info.attachmentCount = 2;
+        info.attachmentCount = multisampled ? 3 : 2;
         info.pAttachments    = a;
         info.subpassCount    = 1;
         info.pSubpasses      = &sub;
@@ -100,10 +116,11 @@ namespace gxvk::vk::frame::detail
     }
 
     /// The four pass variants of a colour format, made on first use.
-    const PassSet* PassesFor(VkFormat colour)
+    const PassSet* PassesFor(VkFormat colour, uint32_t samples)
     {
+        if (samples == 0) samples = 1;
         for (uint32_t i = 0; i < s.passCount; ++i)
-            if (s.passes[i].colour == colour) return &s.passes[i];
+            if (s.passes[i].colour == colour && s.passes[i].samples == samples) return &s.passes[i];
         if (s.passCount == kMaxPassFormats || s.depthFormat == VK_FORMAT_UNDEFINED)
         {
             Write(Warn, "vulkan: frame: no render pass for colour format %s (%u formats held)", FormatName(colour), s.passCount);
@@ -111,9 +128,10 @@ namespace gxvk::vk::frame::detail
         }
         PassSet& set = s.passes[s.passCount];
         set.colour = colour;
+        set.samples = samples;
         for (uint32_t v = 0; v < 4; ++v)
         {
-            if (!CreatePass(colour, (v & 1) != 0, (v & 2) != 0, set.pass[v]))
+            if (!CreatePass(colour, samples, (v & 1) != 0, (v & 2) != 0, set.pass[v]))
             {
                 for (uint32_t u = 0; u < v; ++u) s.dapi->DestroyRenderPass(s.device, set.pass[u], nullptr);
                 set = PassSet();
@@ -121,7 +139,7 @@ namespace gxvk::vk::frame::detail
             }
         }
         ++s.passCount;
-        Write(Debug, "vulkan: frame: render passes for colour %s over depth %s", FormatName(colour), FormatName(s.depthFormat));
+        Write(Debug, "vulkan: frame: render passes for colour %s over depth %s, %u sample(s)", FormatName(colour), FormatName(s.depthFormat), samples);
         return &set;
     }
 
@@ -147,10 +165,10 @@ namespace gxvk::vk::frame::detail
 
     /// The depth buffer of a size, made on first use; the table's least recently used entry gives
     /// way when it is full (retired with the frame that last used it, its framebuffers with it).
-    static uint32_t DepthFor(VkExtent2D extent)
+    static uint32_t DepthFor(VkExtent2D extent, uint32_t samples)
     {
         for (uint32_t i = 0; i < s.depthCount; ++i)
-            if (s.depths[i].extent.width == extent.width && s.depths[i].extent.height == extent.height) return i;
+            if (s.depths[i].extent.width == extent.width && s.depths[i].extent.height == extent.height && s.depths[i].samples == samples) return i;
 
         uint32_t slot = s.depthCount;
         if (slot == kMaxDepthBuffers)
@@ -183,10 +201,14 @@ namespace gxvk::vk::frame::detail
         info.extent        = VkExtent3D{ extent.width, extent.height, 1 };
         info.mipLevels     = 1;
         info.arrayLayers   = 1;
-        info.samples       = VK_SAMPLE_COUNT_1_BIT;
+        info.samples       = static_cast<VkSampleCountFlagBits>(samples);
         info.tiling        = VK_IMAGE_TILING_OPTIMAL;
-        info.usage         = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;   // TRANSFER_SRC: CopyTargetDepth
-        if (s.layerSupported) info.usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        info.usage         = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+        if (samples == 1)
+        {
+            info.usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;   // TRANSFER_SRC: CopyTargetDepth
+            if (s.layerSupported) info.usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        }
         info.sharingMode   = VK_SHARING_MODE_EXCLUSIVE;
         info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         DepthBuffer d;
@@ -225,12 +247,13 @@ namespace gxvk::vk::frame::detail
             return UINT32_MAX;
         }
         d.extent      = extent;
+        d.samples     = samples;
         d.initialised = false;
         d.lastUsed    = s.serial;
         s.depths[slot] = d;
         if (slot == s.depthCount) ++s.depthCount;
         ++s.stats.depthBuffers;
-        Write(Debug, "vulkan: frame: depth buffer %ux%u made (%u held)", extent.width, extent.height, s.depthCount);
+        Write(Debug, "vulkan: frame: depth buffer %ux%u made (%u sample(s), %u held)", extent.width, extent.height, samples, s.depthCount);
         return slot;
     }
 
@@ -238,13 +261,15 @@ namespace gxvk::vk::frame::detail
     /// recently used entry gives way when the table is full.
     uint32_t FramebufferFor(const Target& t, VkFormat format, VkExtent2D extent)
     {
-        const VkImage image = t.image ? t.image->handle : s.scene.handle;
+        const bool scene = t.image == nullptr;
+        const uint32_t samples = scene ? s.sampleCount : 1u;
+        const VkImage image = scene ? (samples > 1 ? s.sceneMS.handle : s.scene.handle) : t.image->handle;
         for (uint32_t i = 0; i < s.fbCount; ++i)
-            if (s.fbs[i].image == image && s.fbs[i].layer == t.layer) return i;
+            if (s.fbs[i].image == image && s.fbs[i].layer == t.layer && s.fbs[i].samples == samples) return i;
 
-        const uint32_t depth = DepthFor(extent);
+        const uint32_t depth = DepthFor(extent, samples);
         if (depth == UINT32_MAX) return UINT32_MAX;
-        const PassSet* passes = PassesFor(format);
+        const PassSet* passes = PassesFor(format, samples);
         if (!passes) return UINT32_MAX;
 
         uint32_t slot = s.fbCount;
@@ -279,11 +304,22 @@ namespace gxvk::vk::frame::detail
             Fail("vkCreateImageView (target)", r);
             return UINT32_MAX;
         }
-        const VkImageView attachments[2] = { fb.view, s.depths[depth].view };
+        VkImageView attachments[3] = { fb.view, VK_NULL_HANDLE, VK_NULL_HANDLE };
+        uint32_t attachmentCount = 2;
+        if (samples > 1)
+        {
+            attachments[1] = s.scene.view;   // the single-sample resolve target
+            attachments[2] = s.depths[depth].view;
+            attachmentCount = 3;
+        }
+        else
+        {
+            attachments[1] = s.depths[depth].view;
+        }
         VkFramebufferCreateInfo info = {};
         info.sType           = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
         info.renderPass      = passes->pass[0];
-        info.attachmentCount = 2;
+        info.attachmentCount = attachmentCount;
         info.pAttachments    = attachments;
         info.width           = extent.width;
         info.height          = extent.height;
@@ -300,6 +336,7 @@ namespace gxvk::vk::frame::detail
         fb.depth    = depth;
         fb.format   = format;
         fb.extent   = extent;
+        fb.samples  = samples;
         fb.lastUsed = s.serial;
         s.fbs[slot] = fb;
         if (slot == s.fbCount) ++s.fbCount;

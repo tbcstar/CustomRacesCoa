@@ -48,8 +48,32 @@ int32_t CGxDevice::AdapterFormats(EGxApi api, TSGrowableArray<CGxFormat>& format
             CGxDevice::D3d9ExAdapterFormats(formats);
             break;
 
+        case GxApi_Vulkan:
+            CGxDevice::VulkanAdapterFormats(formats);
+            break;
+
         default:
             break;
+    }
+
+    return formats.Count() != 0;
+}
+
+// The Vulkan backend's scene is B8G8R8A8 with a D24S8 depth buffer, drawn with 1, 2, 4 or 8
+// samples (a count the device lacks makes the scene fall back to one sample at creation).
+int32_t CGxDevice::VulkanAdapterFormats(TSGrowableArray<CGxFormat>& formats) {
+    static const uint32_t counts[4] = { 1, 2, 4, 8 };
+
+    for (uint32_t count : counts) {
+        CGxFormat format;
+        memset(&format, 0, sizeof(format));
+        format.m_colorFormat = CGxFormat::Fmt_Argb8888;
+        format.m_depthFormat = CGxFormat::Fmt_Ds248;
+        format.m_multisampleCount = count;
+
+        if (!CGxDevice::FormatExists(formats, format)) {
+            *formats.New() = format;
+        }
     }
 
     return formats.Count() != 0;

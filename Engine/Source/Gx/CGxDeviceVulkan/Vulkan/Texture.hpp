@@ -79,6 +79,13 @@ namespace gxvk::vk::texture
     bool CreateTarget(uint32_t width, uint32_t height, uint32_t levels, bool cube, VkFormat format, Image& out, bool storage = false);
 
     /**
+     * The scene's multisampled colour attachment for `samples` (2, 4 or 8): one level, one layer,
+     * COLOR_ATTACHMENT usage only, resolved into a CreateTarget image by the render pass. `samples`
+     * of 1 or less is a plain CreateTarget.
+     */
+    bool CreateMultisampledTarget(uint32_t width, uint32_t height, VkFormat format, uint32_t samples, Image& out);
+
+    /**
      * The tightly packed size of a region of `img`'s format: bytes per row (per block row for a BC
      * format) and the row count. What RecordRegions() expects its source to hold.
      *

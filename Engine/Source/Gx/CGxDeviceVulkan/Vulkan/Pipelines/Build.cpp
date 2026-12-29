@@ -436,7 +436,7 @@ namespace
 
         VkPipelineMultisampleStateCreateInfo multisample = {};
         multisample.sType                = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-        multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+        multisample.rasterizationSamples = static_cast<VkSampleCountFlagBits>(k.samples ? k.samples : 1);
 
         // A depth write without a test is D3D's ZFUNC ALWAYS with ZWRITEENABLE: Vulkan writes only
         // when the test is enabled, so the test is on with compare ALWAYS.
@@ -693,7 +693,7 @@ namespace gxvk::vk::pipelines::detail
         constexpr size_t maxBlob = 64u << 20;
         // One file beside the exe holds the recipes and the driver blob; a v1 file is a clean
         // miss, never a migration.
-        constexpr uint32_t kFormatVersion = 2;
+        constexpr uint32_t kFormatVersion = 3;
         std::string CachePath(const char* name) {
             char dir[MAX_PATH] = {};
             const DWORD n = GetModuleFileNameA(nullptr, dir, MAX_PATH);
@@ -747,7 +747,8 @@ namespace gxvk::vk::pipelines::detail
             std::memcpy(reinterpret_cast<uint8_t*>(&k)+first, recipe.state, sizeof recipe.state);
             if (!k.streamCount || k.streamCount > kMaxStreams || k.instanceRateMask >> k.streamCount ||
                 k.attribMask >> kAttribCount || k.vertex != uint32_t(VertexProgram::Translated) ||
-                k.fragment != uint32_t(FragmentProgram::Translated) || (k.wireframe && !s.wireframe)) return false;
+                k.fragment != uint32_t(FragmentProgram::Translated) || (k.wireframe && !s.wireframe) ||
+                (k.samples != 1 && k.samples != 2 && k.samples != 4 && k.samples != 8)) return false;
             for (unsigned i=0; i<k.streamCount; ++i) if (k.stride[i] > 2048) return false;
             for (unsigned i=0; i<kAttribCount; ++i) {
                 if (!(k.attribMask & (1u<<i))) continue;
@@ -870,6 +871,7 @@ namespace gxvk::vk::pipelines::detail
             job.key.pass = pass;
             job.key.passGen = generation;
             if (!Restore(r,job.key)) continue;
+            job.key.samples = frame::PassSamples();
             job.vert = VertexModule(job.key);
             job.frag = FragmentModule(job.key);
             job.us = r.us;

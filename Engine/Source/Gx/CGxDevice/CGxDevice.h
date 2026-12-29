@@ -299,6 +299,7 @@ class CGxDevice {
     static int32_t AdjustWindowRectToWorkArea(float aspectRatio, C2iVector* adjust, tagRECT* rect);
     static int32_t D3d9ExAdapterFormats(TSGrowableArray<CGxFormat>& formats);
     static int32_t D3dAdapterFormats(TSGrowableArray<CGxFormat>& formats);
+    static int32_t VulkanAdapterFormats(TSGrowableArray<CGxFormat>& formats);
     static int32_t DeviceAdapterID(uint16_t& vendorID, uint16_t& deviceID, uint32_t& driverVersionHi, uint32_t& driverVersionLo);
     static int32_t DeviceAdapterInfer(uint16_t& deviceID);
     static int32_t FormatExists(TSGrowableArray<CGxFormat>& formats, const CGxFormat& format);
