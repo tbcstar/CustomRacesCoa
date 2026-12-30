@@ -113,6 +113,7 @@ namespace gxvk::vk::frame::detail
         texture::DestroyIdle(e.image);
         if (e.framebuffer != VK_NULL_HANDLE) s.dapi->DestroyFramebuffer(s.device, e.framebuffer, nullptr);
         if (e.view != VK_NULL_HANDLE) s.dapi->DestroyImageView(s.device, e.view, nullptr);
+        if (e.view2 != VK_NULL_HANDLE) s.dapi->DestroyImageView(s.device, e.view2, nullptr);
         if (e.rawImage != VK_NULL_HANDLE) s.dapi->DestroyImage(s.device, e.rawImage, nullptr);
         memory::Free(e.rawBlock);
         ++s.stats.retired;

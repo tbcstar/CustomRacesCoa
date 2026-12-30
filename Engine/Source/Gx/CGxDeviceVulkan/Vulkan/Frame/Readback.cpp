@@ -90,25 +90,35 @@ namespace gxvk::vk::frame
     bool CopyTargetDepth(VkImage dst)
     {
         if (dst == VK_NULL_HANDLE) return false;
-        if (!s.target.image && s.sampleCount > 1)
-        {
-            static bool warned = false;
-            if (!warned)
-            {
-                warned = true;
-                Write(Warn, "vulkan: frame: the multisampled depth buffer cannot be copied; depth-driven effects are off while the scene is multisampled");
-            }
-            return false;
-        }
         // A live query's Outside() is the pre buffer: the copy would read the previous frame's depth.
         if (s.passOpen && s.queryActive) return false;
         VkCommandBuffer cmd = Outside();
         if (!cmd) return false;
         const VkExtent2D extent = Extent();
+        const bool multisampled = !s.target.image && s.sampleCount > 1;
+        const uint32_t samples = multisampled ? s.sampleCount : 1;
         const DepthBuffer* depth = nullptr;
         for (uint32_t i = 0; i < s.depthCount; ++i)
-            if (s.depths[i].extent.width == extent.width && s.depths[i].extent.height == extent.height && s.depths[i].samples == 1) depth = &s.depths[i];
+            if (s.depths[i].extent.width == extent.width && s.depths[i].extent.height == extent.height && s.depths[i].samples == samples) depth = &s.depths[i];
         if (!depth || !depth->initialised) return false;
+
+        if (multisampled)
+        {
+            // No image copy reads a multisampled depth attachment (and no depth format is a storage
+            // image): a compute pass stores sample 0 in a buffer and the transfer copies that.
+            if (depth->sampledView == VK_NULL_HANDLE) return false;
+            if (!ResolveDepthTo(cmd, *depth, extent, dst))
+            {
+                static bool warned = false;
+                if (!warned)
+                {
+                    warned = true;
+                    Write(Warn, "vulkan: frame: the multisampled depth could not be resolved; depth-driven effects are off while the scene is multisampled");
+                }
+                return false;
+            }
+            return true;
+        }
 
         // Depth only: the stencil is the engine's, and a sampled view reads one aspect.
         VkImageMemoryBarrier b[2] = {};

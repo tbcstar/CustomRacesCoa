@@ -150,6 +150,7 @@ namespace gxvk::vk::frame::detail
         {
             Retired e;
             e.view     = d.view;
+            e.view2    = d.sampledView;
             e.rawImage = d.image;
             e.rawBlock = d.block;
             Retire(e, d.lastUsed);
@@ -157,6 +158,7 @@ namespace gxvk::vk::frame::detail
         else
         {
             if (d.view != VK_NULL_HANDLE) s.dapi->DestroyImageView(s.device, d.view, nullptr);
+            if (d.sampledView != VK_NULL_HANDLE) s.dapi->DestroyImageView(s.device, d.sampledView, nullptr);
             if (d.image != VK_NULL_HANDLE) s.dapi->DestroyImage(s.device, d.image, nullptr);
             memory::Free(d.block);
         }
@@ -239,10 +241,19 @@ namespace gxvk::vk::frame::detail
             view.subresourceRange.levelCount     = 1;
             view.subresourceRange.layerCount     = 1;
             r = s.dapi->CreateImageView(s.device, &view, nullptr, &d.view);
+            if (r == VK_SUCCESS && samples > 1)
+            {
+                // Sampling a depth image takes the depth aspect alone; the attachment view above
+                // names the stencil as well (D24S8).
+                view.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+                r = s.dapi->CreateImageView(s.device, &view, nullptr, &d.sampledView);
+            }
         }
         if (r != VK_SUCCESS)
         {
             Fail("vkBindImageMemory / vkCreateImageView (depth)", r);
+            if (d.view != VK_NULL_HANDLE) s.dapi->DestroyImageView(s.device, d.view, nullptr);
+            if (d.sampledView != VK_NULL_HANDLE) s.dapi->DestroyImageView(s.device, d.sampledView, nullptr);
             s.dapi->DestroyImage(s.device, d.image, nullptr);
             memory::Free(d.block);
             return UINT32_MAX;
@@ -403,6 +414,7 @@ namespace gxvk::vk::frame::detail
     void DestroyTargets()
     {
         pipelines::FinishRigidJobs();
+        DestroyDepthResolve();
         for (uint32_t i = 0; i < s.fbCount; ++i)
         {
             s.dapi->DestroyFramebuffer(s.device, s.fbs[i].fb, nullptr);

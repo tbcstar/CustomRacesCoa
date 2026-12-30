@@ -93,6 +93,7 @@ namespace gxvk::vk::frame::detail
         texture::Image image;
         VkFramebuffer  framebuffer = VK_NULL_HANDLE;
         VkImageView    view        = VK_NULL_HANDLE;
+        VkImageView    view2       = VK_NULL_HANDLE;   ///< a depth buffer's depth-only sampled view
         VkImage        rawImage    = VK_NULL_HANDLE;   ///< a depth buffer's image, with its block
         memory::Block  rawBlock;
         uint64_t       serial      = 0;
@@ -112,6 +113,7 @@ namespace gxvk::vk::frame::detail
     {
         VkImage       image       = VK_NULL_HANDLE;
         VkImageView   view        = VK_NULL_HANDLE;
+        VkImageView   sampledView = VK_NULL_HANDLE;   ///< depth aspect only: what the MS resolve samples
         memory::Block block;
         VkExtent2D    extent      = { 0, 0 };
         uint32_t      samples     = 1;
@@ -239,6 +241,10 @@ namespace gxvk::vk::frame::detail
     bool TargetView(const Target& t, const texture::Image*& image, VkFormat& format, VkExtent2D& extent);
     void DestroyTargets();
     void DropFramebuffersOf(VkImage image, bool retire);
+
+    // DepthResolve.cpp
+    bool ResolveDepthTo(VkCommandBuffer cmd, const DepthBuffer& source, VkExtent2D extent, VkImage dst);
+    void DestroyDepthResolve();
 
     // Uploads.cpp
     void StagingFrameBegin(FrameSlot& slot);
