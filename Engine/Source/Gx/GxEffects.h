@@ -60,6 +60,7 @@ struct Pass {
     const Program* program = nullptr;
     const Program* vertexProgram = nullptr;   // with points: a point list; without: the full-screen triangle
     uint32_t points = 0;
+    bool triangles = false;         // the vertex program's `points` runs are a triangle list, not points
     Binding textures[kMaxTextures];
     const float (*constants)[4] = nullptr;
     uint32_t constantRows = 0;

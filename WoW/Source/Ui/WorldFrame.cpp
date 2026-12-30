@@ -95,6 +95,10 @@
 #include "WoW/Source/WorldClient/HD/HdBloom.h"
 #include "WoW/Source/WorldClient/HD/HdCamera.h"
 #include "WoW/Source/WorldClient/HD/HdContactShadow.h"
+#include "WoW/Source/WorldClient/HD/HdFireflies.h"
+#include "WoW/Source/WorldClient/HD/HdMist.h"
+#include "WoW/Source/WorldClient/HD/HdNature.h"
+#include "WoW/Source/WorldClient/HD/HdStorm.h"
 #include "WoW/Source/WorldClient/HD/HdFog.h"
 #include "WoW/Source/WorldClient/HD/HdFrame.h"
 #include "WoW/Source/WorldClient/HD/HdGI.h"
@@ -109,6 +113,7 @@
 #include "Engine/Source/ShaderEffect/Types.h"
 #include "WoW/Source/WorldClient/LivingWind.h"
 #include "WoW/Source/WorldClient/SurfaceCover.h"
+#include "WoW/Source/WorldClient/StormFronts.h"
 
 // STATIC: 0x009F9864
 static const CURSORMODE s_skinCursorModes[2] = { SKIN_ALLIANCE_CURSOR, SKIN_HORDE_CURSOR };
@@ -1889,6 +1894,10 @@ void CGWorldFrame::OnWorldRender() {
     // the spells and particles (visuals 2 only).
     HD::Stages::Run(HD::Stages::Point::AfterLiquids);
     HD::Fog::DepthProbe("afterFog");
+    HD::StormLayer::World(Visuals::AzerothRemastered);
+    HD::Mist::World(Visuals::AzerothRemastered);
+    HD::Nature::World(Visuals::AzerothRemastered);
+    HD::Fireflies::World(Visuals::AzerothRemastered);
     stage.Set(FrameBudget::Spells);
     SpellVisualsTick();
     SpellVisualsRender();
@@ -1926,6 +1935,10 @@ void CGWorldFrame::OnWorldRender() {
     // Not in the original binary: Lumenveil's passes go onto the finished world, before the full-screen effects,
     // where the stock-client mod hooked the call to FFX::Finish.
     Lumenveil::WorldDone();
+    HD::StormLayer::World(Visuals::Lumenveil);
+    HD::Mist::World(Visuals::Lumenveil);
+    HD::Nature::World(Visuals::Lumenveil);
+    HD::Fireflies::World(Visuals::Lumenveil);
     if (lumenveilNames) {
         PlayerNameRenderLumenveilDeferred();
     }
@@ -2104,6 +2117,7 @@ void CGWorldFrame::OnLayerUpdate(float elapsedSec) {
 void CGWorldFrame::OnWorldUpdate() {
     float elapsedSec = this->m_elapsedSec;
     LivingWind::Update(elapsedSec);   // Kalibros: the world wind, before the world is animated
+    StormFronts::Update(elapsedSec);  // the rolling storms' weather, by this frame's wind and air
     SurfaceCover::Update(elapsedSec); // Kalibros: the snow patch around the player and its trenches
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 

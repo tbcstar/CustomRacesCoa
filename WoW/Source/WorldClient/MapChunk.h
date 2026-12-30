@@ -186,6 +186,11 @@ struct SMChunk {
     /* 0074 */ uint32_t m_ofsMCCV;
     /* 0078 */ uint32_t m_unused1;
     /* 007C */ uint32_t m_unused2;
+
+    // Whether this cell of the chunk's 8 x 8 is a hole (one bit per 2 x 2 block).
+    bool HoleAt(int32_t row, int32_t col) const {
+        return (this->m_holes >> (4 * (row >> 1) + (col >> 1))) & 1;
+    }
 };
 
 struct SWFlowv {

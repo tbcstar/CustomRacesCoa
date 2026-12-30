@@ -17,7 +17,7 @@ namespace {
 // The viewport in target pixels as the Vulkan backend places it (as Lumenveil's engine::CaptureOpaqueState): the
 // engine's viewport is y up, and rows are flipped unless a texture is the target.
 void HD::CaptureCamera() {
-    GxEffects::Device* device = Visuals::Current() == Visuals::AzerothRemastered ? GxEffects::Get() : nullptr;
+    GxEffects::Device* device = Visuals::Current() != Visuals::Stock ? GxEffects::Get() : nullptr;
     uint32_t width = 0;
     uint32_t height = 0;
     const CGxDevice* gx = g_theGxDevicePtr;
@@ -65,6 +65,22 @@ bool HD::ScreenRows(const Camera& cam, uint32_t width, uint32_t height, float ro
         { 2.0f / p[0], -2.0f / p[5], (-1.0f - p[8]) / p[0], (1.0f - p[9]) / p[5] },
         { cam.x / width, cam.y / height, width / cam.width, height / cam.height },
         { p[10], -p[14], 0.99999f, 0.0f },
+    };
+    std::memcpy(rows, r, sizeof r);
+    return true;
+}
+
+bool HD::RayRows(const Camera& cam, float seconds, float (*rows)[4]) {
+    const float* p = cam.projection;
+    if (!cam.valid || !(cam.maxZ > cam.minZ) || p[0] == 0 || p[5] == 0 || std::fabs(p[11] - 1) > 1e-3f || std::fabs(p[15]) > 1e-3f || !(p[14] < 0)) return false;
+    const float span = cam.maxZ - cam.minZ;
+    const float r[6][4] = {
+        { cam.x, cam.y, cam.width, cam.height },
+        { 2.0f / p[0], -2.0f / p[5], (-1.0f - p[8]) / p[0], (1.0f - p[9]) / p[5] },
+        { cam.minZ + span * (1.0f + p[10]) * 0.5f, span * p[14] * 0.5f, cam.minZ + span * 0.99999f, seconds },
+        { cam.view[0], cam.view[4], cam.view[8], 0.0f },
+        { cam.view[1], cam.view[5], cam.view[9], 0.0f },
+        { cam.view[2], cam.view[6], cam.view[10], 0.0f },
     };
     std::memcpy(rows, r, sizeof r);
     return true;
