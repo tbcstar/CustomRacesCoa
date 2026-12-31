@@ -296,7 +296,9 @@ void CCharacterCreation::SetCharacterFacing(float facing) {
 // OFFSET: 0x004E01B0
 bool CCharacterCreation::IsClassAvailable(int32_t classID) {
     for (uint32_t i = 0; i < CCharacterCreation::m_classes.Count(); i++) {
-        if (CCharacterCreation::m_classes.m_data[i]->m_id == classID) {
+        ChrClassesRec* rec = CCharacterCreation::m_classes.m_data[i];
+
+        if (rec && rec->m_id == classID) {
             return true;
         }
     }
@@ -482,13 +484,13 @@ int32_t CCharacterCreation::GetRandomClassID() {
     for (uint32_t i = 0; i < CCharacterCreation::m_classes.Count(); i++) {
         ChrClassesRec* rec = CCharacterCreation::m_classes.m_data[i];
 
-        if (expansion >= rec->m_requiredExpansion && count < 64) {
+        if (rec && expansion >= rec->m_requiredExpansion && count < 64) {
             classes[count++] = rec->m_id;
         }
     }
 
     if (count <= 0) {
-        return classes[0];
+        return 0;
     }
 
     return classes[static_cast<uint32_t>((static_cast<uint64_t>(count) * CRandom::uint32_(g_rndSeed)) >> 32)];
@@ -906,7 +908,8 @@ void CCharacterCreation::CalcClasses(int32_t raceID) {
     for (int32_t i = 0; static_cast<uint32_t>(i) < static_cast<uint32_t>(g_charBaseInfoDB.m_numRecords); i++) {
         CharBaseInfoRec* rec = i >= 0 && i < g_charBaseInfoDB.m_numRecords ? &g_charBaseInfoDB.m_records[i] : nullptr;
 
-        if (rec && static_cast<uint8_t>(rec->m_raceID) == raceID) {
+        // A CharBaseInfo row can name a class ChrClasses.dbc has no record for; leave it out of m_classes.
+        if (rec && static_cast<uint8_t>(rec->m_raceID) == raceID && g_chrClassesDB.GetRecord(static_cast<uint8_t>(rec->m_classID))) {
             count++;
         }
     }
@@ -919,7 +922,11 @@ void CCharacterCreation::CalcClasses(int32_t raceID) {
         CharBaseInfoRec* rec = i >= 0 && i < g_charBaseInfoDB.m_numRecords ? &g_charBaseInfoDB.m_records[i] : nullptr;
 
         if (rec && static_cast<uint8_t>(rec->m_raceID) == raceID) {
-            CCharacterCreation::m_classes.m_data[index++] = g_chrClassesDB.GetRecord(static_cast<uint8_t>(rec->m_classID));
+            ChrClassesRec* classRec = g_chrClassesDB.GetRecord(static_cast<uint8_t>(rec->m_classID));
+
+            if (classRec) {
+                CCharacterCreation::m_classes.m_data[index++] = classRec;
+            }
         }
     }
 }

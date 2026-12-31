@@ -622,7 +622,7 @@ static int32_t Script_GetClassesForRace(lua_State* L) {
     for (uint32_t i = 0; i < count; i++) {
         ChrClassesRec* classRec = i < CCharacterCreation::m_classes.Count() ? CCharacterCreation::m_classes.m_data[i] : nullptr;
         const char* name = CGUnit_C::GetDisplayClassNameFromRecord(classRec, CCharacterCreation::m_character->m_data.m_preferences.m_sexID, nullptr);
-        bool available = ClientServices::Connection()->m_accountExpansion >= classRec->m_requiredExpansion;
+        bool available = classRec && ClientServices::Connection()->m_accountExpansion >= classRec->m_requiredExpansion;
 
         if (name) {
             lua_pushstring(L, name);
