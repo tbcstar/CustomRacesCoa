@@ -326,7 +326,9 @@ void Snow::UpdatePackets() {
 // VERIFY: 380fceb3 manual
 // OFFSET: 0x0078AE70
 Snow::~Snow() {
-    HandleClose(reinterpret_cast<HOBJECT>(this->m_snowFlakeTex));
+    if (this->m_snowFlakeTex) {
+        HandleClose(reinterpret_cast<HOBJECT>(this->m_snowFlakeTex));
+    }
 
     if (this->m_shaderPtr) {
         g_theGxDevicePtr->ShaderDestroy(this->m_shaderPtr);

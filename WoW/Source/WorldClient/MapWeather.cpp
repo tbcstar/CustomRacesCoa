@@ -658,6 +658,11 @@ void Weather::Update() {
                 this->m_sand->m_mists.m_fadeOut = 1;
             }
         } else {
+            // Drive sets the pending type directly; SetType is what normally fills the precip path.
+            if (!this->m_precipTexture[0]) {
+                this->FillInDefaultPrecipTexturePath(this->m_pendingType);
+            }
+
             this->Clear();
 
             switch (this->m_pendingType) {

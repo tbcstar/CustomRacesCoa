@@ -812,8 +812,14 @@ void Rain::Render() {
 // VERIFY: 42550704 manual
 // OFFSET: 0x00789110
 Rain::~Rain() {
-    HandleClose(reinterpret_cast<HOBJECT>(this->m_rainDropTex));
-    HandleClose(reinterpret_cast<HOBJECT>(this->m_rainDropSplashTex));
+    // A failed texture load can leave either handle null; HandleClose does not accept null.
+    if (this->m_rainDropTex) {
+        HandleClose(reinterpret_cast<HOBJECT>(this->m_rainDropTex));
+    }
+
+    if (this->m_rainDropSplashTex) {
+        HandleClose(reinterpret_cast<HOBJECT>(this->m_rainDropSplashTex));
+    }
 
     if (this->m_shaderRain) {
         g_theGxDevicePtr->ShaderDestroy(this->m_shaderRain);
