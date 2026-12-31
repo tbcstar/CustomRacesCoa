@@ -11221,7 +11221,10 @@ int32_t CGPlayer_C::UpdateMountedCollisionBox(float mountHeight, int32_t force) 
     CreatureModelDataRec* modelData = displayInfo ? g_creatureModelDataDB.GetRecord(displayInfo->m_modelID) : nullptr;
 
     if (!modelData) {
-        SErrDisplayAppFatalMessage("", "", 0);
+        // Missing DBC rows must not kill the client; fall back to the standing box.
+        SysMsgPrintf(SYSMSG_ERROR, 2, "NOMODELCOLLISION|%d", this->m_unit->m_unitFieldNativedisplayid);
+        this->m_movementData.SetCollisionBox(0.6666667f, 2.0277777f, 1.0f, 1.0f, 0);
+        return 1;
     }
 
     float modelScale;
@@ -11258,7 +11261,10 @@ int32_t CGPlayer_C::UpdateUnitCollisionBox(int32_t a2, int32_t a3) {
     CreatureModelDataRec* modelData = displayInfo ? g_creatureModelDataDB.GetRecord(displayInfo->m_modelID) : nullptr;
 
     if (!modelData) {
-        SErrDisplayAppFatalMessage("", "", 0);
+        // Same graceful fallback as CGUnit_C::UpdateUnitCollisionBox.
+        SysMsgPrintf(SYSMSG_ERROR, 2, "NOMODELCOLLISION|%d", this->m_unit->m_unitFieldNativedisplayid);
+        this->m_movementData.SetCollisionBox(0.6666667f, 2.0277777f, 1.0f, 1.0f, 0);
+        return 1;
     }
 
     float modelScale;
