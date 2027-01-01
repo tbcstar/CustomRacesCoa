@@ -31,11 +31,14 @@ namespace {
         GxEffects::Texture* depth = nullptr;
         uint32_t width = 0;
         uint32_t height = 0;
+        uint32_t giWidth = 0;   // the bounce's own size: the target's, or half of it (hdGIHalfRes)
+        uint32_t giHeight = 0;
         bool failed = false;
     };
 
     State s_state;
     CVar* s_enabled = nullptr;
+    CVar* s_half = nullptr;
     CVar* s_radius = nullptr;
     CVar* s_strength = nullptr;
     CVar* s_debug = nullptr;
@@ -71,16 +74,20 @@ namespace {
                 return false;
             }
         }
-        if (st.width != width || st.height != height) {
+        const uint32_t div = OptionCVars::Bool(s_half, true) ? 2 : 1;
+        const uint32_t giWidth = (width + div - 1) / div, giHeight = (height + div - 1) / div;
+        if (st.width != width || st.height != height || st.giWidth != giWidth || st.giHeight != giHeight) {
             for (GxEffects::Texture** t : { &st.gi[0], &st.gi[1], &st.depth }) {
                 device->Destroy(*t);
                 *t = nullptr;
             }
-            st.gi[0] = device->CreateStorage(width, height, GxEffects::Format::RGBA16F);
-            st.gi[1] = device->CreateStorage(width, height, GxEffects::Format::RGBA16F);
+            st.gi[0] = device->CreateStorage(giWidth, giHeight, GxEffects::Format::RGBA16F);
+            st.gi[1] = device->CreateStorage(giWidth, giHeight, GxEffects::Format::RGBA16F);
             st.depth = device->CreateTexture(width, height, GxEffects::Format::Depth, false);
             st.width = width;
             st.height = height;
+            st.giWidth = giWidth;
+            st.giHeight = giHeight;
         }
         return st.gi[0] && st.gi[1] && st.depth;
     }
@@ -90,8 +97,8 @@ namespace {
         State& st = s_state;
         GxEffects::Compute compute;
         compute.program = st.programs[pass];
-        compute.groupsX = (st.width + 7) / 8;
-        compute.groupsY = (st.height + 7) / 8;
+        compute.groupsX = ((pass == Apply ? st.width : st.giWidth) + 7) / 8;
+        compute.groupsY = ((pass == Apply ? st.height : st.giHeight) + 7) / 8;
         compute.textures[0].texture = st.depth;
         compute.textures[1].texture = gi;
         compute.textures[2].texture = scene;
@@ -106,6 +113,7 @@ namespace {
 void HD::RegisterGICVars() {
     if (s_enabled) return;
     s_enabled = OptionCVars::Register("hdGI", "HD: 1 = screen-space global illumination (one colour bounce), 0 = off", "1");
+    s_half = OptionCVars::Register("hdGIHalfRes", "HD: hdGI: 0 full resolution / 1 bounce worked out at half resolution", "1");
     s_radius = OptionCVars::Register("hdGIRadius", "HD: bounce reach in yards, 4 = normal", "4");
     s_strength = OptionCVars::Register("hdGIStrength", "HD: bounce strength, 1 = normal", "1");
     s_debug = CVar::Register("hdGIDebug", "HD: 1 = test view, the bounced light alone, 2 = test view, the surface colour estimate", 0, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
@@ -148,13 +156,18 @@ void HD::GIRenderOpaque() {
     // The colours that bounce: the world as drawn so far (the shared frame, with the contact shadows in it).
     State& st = s_state;
     GxEffects::Texture* frame = device->CopyDepth(st.depth) ? HD::Frame::Open(width, height) : nullptr;
+    // Generate and blur work on the bounce's own pixels; Apply on the world's.
+    c[0][0] = 1.0f / st.giWidth;
+    c[0][1] = 1.0f / st.giHeight;
     bool ok = frame && Run(Generate, nullptr, frame, st.gi[0], nullptr, c);
-    c[5][0] = 1.0f / width;
+    c[5][0] = 1.0f / st.giWidth;
     c[5][1] = 0.0f;
     ok = ok && Run(Blur, st.gi[0], nullptr, st.gi[1], nullptr, c);
     c[5][0] = 0.0f;
-    c[5][1] = 1.0f / height;
+    c[5][1] = 1.0f / st.giHeight;
     ok = ok && Run(Blur, st.gi[1], nullptr, st.gi[0], nullptr, c);
+    c[0][0] = 1.0f / width;
+    c[0][1] = 1.0f / height;
     ok = ok && Run(Apply, st.gi[0], nullptr, nullptr, frame, c);
     if (!ok) {
         Info("GI: a copy or a compute failed");

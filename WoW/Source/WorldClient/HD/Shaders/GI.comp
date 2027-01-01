@@ -120,7 +120,24 @@ void main()
 #if GI_PASS == 2
     if (any(greaterThanEqual(pixel, imageSize(Frame)))) return;
     vec2 uv = (vpos + 0.5) * cScreen.xy;
-    vec3 g = textureLod(GITex, uv, 0).rgb;
+    // the bounce may be half size (hdGIHalfRes): take its four nearest texels, keeping to this pixel's depth
+    vec2 size = vec2(textureSize(GITex, 0));
+    vec2 at = uv * size - 0.5;
+    vec2 base = floor(at);
+    vec2 f = at - base;
+    vec4 centre = ViewPos(uv);
+    float sharp = cParams.w / (1.0 + 0.02 * centre.z);
+    vec3 total = vec3(0.0);
+    float weights = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        vec2 o2 = vec2(float(i & 1), float(i >> 1));
+        vec2 tuv = (base + o2 + 0.5) / size;
+        float bilinear = (o2.x > 0.5 ? f.x : 1.0 - f.x) * (o2.y > 0.5 ? f.y : 1.0 - f.y);
+        float weight = (bilinear + 1e-4) * exp2(-abs(ViewPos(tuv).z - centre.z) * sharp);
+        total += textureLod(GITex, tuv, 0).rgb * weight;
+        weights += weight;
+    }
+    vec3 g = total / max(weights, 1e-6);
     vec3 gi = g * g;
     vec4 world = imageLoad(Frame, pixel);
     vec3 lin = world.rgb * world.rgb;
