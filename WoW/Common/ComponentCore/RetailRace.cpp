@@ -894,7 +894,7 @@ CTexture* MakeTexture(const std::string& name, const Retail::Image& image) {
         bounded.resize(200);
         bounded += tail;
     }
-    return TextureCreateFromBlpData(bounded.c_str(), flags, blp.data());
+    return TextureCreateFromBlpData(bounded.c_str(), flags, blp.data(), static_cast<uint32_t>(blp.size()));
 }
 
 // Body texture: the retail skin sheet with the equipped items' section layers pasted over it. The stock item

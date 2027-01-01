@@ -426,7 +426,7 @@ std::shared_ptr<void> HaranirLoadTexture(char const* path)
     std::strncpy(ctexture->m_filename, path, 0x103);
     ctexture->m_filename[0x103] = 0;
     void* texture = ctexture;
-    int32_t decoded = PumpBlpTextureAsync(ctexture, bytes.data());
+    int32_t decoded = PumpBlpTextureAsync(ctexture, bytes.data(), static_cast<uint32_t>(bytes.size()));
     auto result = std::shared_ptr<void>(texture, [](void* value)
     {
         N_47BF30(value);

@@ -457,7 +457,7 @@ std::shared_ptr<void> KvLoadTexture(char const* path)
     std::strncpy(ctexture->m_filename, path, 0x103);
     ctexture->m_filename[0x103] = 0;
     void* texture = ctexture;
-    int32_t decoded = PumpBlpTextureAsync(ctexture, bytes.data());
+    int32_t decoded = PumpBlpTextureAsync(ctexture, bytes.data(), static_cast<uint32_t>(bytes.size()));
     if (!decoded)
     {
         KvLog("texture decode failed: %s", path);

@@ -1783,10 +1783,10 @@ void UpdateTgaTexture(EGxTexCommand command, uint32_t width, uint32_t height, ui
 
 // VERIFY: c0a503e5 manual
 // OFFSET: 0x004B7BD0
-int32_t PumpBlpTextureAsync(CTexture* texture, void* data) {
+int32_t PumpBlpTextureAsync(CTexture* texture, void* data, uint32_t dataSize) {
     CBLPFile image;
 
-    if (!image.Source(data)) {
+    if (!image.Source(data, dataSize)) {
         texture->m_status.Add(STATUS_FATAL, "BLP Texture failure: \"%s\" invalid file version\n", texture->m_filename);
         return 0;
     }
@@ -1872,7 +1872,7 @@ int32_t PumpBlpTextureAsync(CTexture* texture, void* data) {
 // VERIFY: 85a7ce70 manual
 // OFFSET: 0x004B7E80
 void AsyncTextureSuccessCallback(CTexture* texture) {
-    if (!PumpBlpTextureAsync(texture, texture->m_asyncObject->m_buffer)) {
+    if (!PumpBlpTextureAsync(texture, texture->m_asyncObject->m_buffer, texture->m_asyncObject->m_size)) {
         if (!texture->m_status.IsEmpty()) {
             SysMsgAdd(&texture->m_status);
         }
@@ -2187,7 +2187,7 @@ CTexture* CreateBlpSync(const char* fileName, char* extension, uint32_t flags, C
         DebugLog("CreateBlpTexture() failed read: %s.\n", fileName);
     }
 
-    if (!PumpBlpTextureAsync(texture, data)) {
+    if (!PumpBlpTextureAsync(texture, data, size)) {
         FillInSolidTexture(*reinterpret_cast<const CImVector*>(&s_defaultColor), texture);
     }
 
@@ -2321,12 +2321,12 @@ CTexture* TextureCreate(EGxTexTarget target, uint32_t width, uint32_t height, ui
 }
 
 // Esteria: builds a texture from an in-memory BLP (no stock counterpart).
-CTexture* TextureCreateFromBlpData(const char* name, CGxTexFlags texFlags, void* blpData) {
+CTexture* TextureCreateFromBlpData(const char* name, CGxTexFlags texFlags, void* blpData, uint32_t blpDataSize) {
     CTexture* texture = new ("HTEXTURE", SLOG_OBJECT) CTexture;
     texture->m_gxTexFlags = texFlags;
     SStrCopy(texture->m_filename, name, sizeof(texture->m_filename));
 
-    if (!PumpBlpTextureAsync(texture, blpData)) {
+    if (!PumpBlpTextureAsync(texture, blpData, blpDataSize)) {
         FillInSolidTexture(*reinterpret_cast<const CImVector*>(&s_defaultColor), texture);
     }
 
