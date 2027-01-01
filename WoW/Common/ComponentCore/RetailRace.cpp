@@ -1266,18 +1266,15 @@ static float CreatorFitScale(uint32_t race, uint32_t sex) {
     case 79: return sex ? 1.000f : 0.818f;
     case 82: return sex ? 0.847f : 0.912f;
     case 85: return sex ? 0.804f : 0.778f;
-    case 87: return sex ? 0.512f : 0.512f;
     case 90: return sex ? 0.706f : 0.706f;
     case 91: return sex ? 0.937f : 0.895f;
     case 97: return sex ? 0.881f : 0.881f;
     case 98: return sex ? 0.937f : 0.937f;
     case 99: return sex ? 1.000f : 0.829f;
     case 100: return sex ? 0.937f : 0.937f;
-    case 101: return sex ? 0.450f : 0.450f;
     case 102: return sex ? 0.728f : 0.728f;
     case 104: return sex ? 0.898f : 0.898f;
     case 106: return sex ? 0.872f : 0.872f;
-    case 107: return sex ? 0.564f : 0.564f;
     case 109: return sex ? 0.902f : 0.902f;
     case 110: return sex ? 0.948f : 0.891f;
     default: return 1.0f;
@@ -1287,10 +1284,7 @@ static float CreatorFitScale(uint32_t race, uint32_t sex) {
 float RetailRacePreviewScale(uint32_t race, uint32_t sex) {
     float const fit = std::min(RetailRacePreviewScale(race), CreatorFitScale(race, sex));
     switch (race) {
-    // user 12-02: Vrykul, Kyrian, Centaur, Faceless One, Highmountain Tauren still overflow the creator / character screen (their
-    // stand poses, horns and wings outgrow the bind-pose heights above) -> a fifth smaller there; in-game size untouched
-    case 18: if (sex) return 1.22f; [[fallthrough]];   // her player body is 1.87 tall: same stage height as before
-    case 38: case 107: case 75: case 102: case 87: case 66: return fit * .8f;
+    case 18: if (sex) return 1.22f;   // her player body is 1.87 tall: same stage height as before
     default: return fit;
     }
 }
