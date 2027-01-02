@@ -389,3 +389,16 @@ void CGxDeviceVulkan::LogCrashInfo(char* buffer, uint32_t size) {
                static_cast<unsigned long long>(p.regsSlices), static_cast<unsigned long long>(p.refusedKeys));
     SStrPack(buffer, line, size);
 }
+
+// r53: FSR1 world scale -- the world renders into a low-resolution scene while coaRenderScale < 1,
+// and the frame's FSR1 pass (EASU + RCAS) takes it back to the display size before the UI.
+void CGxDeviceVulkan::BeginWorldScale(float scale)
+{
+    gxvk::vk::frame::SetWorldScale(scale);
+    gxvk::vk::frame::BeginWorldScale();
+}
+
+void CGxDeviceVulkan::EndWorldScale()
+{
+    gxvk::vk::frame::EndWorldScale();
+}

@@ -55,6 +55,18 @@ namespace gxvk::vk::frame
     /// next swapchain rebuild.
     void SetSamples(uint32_t samples);
 
+    /// The world render scale (0 < scale < 1; anything else is off). While it is on, the world is drawn
+    /// into a scene of that size and the FSR1 pass (EASU + RCAS) takes it to the display size before
+    /// the UI; the low-resolution images are made with the swapchain's, so a change rebuilds once.
+    void SetWorldScale(float scale);
+
+    /// Swaps the scene for the low-resolution one: call where the world begins, after SetWorldScale.
+    void BeginWorldScale();
+
+    /// Upscales the low-resolution scene into the display-size one and swaps back: call where the
+    /// world ends, before the names and the UI. Does nothing when BeginWorldScale did.
+    void EndWorldScale();
+
     /// An image is going away: every framebuffer over it is retired with the frame that last used it.
     void ForgetImage(const texture::Image& image);
 

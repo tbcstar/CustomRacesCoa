@@ -33,6 +33,10 @@ OUTPUTS = [
         ("Present.vert", "kPresentVert"),
         ("Present.frag", "kPresentFrag"),
     ]),
+    ("Fsr1Spirv.inc", [
+        ("Fsr1.vert", "kFsr1Vert"),
+        ("Fsr1.frag", "kFsr1Frag"),
+    ]),
 ]
 
 

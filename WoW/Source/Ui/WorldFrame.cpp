@@ -1741,6 +1741,12 @@ void CGWorldFrame::OnWorldRender() {
         g_renderPipelineHook->worldSized();
     }
 
+    // r53: FSR1 world scale -- the world renders into a low-resolution scene while coaRenderScale < 1.
+    // Called every frame so that setting it back to 1 lets the device release the low-resolution scene.
+    if (CVar* scaleVar = CVar::Lookup("coaRenderScale")) {
+        g_theGxDevicePtr->BeginWorldScale(scaleVar->m_floatValue);
+    }
+
     CRect fullViewport = { 0.0f, 0.0f, 1.0f, 1.0f };
 
     if (this->m_viewportNDC != fullViewport) {
@@ -1925,6 +1931,9 @@ void CGWorldFrame::OnWorldRender() {
     if (g_renderPipelineHook) {
         g_renderPipelineHook->endWorld(this->m_viewportNDC);
     }
+
+    // r53: FSR1 world scale -- upscale the low-resolution world into the display-size scene here.
+    g_theGxDevicePtr->EndWorldScale();
 
     // CoA64: the names kept out of an upscaled world, at display size over the copied-back world.
     PlayerNameRenderDeferred();

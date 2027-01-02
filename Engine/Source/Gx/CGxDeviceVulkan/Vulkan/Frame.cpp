@@ -440,6 +440,41 @@ namespace gxvk::vk::frame
         s.wantedSamples = samples;
     }
 
+    void SetWorldScale(float scale)
+    {
+        if (!(scale > 0.0f && scale < 0.999f)) scale = 1.0f;
+        if (s.scaleEnabled == (scale < 0.999f) && s.scaleFactor == scale) return;
+        s.scaleEnabled = scale < 0.999f;
+        s.scaleFactor  = scale;
+        // The low-resolution images are made with the swapchain's: a change rebuilds once, at the next Present.
+        if (s.dapi) s.rebuild = true;
+    }
+
+    void BeginWorldScale()
+    {
+        if (!s.scaleEnabled || s.scaleOn || s.scene.handle == VK_NULL_HANDLE || s.sceneLow.handle == VK_NULL_HANDLE) return;
+        if (s.open && s.passOpen) EndPass();
+        std::swap(s.scene, s.sceneLow);
+        std::swap(s.sceneMS, s.sceneLowMS);
+        s.scaleOn = true;
+    }
+
+    void EndWorldScale()
+    {
+        if (!s.scaleOn) return;
+        s.scaleOn = false;
+        if (!s.dapi) return;
+        if (s.open) EndPass();
+        // The upscale pass writes the display-size scene, which waits in sceneLow while the world is scaled.
+        SetTarget(&s.sceneLow, 0);
+        VkCommandBuffer cmd = Pass();
+        if (cmd) UpscaleScene(cmd, s.sceneLow, s.scene);
+        if (s.passOpen) EndPass();
+        SetTarget(nullptr, 0);
+        std::swap(s.scene, s.sceneLow);
+        std::swap(s.sceneMS, s.sceneLowMS);
+    }
+
     void ForgetImage(const texture::Image& image)
     {
         if (image.handle == VK_NULL_HANDLE || !s.dapi) return;

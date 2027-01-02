@@ -29,6 +29,17 @@ namespace gxvk::vk::frame::detail
             DropFramebuffersOf(s.sceneMS.handle, false);
             texture::DestroyIdle(s.sceneMS);
         }
+        if (s.sceneLow.handle != VK_NULL_HANDLE)
+        {
+            DropFramebuffersOf(s.sceneLow.handle, false);
+            texture::DestroyIdle(s.sceneLow);
+        }
+        if (s.sceneLowMS.handle != VK_NULL_HANDLE)
+        {
+            DropFramebuffersOf(s.sceneLowMS.handle, false);
+            texture::DestroyIdle(s.sceneLowMS);
+        }
+        UpscaleDrop();
         for (uint32_t i = 0; i < kMaxImages; ++i)
         {
             if (s.views[i] != VK_NULL_HANDLE) d.DestroyImageView(s.device, s.views[i], nullptr);
@@ -130,6 +141,26 @@ namespace gxvk::vk::frame::detail
             Write(Warn, "vulkan: frame: a %ux multisampled scene image could not be made; the scene falls back to one sample", s.sampleCount);
             s.sampleCount = 1;
             s.wantedSamples = 1;
+        }
+        // The low-resolution scene the world is drawn into while coaRenderScale < 1; the FSR1 pass takes
+        // it back to the display size at the end of the world. Its depth is the ordinary one of its size.
+        if (s.scaleEnabled && s.scene.handle != VK_NULL_HANDLE)
+        {
+            const uint32_t lw = (h.extent.width * s.scaleFactor + 0.5f) < 1.0f ? 1u : static_cast<uint32_t>(h.extent.width * s.scaleFactor + 0.5f);
+            const uint32_t lh = (h.extent.height * s.scaleFactor + 0.5f) < 1.0f ? 1u : static_cast<uint32_t>(h.extent.height * s.scaleFactor + 0.5f);
+            if (texture::CreateTarget(lw, lh, 1, false, kSceneFormat, s.sceneLow)
+                && (s.sampleCount <= 1 || texture::CreateMultisampledTarget(lw, lh, kSceneFormat, s.sampleCount, s.sceneLowMS)))
+            {
+                Write(Info, "vulkan: frame: world render scale %.2f: a %ux%u scene beside the %ux%u one", s.scaleFactor, lw, lh, h.extent.width, h.extent.height);
+            }
+            else
+            {
+                Write(Warn, "vulkan: frame: the low-resolution scene (%ux%u) could not be made; the world stays at the display size", lw, lh);
+                if (s.sceneLow.handle != VK_NULL_HANDLE) { DropFramebuffersOf(s.sceneLow.handle, false); texture::DestroyIdle(s.sceneLow); }
+                if (s.sceneLowMS.handle != VK_NULL_HANDLE) { DropFramebuffersOf(s.sceneLowMS.handle, false); texture::DestroyIdle(s.sceneLowMS); }
+                s.scaleEnabled = false;
+                s.scaleFactor  = 1.0f;
+            }
         }
         if (!present::Rebuild(h.format, h.extent, s.views, count, s.scene.view) && !s.loggedNoPresent)
         {

@@ -171,6 +171,9 @@ class CGxDevice {
     virtual void NotifyOnDeviceRestored();
     virtual void NotifyOnTextureRecreation();
     virtual void NotifyOnStereoChanged();
+    // r53: FSR1 world scale (Vulkan): the world renders at a low resolution and is upscaled before the UI.
+    virtual void BeginWorldScale(float scale) {}
+    virtual void EndWorldScale() {}
     virtual ~CGxDevice();
     virtual int32_t DeviceCreate(GxWindowProc windowProc, const CGxFormat& format);
     virtual int32_t DeviceCreate(void* window, const CGxFormat& format);

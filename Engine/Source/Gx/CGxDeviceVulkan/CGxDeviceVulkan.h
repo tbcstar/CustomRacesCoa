@@ -123,6 +123,8 @@ class CGxDeviceVulkan : public CGxDevice {
     CGxDeviceVulkan();
 
     // CGxDeviceVulkan.cpp: the Vulkan side of the lifecycle
+    void BeginWorldScale(float scale) override;
+    void EndWorldScale() override;
     int32_t ICreateVulkan(const CGxFormat& format);
     void ICreateDrawPath();
     void IBringUpIfPending();

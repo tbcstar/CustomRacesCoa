@@ -163,6 +163,11 @@ namespace gxvk::vk::frame::detail
         VkImage layerImage = VK_NULL_HANDLE;
         texture::Image scene;                            ///< the offscreen colour image the present pass shows
         texture::Image sceneMS;                          ///< the scene's multisampled colour attachment, when sampleCount > 1
+texture::Image sceneLow;                         ///< the low-resolution world colour while the render scale is on
+texture::Image sceneLowMS;                       ///< its multisampled colour attachment, when sampleCount > 1
+        bool     scaleEnabled = false;                   ///< coaRenderScale asks for a world render scale below one
+        float    scaleFactor  = 1.0f;                    ///< that scale
+        bool     scaleOn      = false;                   ///< the world is being drawn into the low-resolution scene
         uint32_t sampleCount = 1;                        ///< samples the scene image and its depth buffer have
         uint32_t wantedSamples = 1;                      ///< samples asked for; applied at the next swapchain rebuild
 
@@ -245,6 +250,10 @@ namespace gxvk::vk::frame::detail
     // DepthResolve.cpp
     bool ResolveDepthTo(VkCommandBuffer cmd, const DepthBuffer& source, VkExtent2D extent, VkImage dst);
     void DestroyDepthResolve();
+
+    // Upscale.cpp
+    void UpscaleDrop();
+    bool UpscaleScene(VkCommandBuffer cmd, const texture::Image& target, const texture::Image& source);
 
     // Uploads.cpp
     void StagingFrameBegin(FrameSlot& slot);
