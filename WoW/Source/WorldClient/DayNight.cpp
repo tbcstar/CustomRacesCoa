@@ -2805,6 +2805,7 @@ void DayNight::SetColors() {
     }
 
     DayNight::SetLightColors();
+    HD::ApplyNightFloor(&info);  // not in the original binary: hdNightFloor
 
     if (liquidStatus && liquid && liquid->m_maxDarkenDepth > 0.0f) {
         float maxDepth = -liquid->m_maxDarkenDepth;

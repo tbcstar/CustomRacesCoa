@@ -26,6 +26,8 @@ void RegisterTimeCVars();
 
 // From CGWorldFrame::UpdateDayNight once the real time is in info.
 void ApplyTimeOverride(DayNight::DNInfo* info);
+// hdNightFloor: lift the night's ambient/diffuse light, after DayNight::SetLightColors (sky, fog and time unchanged).
+void ApplyNightFloor(DayNight::DNInfo* info);
 // Minutes since midnight for the skybox animations: the override if active, else realMinutes.
 int32_t OverrideMinutes(int32_t realMinutes);
 // hdSunPath: put the sun where the world light comes from (DayNight::SetPlanets).
