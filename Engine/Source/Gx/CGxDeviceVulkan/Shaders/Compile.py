@@ -37,6 +37,10 @@ OUTPUTS = [
         ("Fsr1.vert", "kFsr1Vert"),
         ("Fsr1.frag", "kFsr1Frag"),
     ]),
+    ("Fsr3MotionSpirv.inc", [
+        ("Fsr1.vert", "kFsr3MotionVert"),
+        ("Fsr3Motion.frag", "kFsr3MotionFrag"),
+    ]),
 ]
 
 

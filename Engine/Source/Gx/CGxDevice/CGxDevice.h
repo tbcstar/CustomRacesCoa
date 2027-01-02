@@ -174,6 +174,10 @@ class CGxDevice {
     // r53: FSR1 world scale (Vulkan): the world renders at a low resolution and is upscaled before the UI.
     virtual void BeginWorldScale(float scale) {}
     virtual void EndWorldScale() {}
+    // r54: FSR 3.1 needs the world camera's unjittered matrices and puts its sub-pixel jitter into the projection.
+    virtual bool JitterWorldProjection(float*, const float*, const float*, float, float, float) { return false; }
+    // 0 = FSR1 (EASU + RCAS), 1 = FSR 3.1 temporal upscale of the scaled world scene.
+    virtual void SetWorldUpscaler(int mode) {}
     virtual ~CGxDevice();
     virtual int32_t DeviceCreate(GxWindowProc windowProc, const CGxFormat& format);
     virtual int32_t DeviceCreate(void* window, const CGxFormat& format);

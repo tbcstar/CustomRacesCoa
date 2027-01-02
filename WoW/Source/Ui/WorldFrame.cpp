@@ -1746,6 +1746,10 @@ void CGWorldFrame::OnWorldRender() {
     if (CVar* scaleVar = CVar::Lookup("coaRenderScale")) {
         g_theGxDevicePtr->BeginWorldScale(scaleVar->m_floatValue);
     }
+    // r54: 0 = FSR1 (EASU + RCAS), 1 = FSR 3.1 temporal upscale of the scaled world scene.
+    if (CVar* upscalerVar = CVar::Lookup("coaUpscaler")) {
+        g_theGxDevicePtr->SetWorldUpscaler(upscalerVar->m_intValue);
+    }
 
     CRect fullViewport = { 0.0f, 0.0f, 1.0f, 1.0f };
 

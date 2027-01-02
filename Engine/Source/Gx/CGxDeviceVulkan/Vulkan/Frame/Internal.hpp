@@ -216,6 +216,9 @@ texture::Image sceneLowMS;                       ///< its multisampled colour at
         bool loggedNoPresent   = false;
         bool loggedNoScene     = false;
 
+        // r54: FSR 3.1 temporal upscale of the low-resolution world scene (coaUpscaler = 1).
+        bool          upscaleMode3 = false;
+
         gxvk::vk::frame::Stats stats;
     };
     extern State s;
@@ -254,6 +257,14 @@ texture::Image sceneLowMS;                       ///< its multisampled colour at
     // Upscale.cpp
     void UpscaleDrop();
     bool UpscaleScene(VkCommandBuffer cmd, const texture::Image& target, const texture::Image& source);
+
+    // Fsr3.cpp
+    void Fsr3SetWanted(bool on);
+    bool Fsr3SetCamera(float proj[16], const float view[16], const float pos[3], float fovY, float nearZ, float farZ);
+    void Fsr3CommitCamera();
+    bool Fsr3Run(VkCommandBuffer cmd, uint32_t depthIndex);
+    const texture::Image* Fsr3Output();
+    void Fsr3Drop();
 
     // Uploads.cpp
     void StagingFrameBegin(FrameSlot& slot);

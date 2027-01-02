@@ -1192,6 +1192,23 @@ void CGCamera::SetTarget(CGObject_C* target, int32_t freeLook) {
 void CGCamera::SetupWorldProjection(const CRect& rect) {
     // CoA64: without the render pipeline, the original path.
     if (!g_renderPipelineHook) {
+        // r54: FSR 3.1 (Vulkan) takes the world camera for its motion vectors and puts its jitter in the projection.
+        if (g_theGxDevicePtr) {
+            C44Matrix fsrProjection;
+            float fsrFovY = this->FOV() * 0.6f;
+            this->m_aspect = (rect.maxX - rect.minX) / (rect.maxY - rect.minY);
+            GxuXformCreateProjection_Exact(fsrFovY, this->m_aspect, this->m_nearZ, this->m_farZ, fsrProjection);
+            C44Matrix fsrView;
+            C3Vector fsrEye;
+            C3Vector fsrForward = this->Forward();
+            C3Vector fsrUp = this->Up();
+            GxuXformCreateLookAtSgCompat(fsrEye, fsrForward, fsrUp, fsrView);
+            if (g_theGxDevicePtr->JitterWorldProjection(&fsrProjection.a0, &fsrView.a0, &this->m_position.x, fsrFovY, this->m_nearZ, this->m_farZ)) {
+                g_theGxDevicePtr->XformSetProjection(fsrProjection);
+                g_theGxDevicePtr->XformSetView(fsrView);
+                return;
+            }
+        }
         this->SetGxProjectionAndView(rect);
         return;
     }

@@ -402,3 +402,14 @@ void CGxDeviceVulkan::EndWorldScale()
 {
     gxvk::vk::frame::EndWorldScale();
 }
+
+// r54: FSR 3.1 -- the unjittered world camera goes to the motion-vector shader, the jitter into the projection.
+bool CGxDeviceVulkan::JitterWorldProjection(float* projection, const float* view, const float* position, float fovY, float nearZ, float farZ)
+{
+    return gxvk::vk::frame::JitterWorldProjection(projection, view, position, fovY, nearZ, farZ);
+}
+
+void CGxDeviceVulkan::SetWorldUpscaler(int mode)
+{
+    gxvk::vk::frame::SetUpscaleMode3(mode == 1);
+}

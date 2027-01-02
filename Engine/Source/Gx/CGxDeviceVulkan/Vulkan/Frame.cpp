@@ -450,6 +450,18 @@ namespace gxvk::vk::frame
         if (s.dapi) s.rebuild = true;
     }
 
+    void SetUpscaleMode3(bool on)
+    {
+        if (s.upscaleMode3 == on) return;
+        s.upscaleMode3 = on;
+        detail::Fsr3SetWanted(on && s.scaleEnabled && s.scaleFactor < 0.999f);
+    }
+
+    bool JitterWorldProjection(float* projection, const float* view, const float* position, float fovY, float nearZ, float farZ)
+    {
+        return detail::Fsr3SetCamera(projection, view, position, fovY, nearZ, farZ);
+    }
+
     void BeginWorldScale()
     {
         if (!s.scaleEnabled || s.scaleOn || s.scene.handle == VK_NULL_HANDLE || s.sceneLow.handle == VK_NULL_HANDLE) return;
@@ -457,6 +469,7 @@ namespace gxvk::vk::frame
         std::swap(s.scene, s.sceneLow);
         std::swap(s.sceneMS, s.sceneLowMS);
         s.scaleOn = true;
+        if (s.upscaleMode3) detail::Fsr3CommitCamera();
     }
 
     void EndWorldScale()
@@ -464,11 +477,33 @@ namespace gxvk::vk::frame
         if (!s.scaleOn) return;
         s.scaleOn = false;
         if (!s.dapi) return;
-        if (s.open) EndPass();
+        uint32_t worldDepth = UINT32_MAX;
+        if (s.open)
+        {
+            if (s.passOpen && s.passFb < s.fbCount) worldDepth = s.fbs[s.passFb].depth;
+            EndPass();
+        }
+        if (worldDepth == UINT32_MAX)
+        {
+            // The world's pass was closed before this point: the depth buffer is shared by size.
+            for (uint32_t i = 0; i < s.depthCount; ++i)
+            {
+                const DepthBuffer& d = s.depths[i];
+                if (d.extent.width == s.scene.extent.width && d.extent.height == s.scene.extent.height && d.samples == s.sampleCount) { worldDepth = i; break; }
+            }
+        }
+        // r54: FSR 3.1 takes the low-resolution scene to display size first; the FSR1 pass then only
+        // copies the result into the display-size scene.
+        const texture::Image* source = nullptr;
+        if (s.upscaleMode3 && worldDepth != UINT32_MAX && detail::EnsureFrame())
+        {
+            VkCommandBuffer cmd3 = s.slots[s.fi].cmd;
+            if (detail::Fsr3Run(cmd3, worldDepth)) source = detail::Fsr3Output();
+        }
         // The upscale pass writes the display-size scene, which waits in sceneLow while the world is scaled.
         SetTarget(&s.sceneLow, 0);
         VkCommandBuffer cmd = Pass();
-        if (cmd) UpscaleScene(cmd, s.sceneLow, s.scene);
+        if (cmd) UpscaleScene(cmd, s.sceneLow, source ? *source : s.scene);
         if (s.passOpen) EndPass();
         SetTarget(nullptr, 0);
         std::swap(s.scene, s.sceneLow);

@@ -139,6 +139,7 @@ namespace CoA::RenderPipelineClient {
         CVar* s_jitter;
         CVar* s_motion;
         CVar* s_scale;
+        CVar* s_upscaler;
         CVar* s_dlssMode;
         CVar* s_frameGen;
         CVar* s_reflex;
@@ -155,6 +156,8 @@ namespace CoA::RenderPipelineClient {
         // Developer: the world renders at this fraction of the display size (0.25..1) and is stretched back; only
         // while the pipeline is active.
         COA_CVAR("coaRenderScale", nullptr, 1, "1", nullptr, 1, false, &s_scale, false);
+        // r54: world upscaler while coaRenderScale < 1: 0 = FSR1 (EASU + RCAS, spatial), 1 = FSR 3.1 (temporal).
+        COA_CVAR("coaUpscaler", nullptr, 1, "0", nullptr, 1, false, &s_upscaler, false);
         // DLSS (stage 3): 0 off, 1 DLAA, 2 Quality, 3 Balanced, 4 Performance, 5 Ultra Performance. Streamline loads
         // only when the value at startup is non-zero (StreamlineClient::PreDevice, before these register).
         COA_CVAR("coaDlssMode", nullptr, 1, "0", nullptr, 1, false, &s_dlssMode, false);

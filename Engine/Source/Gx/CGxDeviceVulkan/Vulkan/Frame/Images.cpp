@@ -40,6 +40,7 @@ namespace gxvk::vk::frame::detail
             texture::DestroyIdle(s.sceneLowMS);
         }
         UpscaleDrop();
+        Fsr3Drop();
         for (uint32_t i = 0; i < kMaxImages; ++i)
         {
             if (s.views[i] != VK_NULL_HANDLE) d.DestroyImageView(s.device, s.views[i], nullptr);

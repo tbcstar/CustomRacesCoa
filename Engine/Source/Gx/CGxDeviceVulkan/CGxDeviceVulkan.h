@@ -125,6 +125,8 @@ class CGxDeviceVulkan : public CGxDevice {
     // CGxDeviceVulkan.cpp: the Vulkan side of the lifecycle
     void BeginWorldScale(float scale) override;
     void EndWorldScale() override;
+    bool JitterWorldProjection(float* projection, const float* view, const float* position, float fovY, float nearZ, float farZ) override;
+    void SetWorldUpscaler(int mode) override;
     int32_t ICreateVulkan(const CGxFormat& format);
     void ICreateDrawPath();
     void IBringUpIfPending();

@@ -60,6 +60,12 @@ namespace gxvk::vk::frame
     /// the UI; the low-resolution images are made with the swapchain's, so a change rebuilds once.
     void SetWorldScale(float scale);
 
+/// r54: true: FSR 3.1 temporal upscale (coaUpscaler = 1) of the low-resolution world scene.
+void SetUpscaleMode3(bool on);
+
+/// r54: hands the world camera to FSR 3.1 and adds its sub-pixel jitter to the projection; false when it is off.
+bool JitterWorldProjection(float* projection, const float* view, const float* position, float fovY, float nearZ, float farZ);
+
     /// Swaps the scene for the low-resolution one: call where the world begins, after SetWorldScale.
     void BeginWorldScale();
 
