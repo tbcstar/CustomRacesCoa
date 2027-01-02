@@ -411,5 +411,5 @@ bool CGxDeviceVulkan::JitterWorldProjection(float* projection, const float* view
 
 void CGxDeviceVulkan::SetWorldUpscaler(int mode)
 {
-    gxvk::vk::frame::SetUpscaleMode3(mode == 1);
+    gxvk::vk::frame::SetWorldUpscaler(mode);
 }

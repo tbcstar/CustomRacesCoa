@@ -557,6 +557,26 @@ namespace gxvk::vk::frame::detail
             return false;
         }
 
+        // r55: DLSS on NVIDIA reads the same motion image and writes the same output image.
+        if (s.upscalerDlss)
+        {
+            const bool done = DlssRun(cmd, color, f3.motion, f3.output, dep.image, s.depthFormat,
+                dep.sampledView != VK_NULL_HANDLE ? dep.sampledView : dep.view, rw, rh, dw, dh,
+                f3.pendProj, f3.pendView, rel, f3.curPos, f3.fov, f3.nearZ, f3.farZ, f3.jitterX, f3.jitterY, f3.reset);
+            ImageBarrier(cmd, dep.image, depthAspect, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                         VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, compute, VK_ACCESS_SHADER_READ_BIT,
+                         VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
+                         VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
+            if (done)
+            {
+                ImageBarrier(cmd, f3.output.handle, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_GENERAL,
+                             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, compute, VK_ACCESS_SHADER_WRITE_BIT,
+                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+                f3.reset = false;
+            }
+            return done;
+        }
+
         // ---- the FSR 3.1 dispatch ----------------------------------------------------------------
         ImageBarrier(cmd, f3.output.handle, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
                      VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, 0, compute, VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT);

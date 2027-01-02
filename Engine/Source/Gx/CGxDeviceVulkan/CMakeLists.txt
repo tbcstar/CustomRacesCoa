@@ -71,3 +71,8 @@ target_link_libraries(GxVulkan PUBLIC Fsr3Upscaler)
 if (WOWDECOMP_RETAIL_ASSETS)
     target_compile_definitions(GxVulkan PRIVATE WOWDECOMP_RETAIL_ASSETS=1)
 endif ()
+
+# r55: the DLSS headers (sl.h, sl_dlss.h, sl_helpers_vk.h); sl.interposer.dll is loaded at run time from Vulkan\.
+if (TARGET streamline_headers)
+    target_link_libraries(GxVulkan PRIVATE streamline_headers)
+endif ()

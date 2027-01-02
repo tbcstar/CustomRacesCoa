@@ -218,6 +218,7 @@ texture::Image sceneLowMS;                       ///< its multisampled colour at
 
         // r54: FSR 3.1 temporal upscale of the low-resolution world scene (coaUpscaler = 1).
         bool          upscaleMode3 = false;
+    bool          upscalerDlss = false;   // r55: the temporal upscaler is DLSS (Streamline) rather than FSR 3.1
 
         gxvk::vk::frame::Stats stats;
     };
@@ -265,6 +266,15 @@ texture::Image sceneLowMS;                       ///< its multisampled colour at
     bool Fsr3Run(VkCommandBuffer cmd, uint32_t depthIndex);
     const texture::Image* Fsr3Output();
     void Fsr3Drop();
+
+    // DlssUp.cpp
+    bool DlssPreferred();
+    bool DlssRun(VkCommandBuffer cmd, const texture::Image& color, const texture::Image& motion, texture::Image& output,
+        VkImage depthImage, VkFormat depthFormat, VkImageView depthView,
+        uint32_t rw, uint32_t rh, uint32_t dw, uint32_t dh,
+        const float proj[16], const float view[16], const float clipToPrev[16], const float pos[3],
+        float fovY, float nearZ, float farZ, float jitterX, float jitterY, bool reset);
+    void DlssDrop();
 
     // Uploads.cpp
     void StagingFrameBegin(FrameSlot& slot);

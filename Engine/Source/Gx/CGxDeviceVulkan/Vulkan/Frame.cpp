@@ -450,11 +450,13 @@ namespace gxvk::vk::frame
         if (s.dapi) s.rebuild = true;
     }
 
-    void SetUpscaleMode3(bool on)
+    void SetWorldUpscaler(int mode)
     {
-        if (s.upscaleMode3 == on) return;
-        s.upscaleMode3 = on;
-        detail::Fsr3SetWanted(on && s.scaleEnabled && s.scaleFactor < 0.999f);
+        if (mode == 3) mode = detail::DlssPreferred() ? 2 : 1;
+        const bool temporal = mode == 1 || mode == 2;
+        s.upscalerDlss = mode == 2;
+        s.upscaleMode3 = temporal;
+        detail::Fsr3SetWanted(temporal && s.scaleEnabled && s.scaleFactor < 0.999f);
     }
 
     bool JitterWorldProjection(float* projection, const float* view, const float* position, float fovY, float nearZ, float farZ)
