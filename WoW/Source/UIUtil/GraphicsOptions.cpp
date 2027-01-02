@@ -280,6 +280,33 @@ dd:RefreshValue()
 
     FrameScript_Execute(helpersScript, "NativeGraphicsPageHelpers", nullptr);
     FrameScript_Execute(visualsScript, "NativeVisualsDropDown", nullptr);
+
+// r56: the always-day switch sits in the 画质 page beside the visuals dropdown.
+    static const char alwaysDayScript[] = R"lua(
+if not VideoOptionsFrame or not VideoOptionsEffectsPanel or WowDecompAlwaysDayCheck then return end
+local panel = VideoOptionsEffectsPanel
+local check = CreateFrame("CheckButton", "WowDecompAlwaysDayCheck", panel, "OptionsCheckButtonTemplate")
+if WowDecompVisualsDropDown then
+    check:SetPoint("LEFT", WowDecompVisualsDropDown, "RIGHT", 10, 0)
+else
+    check:SetPoint("TOPLEFT", VideoOptionsEffectsPanelPlayerTexture, "TOPLEFT", -184, -152)
+end
+_G[check:GetName() .. "Text"]:SetText("永昼")
+check.type = CONTROLTYPE_CHECKBOX
+check.cvar = "hdAlwaysDay"
+check.defaultValue = "0"
+check.tooltipText = "固定为正午光照（同 hdTime 12），不改服务器时间与任务"
+check.GetValue = function(self) if self:GetChecked() then return "1" else return "0" end end
+check.SetValue = function(self, value) SetCVar("hdAlwaysDay", value); self:SetChecked(value == "1") end
+check.RefreshValue = function(self) self:SetChecked(GetCVar("hdAlwaysDay") == "1") end
+check:SetScript("OnShow", function(self) self:SetChecked(GetCVar("hdAlwaysDay") == "1") end)
+check:SetScript("OnClick", function(self) SetCVar("hdAlwaysDay", self:GetChecked() and "1" or "0"); if VideoOptionsFrameApply then VideoOptionsFrameApply:Enable() end end)
+local function refresh() check:SetChecked(GetCVar("hdAlwaysDay") == "1") end
+panel:HookScript("OnShow", refresh)
+BlizzardOptionsPanel_RegisterControl(check, panel)
+refresh(check)
+)lua";
+    FrameScript_Execute(alwaysDayScript, "NativeAlwaysDay", nullptr);
     const std::string lumenveilScript = LumenveilOptions::BuildScript();
     FrameScript_Execute(lumenveilScript.c_str(), "NativeLumenveilPages", nullptr);
 }
