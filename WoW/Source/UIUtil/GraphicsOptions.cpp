@@ -304,6 +304,28 @@ check:SetScript("OnClick", function(self) SetCVar("hdAlwaysDay", self:GetChecked
 local function refresh() check:SetChecked(GetCVar("hdAlwaysDay") == "1") end
 panel:HookScript("OnShow", refresh)
 BlizzardOptionsPanel_RegisterControl(check, panel)
+
+local slider = CreateFrame("Slider", "WowDecompNightFloorSlider", panel, "OptionsSliderTemplate")
+slider:SetSize(180, 17)
+slider:SetPoint("TOPLEFT", VideoOptionsEffectsPanelClutterRadius, "BOTTOMLEFT", 0, -14)
+slider:SetMinMaxValues(0, 1)
+slider:SetValueStep(0.05)
+if slider.Low then slider.Low:SetText("0") end
+if slider.High then slider.High:SetText("1") end
+slider.type = CONTROLTYPE_SLIDER
+slider.cvar = "hdNightFloor"
+slider.defaultValue = "0"
+slider.tooltipText = "夜晚环境光/漫反射提亮：0 = 原样夜晚，1 = 午夜最亮（约 3 倍）"
+local readout = slider:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+readout:SetPoint("LEFT", slider, "RIGHT", 12, 0)
+local function showValue(v) readout:SetText(string.format("夜间亮度 %.2f", v)) end
+slider:SetScript("OnValueChanged", function(self, value) SetCVar("hdNightFloor", string.format("%.2f", value)); showValue(value); if VideoOptionsFrameApply then VideoOptionsFrameApply:Enable() end end)
+slider:SetScript("OnShow", function(self) self:SetValue(tonumber(GetCVar("hdNightFloor")) or 0) end)
+slider.GetValue = function(self) return tonumber(GetCVar("hdNightFloor")) or 0 end
+slider.RefreshValue = function(self) local v = tonumber(GetCVar("hdNightFloor")) or 0; self:SetValue(v); showValue(v) end
+BlizzardOptionsPanel_RegisterControl(slider, panel)
+slider:RefreshValue()
+slider:RefreshValue()
 refresh(check)
 )lua";
     FrameScript_Execute(alwaysDayScript, "NativeAlwaysDay", nullptr);
